@@ -1,0 +1,185 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./components/ui/ToastContext";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
+import { Spinner } from "./components/ui/Common";
+
+import LoginPage from "./pages/LoginPage";
+import AdminOverviewPage from "./pages/admin/AdminOverviewPage";
+import AdminStudentsPage from "./pages/admin/AdminStudentsPage";
+import AdminQuizzesPage from "./pages/admin/AdminQuizzesPage";
+import AdminQuizFormPage from "./pages/admin/AdminQuizFormPage";
+import AdminQuestionBankPage from "./pages/admin/AdminQuestionBankPage";
+import AdminResultsByQuizPage from "./pages/admin/AdminResultsByQuizPage";
+import AdminResultsByStudentPage from "./pages/admin/AdminResultsByStudentPage";
+
+import StudentDashboardPage from "./pages/student/StudentDashboardPage";
+import StudentAllResultsPage from "./pages/student/StudentAllResultsPage";
+import StudentExamPage from "./pages/student/StudentExamPage";
+import StudentResultPage from "./pages/student/StudentResultPage";
+
+function ProtectedRoute({ role, children }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Spinner label="Checking session..." />
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  if (role && user.role !== role) {
+    return <Navigate to={user.role === "admin" ? "/admin" : "/student"} replace />;
+  }
+  return children;
+}
+
+function RootRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <Spinner label="Loading Quiz Portal for Sai..." />
+      </div>
+    );
+  }
+  if (!user) return <Navigate to="/login" replace />;
+  return <Navigate to={user.role === "admin" ? "/admin" : "/student"} replace />;
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <ToastProvider>
+          <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="/login" element={<LoginPage />} />
+
+            {/* Admin Routes */}
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminOverviewPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/students"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminStudentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/quizzes"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminQuizzesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/quizzes/new"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminQuizFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/quizzes/:quizId/edit"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminQuizFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/question-bank"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminQuestionBankPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/results/quiz"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminResultsByQuizPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/results/quiz/:quizId"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminResultsByQuizPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/results/student"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminResultsByStudentPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/results/student/:studentId"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminResultsByStudentPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Student Routes */}
+            <Route
+              path="/student"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/exam/:assignmentId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentExamPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/results"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentAllResultsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/result/:attemptId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentResultPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
+    </AuthProvider>
+    </ErrorBoundary>
+  );
+}

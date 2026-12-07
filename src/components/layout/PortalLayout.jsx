@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import {
+  BarChart3,
+  BookOpenCheck,
+  Database,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+
+const ADMIN_NAV = [
+  { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
+  { to: "/admin/students", label: "Students", icon: Users },
+  { to: "/admin/quizzes", label: "Quizzes", icon: BookOpenCheck },
+  { to: "/admin/question-bank", label: "Question Bank", icon: Database },
+  { to: "/admin/results/quiz", label: "Quiz Results", icon: BarChart3 },
+  { to: "/admin/results/student", label: "Student Results", icon: UserCheck },
+];
+
+const STUDENT_NAV = [
+  { to: "/student", label: "Allotted Quizzes", icon: GraduationCap, end: true },
+  { to: "/student/results", label: "My Results", icon: BarChart3 },
+];
+
+export default function PortalLayout({ title, subtitle, actions, children }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const navItems = user?.role === "admin" ? ADMIN_NAV : STUDENT_NAV;
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
+
+  const SidebarContent = () => (
+    <div className="flex h-full flex-col justify-between bg-gradient-to-b from-white via-sky-50/50 to-blue-100/60 text-slate-800">
+      <div>
+        <div className="flex items-center gap-3 border-b border-sky-100 px-5 py-5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">
+              Quiz Portal for Sai
+            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
+              {user?.role === "admin" ? "Admin Console" : "Student Exam Desk"}
+            </p>
+          </div>
+        </div>
+
+        <nav className="space-y-1.5 p-3.5" aria-label="Primary navigation">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                    isActive
+                      ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/20"
+                      : "text-slate-600 hover:bg-white/80 hover:text-sky-900 hover:shadow-sm"
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-110" />
+                <span className="truncate">{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="border-t border-sky-100 p-4">
+        <div className="mb-3 rounded-xl border border-sky-100 bg-white/90 p-3 shadow-sm">
+          <p className="truncate text-sm font-bold text-slate-900">{user?.name}</p>
+          <p className="truncate text-xs text-slate-500">{user?.email}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-200/80 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+        >
+          <LogOut className="h-4 w-4" />
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="portal-canvas min-h-screen lg:flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden border-r border-sky-100 bg-white lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="animate-fade-in fixed inset-0 bg-sky-950/25 backdrop-blur-[2px]"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="animate-slide-in-left relative flex w-72 max-w-[85vw] flex-col border-r border-sky-100 bg-white shadow-2xl">
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileOpen(false)}
+              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-sky-50 hover:text-slate-800"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <SidebarContent />
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <header className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 backdrop-blur-md">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                aria-label="Open navigation menu"
+                onClick={() => setMobileOpen(true)}
+                className="shrink-0 rounded-xl border border-sky-200 bg-white p-2 text-sky-800 shadow-sm hover:bg-sky-50 lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+                  {title}
+                </h1>
+                {subtitle && (
+                  <p className="line-clamp-1 text-xs text-slate-500 sm:text-sm">{subtitle}</p>
+                )}
+              </div>
+            </div>
+            {actions && (
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                {actions}
+              </div>
+            )}
+          </div>
+        </header>
+
+        <main className="animate-fade-in-up mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

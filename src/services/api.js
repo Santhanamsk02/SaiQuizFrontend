@@ -1,0 +1,241 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const TOKEN_KEY = "quizportal_token";
+
+export function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+async function request(path, options = {}) {
+  const token = getStoredToken();
+  const isFormData = options.body instanceof FormData;
+  const headers = {
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...(options.headers || {}),
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  let data = null;
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    data = await response.json();
+  } else {
+    const text = await response.text();
+    data = text ? { detail: text } : null;
+  }
+
+  if (!response.ok) {
+    let message = "An unexpected error occurred.";
+    if (data?.detail) {
+      if (typeof data.detail === "string") {
+        message = data.detail;
+      } else if (Array.isArray(data.detail)) {
+        message = data.detail.map((err) => err.msg || JSON.stringify(err)).join("; ");
+      }
+    }
+    const error = new Error(message);
+    error.status = response.status;
+    error.payload = data;
+    throw error;
+  }
+
+  return data;
+}
+
+async function downloadFile(path, fallbackFilename) {
+  const token = getStoredToken();
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(`${API_BASE}${path}`, { headers });
+  if (!response.ok) {
+    throw new Error("Failed to download template file.");
+  }
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fallbackFilename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+export const authApi = {
+  login: (payload) =>
+    request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  me: () => request("/api/auth/me"),
+  changePassword: (payload) =>
+    request("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const adminApi = {
+  getOverview: () => request("/api/admin/overview"),
+
+  downloadTemplate: (format = "xlsx") =>
+    downloadFile(
+      `/api/admin/templates/questions.${format}`,
+      `quizportal_questions_template.${format}`
+    ),
+
+  listQuestionBank: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.subject) query.set("subject", params.subject);
+    if (params.topic) query.set("topic", params.topic);
+    if (params.questionType) query.set("question_type", params.questionType);
+    if (params.search && params.search.trim()) query.set("search", params.search.trim());
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    return request(`/api/admin/question-bank${qs}`);
+  },
+  createBankItem: (payload) =>
+    request("/api/admin/question-bank", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteBankItem: (itemId) =>
+    request(`/api/admin/question-bank/${itemId}`, {
+      method: "DELETE",
+    }),
+  uploadBankFile: (file, defaultSubject = "General", defaultTopic = "General") => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("default_subject", defaultSubject || "General");
+    fd.append("default_topic", defaultTopic || "General");
+    return request("/api/admin/question-bank/upload", {
+      method: "POST",
+      body: fd,
+    });
+  },
+  parseUploadQuestions: (
+    file,
+    defaultSubject = "General",
+    defaultTopic = "General",
+    saveToBank = false
+  ) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("default_subject", defaultSubject || "General");
+    fd.append("default_topic", defaultTopic || "General");
+    fd.append("save_to_bank", String(Boolean(saveToBank)));
+    return request("/api/admin/questions/parse-upload", {
+      method: "POST",
+      body: fd,
+    });
+  },
+
+  listStudents: (search = "") => {
+    const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+    return request(`/api/admin/students${qs}`);
+  },
+  createStudent: (payload) =>
+    request("/api/admin/students", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateStudent: (studentId, payload) =>
+    request(`/api/admin/students/${studentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  resetStudentPassword: (studentId) =>
+    request(`/api/admin/students/${studentId}/reset-password`, {
+      method: "POST",
+    }),
+  deleteStudent: (studentId) =>
+    request(`/api/admin/students/${studentId}`, {
+      method: "DELETE",
+    }),
+
+  listQuizzes: () => request("/api/admin/quizzes"),
+  getQuiz: (quizId) => request(`/api/admin/quizzes/${quizId}`),
+  createQuiz: (payload) =>
+    request("/api/admin/quizzes", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateQuiz: (quizId, payload) =>
+    request(`/api/admin/quizzes/${quizId}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteQuiz: (quizId) =>
+    request(`/api/admin/quizzes/${quizId}`, {
+      method: "DELETE",
+    }),
+
+  assignQuiz: (quizId, payload) =>
+    request(`/api/admin/quizzes/${quizId}/assign`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listAssignments: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.quizId) query.set("quiz_id", String(params.quizId));
+    if (params.studentId) query.set("student_id", String(params.studentId));
+    const qs = query.toString() ? `?${query.toString()}` : "";
+    return request(`/api/admin/assignments${qs}`);
+  },
+  deleteAssignment: (assignmentId) =>
+    request(`/api/admin/assignments/${assignmentId}`, {
+      method: "DELETE",
+    }),
+
+  getQuizResults: (quizId) => request(`/api/admin/results/quiz/${quizId}`),
+  getStudentResults: (studentId) => request(`/api/admin/results/student/${studentId}`),
+  getAttemptDetail: (attemptId) => request(`/api/admin/results/attempt/${attemptId}`),
+};
+
+export const studentApi = {
+  listAssignments: () => request("/api/student/assignments"),
+  getAllResults: () => request("/api/student/results"),
+  startAttempt: (assignmentId) =>
+    request(`/api/student/assignments/${assignmentId}/start`, {
+      method: "POST",
+    }),
+  saveDraftAnswers: (attemptId, answers) =>
+    request(`/api/student/attempts/${attemptId}/answers`, {
+      method: "PATCH",
+      body: JSON.stringify({ answers }),
+    }),
+  checkAnswer: (attemptId, questionId, answer) =>
+    request(`/api/student/attempts/${attemptId}/check-answer`, {
+      method: "POST",
+      body: JSON.stringify({ question_id: questionId, answer }),
+    }),
+  recordViolation: (attemptId, violation_type, details = "") =>
+    request(`/api/student/attempts/${attemptId}/violation`, {
+      method: "POST",
+      body: JSON.stringify({ violation_type, details }),
+    }),
+  submitAttempt: (attemptId, answers) =>
+    request(`/api/student/attempts/${attemptId}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  getAttemptResult: (attemptId) => request(`/api/student/attempts/${attemptId}/result`),
+};
