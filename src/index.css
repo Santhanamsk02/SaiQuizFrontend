@@ -59,7 +59,9 @@
 }
 
 .exam-protected input,
-.exam-protected textarea {
+.exam-protected textarea,
+.exam-protected .monaco-editor,
+.exam-protected .monaco-editor textarea {
   -webkit-user-select: text;
   user-select: text;
 }

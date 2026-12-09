@@ -60,6 +60,8 @@ export function questionTypeLabel(type) {
       return "Match the Following";
     case "true_false":
       return "True / False";
+    case "coding":
+      return "Java Coding";
     default:
       return type;
   }

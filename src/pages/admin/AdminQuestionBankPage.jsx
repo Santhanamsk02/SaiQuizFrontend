@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Database,
   Download,
@@ -34,6 +35,11 @@ function renderPayloadSummary(item) {
   if (item.question_type === "match") {
     return (p.pairs || []).map((pair) => `${pair.left}→${pair.right}`).join(" | ");
   }
+  if (item.question_type === "coding") {
+    const tcCount = (p.input_testcases || []).length;
+    const sig = p.method_definition?.methodName || "solve";
+    return `Method: ${sig}() • ${p.difficulty || "Medium"} • ${tcCount} testcases`;
+  }
   return `Answer: ${p.correct_answer ? "True" : "False"}`;
 }
 
@@ -46,6 +52,7 @@ export default function AdminQuestionBankPage() {
   const [topicFilter, setTopicFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [collapsedSubjects, setCollapsedSubjects] = useState(new Set());
 
   // Modals
@@ -64,6 +71,8 @@ export default function AdminQuestionBankPage() {
         topic: topicFilter,
         questionType: typeFilter,
         search,
+        page,
+        pageSize: 50,
       });
       setData(res);
     } catch (err) {
@@ -71,10 +80,10 @@ export default function AdminQuestionBankPage() {
     } finally {
       setLoading(false);
     }
-  }, [subjectFilter, topicFilter, typeFilter, search, addToast]);
+  }, [subjectFilter, topicFilter, typeFilter, search, page, addToast]);
 
   useEffect(() => {
-    const t = setTimeout(loadBank, 200);
+    const t = setTimeout(loadBank, 250);
     return () => clearTimeout(t);
   }, [loadBank]);
 
@@ -143,7 +152,7 @@ export default function AdminQuestionBankPage() {
   return (
     <PortalLayout
       title="Question Bank"
-      subtitle="Upload & organize MCQ, Fillup, Match, and True/False questions grouped by Subject and Topic"
+      subtitle="Upload & organize MCQ, Fillup, Match, True/False, and Java Coding questions grouped by Subject and Topic"
       actions={
         <>
           <Button
@@ -157,10 +166,18 @@ export default function AdminQuestionBankPage() {
           <Button
             variant="secondary"
             size="sm"
+            onClick={() => handleDownloadTemplate("docx")}
+          >
+            <Download className="h-4 w-4" />
+            Sample .docx
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setUploadOpen(true)}
           >
             <Upload className="h-4 w-4" />
-            Upload Excel / CSV
+            Upload Excel / CSV / Word
           </Button>
           <Button size="sm" onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4" />
@@ -178,7 +195,10 @@ export default function AdminQuestionBankPage() {
               <input
                 type="text"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search questions, subjects, topics..."
                 className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-600 focus:outline-none"
               />
@@ -187,7 +207,10 @@ export default function AdminQuestionBankPage() {
             <select
               aria-label="Filter by subject"
               value={subjectFilter}
-              onChange={(e) => setSubjectFilter(e.target.value)}
+              onChange={(e) => {
+                setSubjectFilter(e.target.value);
+                setPage(1);
+              }}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
             >
               <option value="">All Subjects</option>
@@ -201,7 +224,10 @@ export default function AdminQuestionBankPage() {
             <select
               aria-label="Filter by topic"
               value={topicFilter}
-              onChange={(e) => setTopicFilter(e.target.value)}
+              onChange={(e) => {
+                setTopicFilter(e.target.value);
+                setPage(1);
+              }}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
             >
               <option value="">All Topics</option>
@@ -215,7 +241,10 @@ export default function AdminQuestionBankPage() {
             <select
               aria-label="Filter by question type"
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
+                setPage(1);
+              }}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
             >
               <option value="">All Question Types</option>
@@ -223,20 +252,30 @@ export default function AdminQuestionBankPage() {
               <option value="fillup">Fill in the Blank</option>
               <option value="match">Match the Following</option>
               <option value="true_false">True / False</option>
+              <option value="coding">Java Coding</option>
             </select>
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>
-              Showing {data?.total_count ?? 0} question{(data?.total_count ?? 0) === 1 ? "" : "s"} across{" "}
-              {groups.length} subject{groups.length === 1 ? "" : "s"}
+              Showing {data?.items?.length ?? 0} of {data?.total_count ?? 0} total question
+              {(data?.total_count ?? 0) === 1 ? "" : "s"} (Page {data?.page || page} of {data?.total_pages || 1})
             </span>
-            <button
-              type="button"
-              onClick={() => handleDownloadTemplate("csv")}
-              className="font-semibold text-brand-700 hover:underline"
-            >
-              Download .csv template
-            </button>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => handleDownloadTemplate("docx")}
+                className="font-semibold text-sky-700 hover:underline"
+              >
+                Download .docx template
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadTemplate("csv")}
+                className="font-semibold text-brand-700 hover:underline"
+              >
+                Download .csv template
+              </button>
+            </div>
           </div>
         </Card>
 
@@ -345,6 +384,34 @@ export default function AdminQuestionBankPage() {
                 </Card>
               );
             })}
+
+            {(data?.total_pages || 1) > 1 && (
+              <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+                <span className="font-medium text-slate-600">
+                  Page {data?.page || page} of {data?.total_pages || 1} ({data?.total_count ?? 0} total questions)
+                </span>
+                <div className="flex items-center justify-between gap-2 sm:justify-end">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={(data?.page || page) <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Prev
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={(data?.page || page) >= (data?.total_pages || 1)}
+                    onClick={() => setPage((p) => Math.min(data?.total_pages || 1, p + 1))}
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -363,7 +430,7 @@ export default function AdminQuestionBankPage() {
         onClose={() => setAddOpen(false)}
         title="Add Question to Bank"
         subtitle="Store a reusable question under a Subject and Topic."
-        maxWidth="max-w-2xl"
+        maxWidth={newQuestion.question_type === "coding" ? "max-w-4xl" : "max-w-2xl"}
       >
         <form onSubmit={handleCreateSingle} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -424,6 +491,7 @@ export default function AdminQuestionBankPage() {
                 <option value="fillup">Fill in the Blank</option>
                 <option value="match">Match the Following</option>
                 <option value="true_false">True / False</option>
+                <option value="coding">Java Coding</option>
               </select>
             </div>
             <div>

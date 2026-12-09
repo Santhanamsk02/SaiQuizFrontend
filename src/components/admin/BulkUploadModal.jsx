@@ -1,8 +1,52 @@
 import { useState } from "react";
-import { Download, FileSpreadsheet, Upload } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Code2,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Upload,
+} from "lucide-react";
 import { adminApi } from "../../services/api";
 import { useToast } from "../ui/ToastContext";
 import { Button, Modal } from "../ui/Common";
+
+const DOCX_FORMAT_SNIPPET = `===
+Question Type: coding
+Subject: Java Coding
+Topic: Arrays & Hashing
+Marks: 10
+Title: Two Sum
+Difficulty: Easy
+Description:
+Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.
+Hint:
+Use a HashMap to remember seen numbers.
+Constraints:
+2 <= nums.length <= 10^4
+Example Testcases:
+Input: nums = [2, 7, 11, 15], target = 9 | Output: [0, 1] | Explanation: nums[0] + nums[1] == 9
+Method Definition:
+int[] twoSum(int[] nums, int target) | comparison=unordered_int_array | class=Solution
+Solution:
+import java.util.*;
+class Solution {
+    public int[] twoSum(int[] nums, int target) {
+        Map<Integer, Integer> seen = new HashMap<>();
+        for (int i = 0; i < nums.length; i++) {
+            int need = target - nums[i];
+            if (seen.containsKey(need)) return new int[] { seen.get(need), i };
+            seen.put(nums[i], i);
+        }
+        return new int[0];
+    }
+}
+Input Testcases:
+Sample 1 | nums=[2,7,11,15], target=9 | expected=[0,1] | sample=true
+Sample 2 | nums=[3,2,4], target=6 | expected=[1,2] | sample=true
+Duplicates | nums=[3,3], target=6 | sample=false
+===`;
 
 export default function BulkUploadModal({
   open,
@@ -17,11 +61,13 @@ export default function BulkUploadModal({
   const [saveToBank, setSaveToBank] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [errorText, setErrorText] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideTab, setGuideTab] = useState("docx"); // "docx" | "excel"
 
   const handleDownloadTemplate = async (format) => {
     try {
       await adminApi.downloadTemplate(format);
-      addToast(`Downloaded sample ${format.toUpperCase()} template.`, "success");
+      addToast(`Downloaded sample .${format} template.`, "success");
     } catch (err) {
       addToast(err.message || "Template download failed", "error");
     }
@@ -31,7 +77,7 @@ export default function BulkUploadModal({
     e.preventDefault();
     setErrorText("");
     if (!file) {
-      setErrorText("Please choose a .xlsx or .csv file to upload.");
+      setErrorText("Please choose a .xlsx, .csv, or .docx file to upload.");
       return;
     }
 
@@ -51,7 +97,7 @@ export default function BulkUploadModal({
           saveToBank
         );
         const bankNote = res.saved_to_bank_count
-          ? ` (also saved ${res.saved_to_bank_count} to Question Bank)`
+          ? ` (${res.saved_to_bank_count} saved to Question Bank)`
           : "";
         addToast(`Added ${res.count} question(s) to quiz${bankNote}.`, "success");
         setFile(null);
@@ -69,24 +115,26 @@ export default function BulkUploadModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Bulk Upload Questions (Excel / CSV)"
-      subtitle="Upload MCQ, Fill-in-the-Blank, Match, and True/False questions in bulk."
-      maxWidth="max-w-xl"
+      title="Bulk Upload Questions (Excel / CSV / Word)"
+      subtitle="Upload MCQ, Fillup, Match, True/False, and LeetCode Java Coding questions in bulk."
+      maxWidth="max-w-2xl"
     >
       <form onSubmit={handleUpload} className="space-y-4">
-        {/* Sample Template Box */}
-        <div className="rounded-xl border border-brand-200 bg-brand-50/70 p-4">
+        {/* Sample Templates Box */}
+        <div className="rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50/80 to-white p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <FileSpreadsheet className="h-5 w-5 text-brand-700" />
+              <FileSpreadsheet className="h-5 w-5 text-sky-700" />
               <div>
-                <p className="text-sm font-semibold text-brand-950">Need the column format?</p>
-                <p className="text-xs text-brand-800">
-                  Download a sample template with examples for MCQ, Fillup, Match & True/False.
+                <p className="text-sm font-semibold text-slate-900">
+                  Download Sample Templates (Includes Coding Example)
+                </p>
+                <p className="text-xs text-slate-600">
+                  Hidden testcases (sample=false) only need inputs — expected outputs are computed client-side during student execution from your Java Solution.
                 </p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="secondary"
                 size="sm"
@@ -103,8 +151,95 @@ export default function BulkUploadModal({
                 <Download className="h-3.5 w-3.5" />
                 Sample .csv
               </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => handleDownloadTemplate("docx")}
+              >
+                <FileText className="h-3.5 w-3.5 text-sky-600" />
+                Sample .docx
+              </Button>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen((o) => !o)}
+            className="flex w-full items-center justify-between rounded-lg border border-sky-200/80 bg-white px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-50/60"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Code2 className="h-3.5 w-3.5" />
+              View Coding &amp; Standard Question Format Guide
+            </span>
+            {guideOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+
+          {guideOpen && (
+            <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3 text-xs">
+              <div className="flex gap-1.5 border-b border-slate-100 pb-2">
+                <button
+                  type="button"
+                  onClick={() => setGuideTab("docx")}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                    guideTab === "docx"
+                      ? "bg-sky-600 text-white"
+                      : "bg-slate-100 text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Word (.docx) Coding Format
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGuideTab("excel")}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                    guideTab === "excel"
+                      ? "bg-sky-600 text-white"
+                      : "bg-slate-100 text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Excel / CSV Coding Columns
+                </button>
+              </div>
+
+              {guideTab === "docx" ? (
+                <div className="space-y-2">
+                  <p className="text-slate-600">
+                    Write blocks separated by <code className="font-mono font-bold">===</code> (or upload a Word table). For hidden testcases (<code className="font-mono">sample=false</code>), omit <code className="font-mono">expected=...</code> — it is auto-computed from <strong>Solution</strong>!
+                  </p>
+                  <pre className="max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-800">
+                    {DOCX_FORMAT_SNIPPET}
+                  </pre>
+                </div>
+              ) : (
+                <div className="space-y-1.5 text-slate-700">
+                  <p className="text-slate-600">
+                    Set <code className="rounded bg-slate-100 px-1 font-mono">question_type</code> to{" "}
+                    <code className="rounded bg-sky-50 px-1 font-mono text-sky-800">coding</code> and use these columns:
+                  </p>
+                  <ul className="space-y-1 pl-4 list-disc text-[11px]">
+                    <li>
+                      <code className="font-mono font-semibold">title</code>, <code className="font-mono font-semibold">topic</code>, <code className="font-mono font-semibold">difficulty</code>, <code className="font-mono font-semibold">description</code>, <code className="font-mono font-semibold">hint</code>
+                    </li>
+                    <li>
+                      <code className="font-mono font-semibold">constraints</code>: one constraint per line (or separated by <code className="font-mono">;</code>).
+                    </li>
+                    <li>
+                      <code className="font-mono font-semibold">example_testcases</code>: <code className="font-mono">Input: ... | Output: ... | Explanation: ...</code> (one per line) or JSON array.
+                    </li>
+                    <li>
+                      <code className="font-mono font-semibold">method_definition</code>: Java signature e.g. <code className="font-mono">int[] twoSum(int[] nums, int target) | comparison=unordered_int_array</code> or JSON object.
+                    </li>
+                    <li>
+                      <code className="font-mono font-semibold">starter_code</code> (optional; auto-generated) &amp; <code className="font-mono font-semibold">solution</code> (Java class).
+                    </li>
+                    <li>
+                      <code className="font-mono font-semibold">input_testcases</code>: Sample: <code className="font-mono">Sample 1 | nums=[2,7,11,15], target=9 | expected=[0,1] | sample=true</code>. Hidden (input only): <code className="font-mono">Duplicates | nums=[3,3], target=6 | sample=false</code>.
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -117,7 +252,7 @@ export default function BulkUploadModal({
               type="text"
               value={defaultSubject}
               onChange={(e) => setDefaultSubject(e.target.value)}
-              placeholder="e.g. Computer Science"
+              placeholder="e.g. Java Coding"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
             />
           </div>
@@ -130,7 +265,7 @@ export default function BulkUploadModal({
               type="text"
               value={defaultTopic}
               onChange={(e) => setDefaultTopic(e.target.value)}
-              placeholder="e.g. Networking"
+              placeholder="e.g. Arrays & Hashing"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
             />
           </div>
@@ -138,12 +273,12 @@ export default function BulkUploadModal({
 
         <div>
           <label htmlFor="bulk-file" className="mb-1 block text-xs font-semibold text-slate-700">
-            Select Excel (.xlsx) or CSV (.csv) File *
+            Select Excel (.xlsx), CSV (.csv), or Word (.docx) File *
           </label>
           <input
             id="bulk-file"
             type="file"
-            accept=".csv,.xlsx,.xlsm"
+            accept=".csv,.xlsx,.xlsm,.docx"
             onChange={(e) => {
               setFile(e.target.files?.[0] || null);
               setErrorText("");
@@ -160,7 +295,7 @@ export default function BulkUploadModal({
               onChange={(e) => setSaveToBank(e.target.checked)}
               className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
             />
-            Also save uploaded questions to Question Bank (grouped by Subject & Topic)
+            Also save all uploaded questions to Question Bank (Coding questions are always saved automatically)
           </label>
         )}
 

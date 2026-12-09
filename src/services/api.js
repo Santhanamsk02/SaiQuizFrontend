@@ -109,6 +109,8 @@ export const adminApi = {
     if (params.topic) query.set("topic", params.topic);
     if (params.questionType) query.set("question_type", params.questionType);
     if (params.search && params.search.trim()) query.set("search", params.search.trim());
+    if (params.page != null) query.set("page", String(params.page));
+    if (params.pageSize != null) query.set("page_size", String(params.pageSize));
     const qs = query.toString() ? `?${query.toString()}` : "";
     return request(`/api/admin/question-bank${qs}`);
   },
@@ -135,13 +137,15 @@ export const adminApi = {
     file,
     defaultSubject = "General",
     defaultTopic = "General",
-    saveToBank = false
+    saveToBank = false,
+    autoSaveCoding = true
   ) => {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("default_subject", defaultSubject || "General");
     fd.append("default_topic", defaultTopic || "General");
     fd.append("save_to_bank", String(Boolean(saveToBank)));
+    fd.append("auto_save_coding", String(Boolean(autoSaveCoding)));
     return request("/api/admin/questions/parse-upload", {
       method: "POST",
       body: fd,
@@ -222,10 +226,10 @@ export const studentApi = {
       method: "PATCH",
       body: JSON.stringify({ answers }),
     }),
-  checkAnswer: (attemptId, questionId, answer) =>
+  checkAnswer: (attemptId, questionId, answer, partial = false) =>
     request(`/api/student/attempts/${attemptId}/check-answer`, {
       method: "POST",
-      body: JSON.stringify({ question_id: questionId, answer }),
+      body: JSON.stringify({ question_id: questionId, answer, partial }),
     }),
   recordViolation: (attemptId, violation_type, details = "") =>
     request(`/api/student/attempts/${attemptId}/violation`, {

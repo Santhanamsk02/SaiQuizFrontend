@@ -133,6 +133,9 @@ export default function AdminQuizzesPage() {
                     {quiz.show_answer && (
                       <Badge variant="sky">Instant Answer Lock</Badge>
                     )}
+                    {(quiz.sections || []).length > 0 && (
+                      <Badge variant="info">{quiz.sections.length} Sections</Badge>
+                    )}
                   </div>
                 </div>
 

@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import CodingQuestionEditor, { createDefaultCodingPayload } from "./CodingQuestionEditor";
 
 export function createDefaultQuestion(type = "mcq") {
   if (type === "mcq") {
@@ -30,6 +31,14 @@ export function createDefaultQuestion(type = "mcq") {
       },
     };
   }
+  if (type === "coding") {
+    return {
+      question_type: "coding",
+      prompt: "",
+      marks: 10,
+      payload: createDefaultCodingPayload(),
+    };
+  }
   return {
     question_type: "true_false",
     prompt: "",
@@ -39,12 +48,14 @@ export function createDefaultQuestion(type = "mcq") {
 }
 
 export function sanitizeQuestionForApi(q) {
+  const baseSection = q.section_id ? { section_id: q.section_id } : {};
   if (q.question_type === "fillup") {
     return {
       question_type: q.question_type,
       prompt: q.prompt.trim(),
       marks: Number(q.marks),
       ...(q.bank_item_id ? { bank_item_id: q.bank_item_id } : {}),
+      ...baseSection,
       payload: {
         accepted_answers: q.payload.accepted_answers.map((a) => a.trim()).filter(Boolean),
         case_sensitive: Boolean(q.payload.case_sensitive),
@@ -57,6 +68,7 @@ export function sanitizeQuestionForApi(q) {
       prompt: q.prompt.trim(),
       marks: Number(q.marks),
       ...(q.bank_item_id ? { bank_item_id: q.bank_item_id } : {}),
+      ...baseSection,
       payload: {
         options: q.payload.options.map((o) => o.trim()),
         correct_option_index: Number(q.payload.correct_option_index),
@@ -69,8 +81,37 @@ export function sanitizeQuestionForApi(q) {
       prompt: q.prompt.trim(),
       marks: Number(q.marks),
       ...(q.bank_item_id ? { bank_item_id: q.bank_item_id } : {}),
+      ...baseSection,
       payload: {
         pairs: q.payload.pairs.map((p) => ({ left: p.left.trim(), right: p.right.trim() })),
+      },
+    };
+  }
+  if (q.question_type === "coding") {
+    const p = q.payload || {};
+    const title = String(p.title || q.prompt || "").trim();
+    const prompt = q.prompt?.trim() || title;
+    return {
+      question_type: "coding",
+      prompt,
+      marks: Number(q.marks),
+      ...(q.bank_item_id ? { bank_item_id: q.bank_item_id } : {}),
+      ...baseSection,
+      payload: {
+        title,
+        description: String(p.description || "").trim(),
+        topic: String(p.topic || "Java Coding").trim() || "Java Coding",
+        difficulty: p.difficulty || "Medium",
+        hint: String(p.hint || "").trim(),
+        constraints: (Array.isArray(p.constraints) ? p.constraints : []).map((c) => String(c).trim()).filter(Boolean),
+        example_testcases: (Array.isArray(p.example_testcases) ? p.example_testcases : []).map((ex) => ({
+          input: String(ex.input || "").trim(),
+          output: String(ex.output || "").trim(),
+          explanation: String(ex.explanation || "").trim(),
+        })),
+        method_definition: p.method_definition || {},
+        solution: String(p.solution || "").trim(),
+        input_testcases: Array.isArray(p.input_testcases) ? p.input_testcases : [],
       },
     };
   }
@@ -79,11 +120,33 @@ export function sanitizeQuestionForApi(q) {
     prompt: q.prompt.trim(),
     marks: Number(q.marks),
     ...(q.bank_item_id ? { bank_item_id: q.bank_item_id } : {}),
+    ...baseSection,
     payload: { correct_answer: Boolean(q.payload.correct_answer) },
   };
 }
 
 export function validateQuestionInput(q, labelPrefix = "Question") {
+  if (q.question_type === "coding") {
+    const p = q.payload || {};
+    if (!String(p.title || "").trim()) {
+      return `${labelPrefix}: coding title cannot be empty.`;
+    }
+    if (!String(p.description || "").trim()) {
+      return `${labelPrefix}: coding description cannot be empty.`;
+    }
+    if (!String(p.method_definition?.methodName || "").trim()) {
+      return `${labelPrefix}: method name is required in method definition.`;
+    }
+    if (!String(p.solution || "").trim()) {
+      return `${labelPrefix}: reference Java solution is required.`;
+    }
+    const tests = p.input_testcases || [];
+    if (tests.length === 0) {
+      return `${labelPrefix}: add at least one input testcase for grading.`;
+    }
+    return null;
+  }
+
   if (!q.prompt.trim()) {
     return `${labelPrefix}: prompt cannot be empty.`;
   }
@@ -108,6 +171,10 @@ export function validateQuestionInput(q, labelPrefix = "Question") {
 
 export default function QuestionEditorFields({ question, indexKey, onChange }) {
   const { question_type: type, prompt, payload } = question;
+
+  if (type === "coding") {
+    return <CodingQuestionEditor question={question} onChange={onChange} />;
+  }
 
   return (
     <div className="space-y-4">

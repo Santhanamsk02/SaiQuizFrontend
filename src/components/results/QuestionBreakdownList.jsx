@@ -9,6 +9,9 @@ function isUnanswered(detail) {
   if (detail.question_type === "match" && Array.isArray(val)) {
     return val.every((p) => !p.chosen_right);
   }
+  if (detail.question_type === "coding" && typeof val === "object") {
+    return !val.code || !String(val.code).trim();
+  }
   return false;
 }
 
@@ -66,6 +69,42 @@ function renderAnswerContent(detail, key) {
           </li>
         ))}
       </ul>
+    );
+  }
+  if (detail.question_type === "coding") {
+    if (key === "student_answer" && typeof val === "object") {
+      return (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={
+                val.passed_count === val.total_count && val.total_count > 0
+                  ? "success"
+                  : val.passed_count > 0
+                  ? "warning"
+                  : "danger"
+              }
+            >
+              {val.passed_count ?? 0} / {val.total_count ?? 0} Testcases Passed
+            </Badge>
+            {val.overall_status && (
+              <span className="font-mono text-[11px] font-semibold text-slate-500">
+                {val.overall_status}
+              </span>
+            )}
+          </div>
+          {val.code && (
+            <pre className="max-h-48 overflow-auto rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">
+              {val.code}
+            </pre>
+          )}
+        </div>
+      );
+    }
+    return (
+      <pre className="max-h-48 overflow-auto rounded-lg border border-emerald-200 bg-white p-2.5 font-mono text-[11px] text-slate-800">
+        {String(val)}
+      </pre>
     );
   }
   return <span className="font-semibold">{String(val)}</span>;
