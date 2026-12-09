@@ -249,7 +249,7 @@ export default function AdminQuestionBankPage() {
             title="Question Bank is empty"
             description="Upload an Excel/CSV file or add questions manually. Questions are grouped by Subject and Topic so you can reuse them in any quiz."
             action={
-              <div className="flex gap-2">
+              <div className="flex flex-wrap justify-center gap-2">
                 <Button variant="secondary" onClick={() => setUploadOpen(true)}>
                   <Upload className="h-4 w-4" />
                   Upload Excel / CSV
@@ -294,8 +294,8 @@ export default function AdminQuestionBankPage() {
                   {!collapsed && (
                     <div className="divide-y divide-slate-200">
                       {subj.topics.map((topicGroup) => (
-                        <div key={topicGroup.topic} className="p-5">
-                          <div className="mb-3 flex items-center justify-between">
+                        <div key={topicGroup.topic} className="p-4 sm:p-5">
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                             <h3 className="text-xs font-bold uppercase tracking-wider text-brand-800">
                               Topic: {topicGroup.topic}
                             </h3>
@@ -308,7 +308,7 @@ export default function AdminQuestionBankPage() {
                             {topicGroup.items.map((item) => (
                               <div
                                 key={item.id}
-                                className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-3.5"
+                                className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5"
                               >
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-2">
@@ -319,10 +319,10 @@ export default function AdminQuestionBankPage() {
                                       {item.marks} mark{item.marks === 1 ? "" : "s"}
                                     </span>
                                   </div>
-                                  <p className="mt-1.5 text-sm font-semibold text-slate-900">
+                                  <p className="mt-1.5 break-words text-sm font-semibold text-slate-900">
                                     {item.prompt}
                                   </p>
-                                  <p className="mt-1 text-xs text-slate-500">
+                                  <p className="mt-1 break-words text-xs text-slate-500">
                                     {renderPayloadSummary(item)}
                                   </p>
                                 </div>

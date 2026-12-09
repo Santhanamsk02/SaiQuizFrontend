@@ -423,12 +423,12 @@ export default function AdminQuizFormPage() {
 
           {/* Pagination bar when pool is large */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
+            <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
               <span className="font-medium text-slate-600">
                 Showing questions {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, questions.length)} of{" "}
                 {questions.length}
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2 sm:justify-end">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -461,15 +461,15 @@ export default function AdminQuizFormPage() {
               return (
                 <Card key={idx} className="p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 font-mono text-xs font-bold text-brand-800">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 font-mono text-xs font-bold text-sky-800">
                         Q{idx + 1}
                       </span>
                       <select
                         aria-label={`Question ${idx + 1} type`}
                         value={q.question_type}
                         onChange={(e) => changeQuestionType(idx, e.target.value)}
-                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-brand-600 focus:outline-none"
+                        className="max-w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-sky-500 focus:outline-none"
                       >
                         <option value="mcq">Multiple Choice (MCQ)</option>
                         <option value="fillup">Fill in the Blank</option>
@@ -480,7 +480,7 @@ export default function AdminQuizFormPage() {
                       {q.bank_item_id && <Badge variant="info">Bank #{q.bank_item_id}</Badge>}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                         Marks:
                         <input

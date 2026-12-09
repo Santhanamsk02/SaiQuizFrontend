@@ -169,7 +169,7 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = "max-w-lg", c
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">{children}</div>
+        <div className="overscroll-contain overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">{children}</div>
       </div>
     </div>
   );

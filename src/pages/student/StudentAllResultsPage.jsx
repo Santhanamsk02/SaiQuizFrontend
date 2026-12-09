@@ -109,7 +109,7 @@ export default function StudentAllResultsPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-5 rounded-2xl border border-sky-200/80 bg-white/95 px-5 py-4 shadow-sm">
+              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-sky-200/80 bg-white/95 px-4 py-3.5 shadow-sm sm:flex-nowrap sm:gap-5 sm:px-5 sm:py-4">
                 <ScoreRing
                   percentage={summary.average_percentage ?? 0}
                   passed={(summary.average_percentage ?? 0) >= 50}

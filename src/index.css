@@ -7,11 +7,17 @@
     scroll-behavior: smooth;
   }
 
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     background-color: #f6f8fc;
     color: #0f172a;
-    overflow-x: hidden;
   }
 
   button:focus-visible,

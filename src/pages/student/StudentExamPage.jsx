@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  LayoutGrid,
   Lock,
   Maximize2,
   Send,
@@ -20,6 +21,37 @@ import { useToast } from "../../components/ui/ToastContext";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
 import { formatCountdown, questionTypeLabel } from "../../utils/formatters";
 
+function getFullscreenElement() {
+  return (
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    document.mozFullScreenElement ||
+    document.msFullscreenElement ||
+    null
+  );
+}
+
+function isTouchMobileDevice() {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia?.("(pointer: coarse)")?.matches ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "")
+  );
+}
+
+function supportsDesktopFullscreen() {
+  if (typeof document === "undefined") return false;
+  const el = document.documentElement;
+  const hasApi = Boolean(
+    el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.mozRequestFullScreen ||
+      el.msRequestFullscreen
+  );
+  const enabled =
+    document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+  return hasApi && enabled && !isTouchMobileDevice();
+}
 function isQuestionAnswered(question, answer) {
   if (!answer) return false;
   if (question.question_type === "mcq") {
@@ -60,6 +92,8 @@ export default function StudentExamPage() {
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [violationCount, setViolationCount] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(true);
+  const [enforceFullscreen, setEnforceFullscreen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [proctorBanner, setProctorBanner] = useState("");
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +103,7 @@ export default function StudentExamPage() {
   const answersRef = useRef({});
   const submittingRef = useRef(false);
   const examActiveRef = useRef(false);
+  const enforceFullscreenRef = useRef(false);
   const graceUntilRef = useRef(0);
   const lastViolationAtRef = useRef(0);
   const saveTimerRef = useRef(null);
@@ -112,9 +147,13 @@ export default function StudentExamPage() {
   }, [assignmentId, navigate]);
 
   const exitFullscreenSafely = useCallback(async () => {
-    if (document.fullscreenElement) {
+    if (getFullscreenElement()) {
       try {
-        await document.exitFullscreen();
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          await document.webkitExitFullscreen();
+        }
       } catch {
         // Ignore if browser rejects exit
       }
@@ -127,6 +166,10 @@ export default function StudentExamPage() {
       await el.requestFullscreen();
     } else if (el.webkitRequestFullscreen) {
       await el.webkitRequestFullscreen();
+    } else if (el.mozRequestFullScreen) {
+      await el.mozRequestFullScreen();
+    } else if (el.msRequestFullscreen) {
+      await el.msRequestFullscreen();
     }
   }, []);
 
@@ -201,16 +244,20 @@ export default function StudentExamPage() {
 
   const handleStartExam = async () => {
     setStarting(true);
+    const desktopFsSupported = supportsDesktopFullscreen();
     try {
       try {
         await requestFullscreenSafely();
       } catch {
-        addToast(
-          "Please allow fullscreen mode in your browser to take this proctored quiz.",
-          "error"
-        );
-        setStarting(false);
-        return;
+        if (desktopFsSupported) {
+          addToast(
+            "Please allow fullscreen mode in your browser to take this proctored quiz.",
+            "error"
+          );
+          setStarting(false);
+          return;
+        }
+        // On mobile/touch devices where fullscreen is unavailable or blocked, continue in immersive mobile viewport mode
       }
 
       const data = await studentApi.startAttempt(assignmentId);
@@ -221,7 +268,13 @@ export default function StudentExamPage() {
       setRevealedAnswers(data.revealed_answers || {});
       setViolationCount(data.violation_count || 0);
       setRemainingSeconds(data.remaining_seconds);
-      setIsFullscreen(Boolean(document.fullscreenElement));
+
+      const fsActive = Boolean(getFullscreenElement());
+      const shouldEnforceFs = desktopFsSupported && fsActive;
+      enforceFullscreenRef.current = shouldEnforceFs;
+      setEnforceFullscreen(shouldEnforceFs);
+      setIsFullscreen(shouldEnforceFs ? fsActive : true);
+
       graceUntilRef.current = Date.now() + 1200;
       examActiveRef.current = true;
       setPhase("exam");
@@ -251,12 +304,15 @@ export default function StudentExamPage() {
     return () => clearInterval(interval);
   }, [phase, attempt, finishExam]);
 
-  // Anti-Malpractice Listeners (fullscreen, tab switch, blur, copy/paste, shortcuts, context menu)
+  // Anti-Malpractice Listeners (fullscreen on desktop, tab switch on all devices, blur on desktop, copy/paste/shortcuts)
   useEffect(() => {
     if (phase !== "exam") return undefined;
 
+    const isMobile = isTouchMobileDevice();
+
     const handleFullscreenChange = () => {
-      const active = Boolean(document.fullscreenElement);
+      if (!enforceFullscreenRef.current) return;
+      const active = Boolean(getFullscreenElement());
       setIsFullscreen(active);
       if (!active && examActiveRef.current && !submittingRef.current) {
         reportViolation("fullscreen_exit", "Student exited fullscreen mode during exam");
@@ -270,6 +326,8 @@ export default function StudentExamPage() {
     };
 
     const handleWindowBlur = () => {
+      // On mobile/touch devices, opening the keyboard or native <select> picker triggers blur while staying visible
+      if (isMobile) return;
       if (examActiveRef.current && !submittingRef.current) {
         reportViolation("window_blur", "Browser window lost focus");
       }
@@ -308,6 +366,7 @@ export default function StudentExamPage() {
     };
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("blur", handleWindowBlur);
     document.addEventListener("copy", blockClipboard, true);
@@ -320,6 +379,7 @@ export default function StudentExamPage() {
 
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
       document.removeEventListener("copy", blockClipboard, true);
@@ -390,6 +450,34 @@ export default function StudentExamPage() {
     () => questions.filter((q) => isQuestionAnswered(q, answers[String(q.id)])).length,
     [questions, answers]
   );
+
+  const goToQuestion = useCallback((idx) => {
+    setCurrentIdx(idx);
+    setMobileNavOpen(false);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const getNavigatorPillClass = (q, idx, compact = false) => {
+    const answered = isQuestionAnswered(q, answers[String(q.id)]);
+    const rev = revealedAnswers[String(q.id)];
+    const isCurrent = idx === currentIdx;
+    if (isCurrent) {
+      return compact
+        ? "bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm"
+        : "bg-gradient-to-br from-sky-500 to-blue-600 text-white ring-2 ring-sky-200";
+    }
+    if (rev) {
+      return rev.is_correct
+        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+        : "bg-rose-100 text-rose-800 border border-rose-300";
+    }
+    if (answered) {
+      return "bg-emerald-100 text-emerald-800 hover:bg-emerald-200";
+    }
+    return "bg-slate-100 text-slate-700 hover:bg-slate-200";
+  };
 
   // ---------------- Render Phases ----------------
   if (preflightLoading) {
@@ -469,7 +557,10 @@ export default function StudentExamPage() {
           <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-950">
             <p className="font-semibold">Examination Rules & Anti-Malpractice Policy</p>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs text-amber-900">
-              <li>The exam runs strictly in <strong>Fullscreen Mode</strong>. Exiting fullscreen triggers a violation warning.</li>
+              <li>
+                The exam runs in <strong>Proctored Exam Mode</strong> (Fullscreen on desktop,
+                immersive viewport on mobile). Leaving or switching tabs triggers a violation warning.
+              </li>
               <li><strong>No Tab Switching / Window Blur:</strong> Switching tabs, minimizing, or clicking outside the exam window is recorded immediately.</li>
               <li><strong>No Copy / Paste / Shortcuts:</strong> Right-click, text selection, copy, cut, paste, and DevTools shortcuts are disabled.</li>
               <li>
@@ -511,8 +602,8 @@ export default function StudentExamPage() {
 
   return (
     <div className="exam-protected portal-canvas flex min-h-screen flex-col">
-      {/* Blocking Fullscreen Recovery Overlay */}
-      {!isFullscreen && (
+      {/* Blocking Fullscreen Recovery Overlay (only on desktop browsers enforcing native fullscreen) */}
+      {enforceFullscreen && !isFullscreen && (
         <div
           role="alertdialog"
           aria-modal="true"
@@ -606,41 +697,51 @@ export default function StudentExamPage() {
       )}
 
       {/* Main Question Workspace */}
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-5 px-3 py-4 sm:px-6 sm:py-6 lg:grid-cols-[1fr_280px]">
-        {/* Mobile & Tablet Horizontal Question Navigator */}
-        <div className="lg:hidden">
-          <div className="flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
-            {questions.map((q, idx) => {
-              const answered = isQuestionAnswered(q, answers[String(q.id)]);
-              const rev = revealedAnswers[String(q.id)];
-              const isCurrent = idx === currentIdx;
-              let pillClass = "bg-slate-100 text-slate-700";
-              if (isCurrent) {
-                pillClass = "bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm";
-              } else if (rev) {
-                pillClass = rev.is_correct
-                  ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                  : "bg-rose-100 text-rose-800 border border-rose-300";
-              } else if (answered) {
-                pillClass = "bg-emerald-100 text-emerald-800";
-              }
-              return (
+      <main className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-4 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:pb-8">
+        {/* Mobile & Tablet Question Navigator Bar + Safe Scrollable Strip */}
+        <div className="min-w-0 w-full space-y-2.5 lg:hidden">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-100 bg-white px-3.5 py-2.5 shadow-sm">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900">
+                Question {currentIdx + 1} of {questions.length}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {answeredCount} answered • {questions.length - answeredCount} remaining
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              <LayoutGrid className="h-3.5 w-3.5 text-sky-600" />
+              All {questions.length} Qs
+            </Button>
+          </div>
+
+          <div className="w-full max-w-full overflow-x-auto rounded-2xl border border-sky-100 bg-white p-2 shadow-sm">
+            <div className="flex w-max items-center gap-1.5">
+              {questions.map((q, idx) => (
                 <button
                   key={q.id}
                   type="button"
-                  onClick={() => setCurrentIdx(idx)}
+                  onClick={() => goToQuestion(idx)}
                   aria-label={`Go to question ${idx + 1}`}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold transition-all ${pillClass}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold transition-all ${getNavigatorPillClass(
+                    q,
+                    idx,
+                    true
+                  )}`}
                 >
                   {idx + 1}
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
         </div>
 
         {activeQuestion && (
-          <Card className="animate-fade-in flex flex-col justify-between p-4 sm:p-6">
+          <Card className="animate-fade-in min-w-0 w-full flex flex-col justify-between p-4 sm:p-6">
             <div>
               <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
@@ -974,19 +1075,19 @@ export default function StudentExamPage() {
               })()}
             </div>
 
-            {/* Prev / Next Navigation */}
-            <div className="mt-8 flex items-center justify-between border-t border-slate-100 pt-4">
+            {/* Prev / Next Navigation (Desktop/Inline) */}
+            <div className="mt-8 hidden items-center justify-between border-t border-slate-100 pt-4 lg:flex">
               <Button
                 variant="secondary"
                 disabled={currentIdx === 0}
-                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                onClick={() => goToQuestion(Math.max(0, currentIdx - 1))}
               >
                 <ChevronLeft className="h-4 w-4" />
                 Previous
               </Button>
               {currentIdx < questions.length - 1 ? (
                 <Button
-                  onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+                  onClick={() => goToQuestion(Math.min(questions.length - 1, currentIdx + 1))}
                 >
                   Next
                   <ChevronRight className="h-4 w-4" />
@@ -1002,39 +1103,27 @@ export default function StudentExamPage() {
         )}
 
         {/* Desktop Question Navigator Sidebar */}
-        <aside className="hidden space-y-4 lg:block">
+        <aside className="hidden min-w-0 space-y-4 lg:block">
           <Card className="sticky top-20 p-4">
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Question Navigator
+              Question Navigator ({answeredCount}/{questions.length})
             </h2>
-            <div className="grid grid-cols-5 gap-2">
-              {questions.map((q, idx) => {
-                const answered = isQuestionAnswered(q, answers[String(q.id)]);
-                const rev = revealedAnswers[String(q.id)];
-                const isCurrent = idx === currentIdx;
-                let pillClass = "bg-slate-100 text-slate-700 hover:bg-slate-200";
-                if (isCurrent) {
-                  pillClass =
-                    "bg-gradient-to-br from-sky-500 to-blue-600 text-white ring-2 ring-sky-200";
-                } else if (rev) {
-                  pillClass = rev.is_correct
-                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                    : "bg-rose-100 text-rose-800 border border-rose-300";
-                } else if (answered) {
-                  pillClass = "bg-emerald-100 text-emerald-800 hover:bg-emerald-200";
-                }
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => setCurrentIdx(idx)}
-                    aria-label={`Go to question ${idx + 1}`}
-                    className={`flex h-9 items-center justify-center rounded-lg font-mono text-xs font-bold transition-colors ${pillClass}`}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
+            <div className="grid max-h-[calc(100vh-14rem)] grid-cols-5 gap-2 overflow-y-auto pr-1">
+              {questions.map((q, idx) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => goToQuestion(idx)}
+                  aria-label={`Go to question ${idx + 1}`}
+                  className={`flex h-9 items-center justify-center rounded-lg font-mono text-xs font-bold transition-colors ${getNavigatorPillClass(
+                    q,
+                    idx,
+                    false
+                  )}`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
               <span className="flex items-center gap-1.5">
@@ -1050,6 +1139,89 @@ export default function StudentExamPage() {
           </Card>
         </aside>
       </main>
+
+      {/* Sticky Bottom Mobile Navigation Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-sky-100 bg-white/95 px-3 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={currentIdx === 0}
+            onClick={() => goToQuestion(Math.max(0, currentIdx - 1))}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Prev
+          </Button>
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3 py-1.5 font-mono text-xs font-bold text-sky-900"
+          >
+            <LayoutGrid className="h-3.5 w-3.5 text-sky-600" />
+            {currentIdx + 1} / {questions.length}
+          </button>
+
+          {currentIdx < questions.length - 1 ? (
+            <Button
+              size="sm"
+              onClick={() => goToQuestion(Math.min(questions.length - 1, currentIdx + 1))}
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button variant="emerald" size="sm" onClick={() => setConfirmSubmitOpen(true)}>
+              <CheckCircle2 className="h-4 w-4" />
+              Submit
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile All Questions Jump Grid Modal */}
+      <Modal
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        title={`Jump to Question (${answeredCount}/${questions.length} answered)`}
+        subtitle="Tap any question number to navigate immediately."
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">
+            {questions.map((q, idx) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => goToQuestion(idx)}
+                className={`flex h-10 items-center justify-center rounded-xl font-mono text-xs font-bold transition-all ${getNavigatorPillClass(
+                  q,
+                  idx,
+                  true
+                )}`}
+              >
+                {idx + 1}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-sky-600" /> Current
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-emerald-200" /> Answered
+            </span>
+            {attempt?.show_answer && (
+              <span className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-sm bg-rose-200" /> Wrong
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              <span className="h-3 w-3 rounded-sm bg-slate-200" /> Pending
+            </span>
+          </div>
+        </div>
+      </Modal>
 
       {/* Confirm Submit Modal */}
       <Modal

@@ -107,7 +107,7 @@ export default function StudentResultPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-5 rounded-2xl border border-slate-200 bg-slate-50/80 px-5 py-4">
+              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3.5 sm:flex-nowrap sm:gap-5 sm:px-5 sm:py-4">
                 <ScoreRing percentage={result.percentage} passed={result.passed} size={92} />
                 <div className="space-y-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
