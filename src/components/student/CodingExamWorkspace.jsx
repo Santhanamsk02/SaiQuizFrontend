@@ -756,8 +756,9 @@ export default function CodingExamWorkspace({
 
               {/* Built-in DSA Node Definition Reference */}
               {(() => {
+                const sigText = [methodDef.returnType, ...methodParams.map((p) => p.type)].join(" ");
                 const usedDsa = ["ListNode", "TreeNode", "Node"].filter((cls) =>
-                  [methodDef.returnType, ...methodParams.map((p) => p.type)].includes(cls)
+                  new RegExp(`\\b${cls}\\b`).test(sigText)
                 );
                 if (usedDsa.length === 0) return null;
                 return (

@@ -97,32 +97,145 @@ function buildDsaHelperFiles(methodSignature, code) {
   return helperFiles;
 }
 
-const JSON_CODEC_TYPES = new Set([
-  "List<Integer>",
-  "List<Long>",
-  "List<Double>",
-  "List<Boolean>",
-  "List<String>",
-  "List<List<Integer>>",
-  "List<List<String>>",
-  "Set<Integer>",
-  "Set<String>",
-  "Map<String, Integer>",
-  "Map<Integer, Integer>",
-  "Map<String, String>",
-  "Map<Integer, List<Integer>>",
-  "ListNode",
-  "TreeNode",
-  "Node",
+const FAST_PRIMITIVE_OR_ARRAY_TYPES = new Set([
+  "int",
+  "long",
+  "double",
+  "boolean",
+  "String",
+  "int[]",
+  "long[]",
+  "double[]",
+  "String[]",
+  "int[][]",
 ]);
 
 function normalizeJavaType(rawType) {
   let text = String(rawType || "").replace(/\s+/g, " ").trim();
+  text = text.replace(/\s*\[\s*\]/g, "[]");
   if (!text.includes("<")) return text;
   return text
     .replace(/\s*<\s*/g, "<")
     .replace(/\s*>\s*/g, ">")
-    .replace(/\s*,\s*/g, ", ");
+    .replace(/\s*,\s*/g, ", ")
+    .replace(/>\s+>/g, ">>");
+}
+
+function splitTopLevelGenericArgs(inner) {
+  const args = [];
+  let depth = 0;
+  let buf = "";
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === "<") depth++;
+    else if (ch === ">") depth = Math.max(0, depth - 1);
+    else if (ch === "," && depth === 0) {
+      if (buf.trim()) args.push(buf.trim());
+      buf = "";
+      continue;
+    }
+    buf += ch;
+  }
+  if (buf.trim()) args.push(buf.trim());
+  return args;
+}
+
+function stripGenericSuffix(base) {
+  const idx = base.indexOf("<");
+  return idx === -1 ? base : base.slice(0, idx).trim();
+}
+
+function parseJavaTypeAst(rawType) {
+  const norm = normalizeJavaType(rawType);
+  if (norm === "void") return { kind: "void", normType: "void" };
+  if (norm === "?" || norm.startsWith("? super ")) {
+    return { kind: "boxed", name: "Object", normType: "Object" };
+  }
+  if (norm.startsWith("? extends ")) {
+    return parseJavaTypeAst(norm.slice("? extends ".length));
+  }
+
+  let dims = 0;
+  let baseStr = norm;
+  while (baseStr.endsWith("[]")) {
+    dims++;
+    baseStr = baseStr.slice(0, -2).trim();
+  }
+  if (dims > 0) {
+    const element = parseJavaTypeAst(norm.slice(0, -2).trim());
+    const rawBaseNoGeneric = stripGenericSuffix(baseStr).replace(/^java\.util\./, "");
+    return {
+      kind: "array",
+      normType: norm,
+      dims,
+      rawCreationBase: rawBaseNoGeneric,
+      element,
+    };
+  }
+
+  const ltIdx = norm.indexOf("<");
+  if (ltIdx !== -1 && norm.endsWith(">")) {
+    const rawBase = norm.slice(0, ltIdx).trim().replace(/^java\.util\./, "");
+    const args = splitTopLevelGenericArgs(norm.slice(ltIdx + 1, -1));
+    const singleArgCollections = new Set([
+      "List",
+      "ArrayList",
+      "LinkedList",
+      "Set",
+      "HashSet",
+      "LinkedHashSet",
+      "TreeSet",
+      "Queue",
+      "Deque",
+      "ArrayDeque",
+      "Stack",
+      "Collection",
+      "Iterable",
+    ]);
+    if (singleArgCollections.has(rawBase) && args.length === 1) {
+      return {
+        kind: "collection",
+        iface: rawBase,
+        normType: norm,
+        element: parseJavaTypeAst(args[0]),
+      };
+    }
+    const mapTypes = new Set(["Map", "HashMap", "LinkedHashMap", "TreeMap"]);
+    if (mapTypes.has(rawBase) && args.length === 2) {
+      return {
+        kind: "map",
+        iface: rawBase,
+        normType: norm,
+        key: parseJavaTypeAst(args[0]),
+        value: parseJavaTypeAst(args[1]),
+      };
+    }
+    return { kind: "custom", normType: norm, baseName: rawBase };
+  }
+
+  if (["int", "long", "double", "float", "short", "byte", "boolean", "char"].includes(norm)) {
+    return { kind: "primitive", name: norm, normType: norm };
+  }
+  if (
+    [
+      "Integer",
+      "Long",
+      "Double",
+      "Float",
+      "Short",
+      "Byte",
+      "Boolean",
+      "Character",
+      "String",
+      "Object",
+    ].includes(norm)
+  ) {
+    return { kind: "boxed", name: norm, normType: norm };
+  }
+  if (norm === "ListNode" || norm === "TreeNode" || norm === "Node") {
+    return { kind: "node", name: norm, normType: norm };
+  }
+  return { kind: "custom", normType: norm, baseName: norm };
 }
 
 /**
@@ -134,7 +247,7 @@ export function encodeHarnessInput(inputObj, params) {
   for (const param of params) {
     const val = inputObj?.[param.name];
     const pType = normalizeJavaType(param.type);
-    if (JSON_CODEC_TYPES.has(pType)) {
+    if (!FAST_PRIMITIVE_OR_ARRAY_TYPES.has(pType)) {
       lines.push(toBase64Utf8(JSON.stringify(val === undefined ? null : val)));
       continue;
     }
@@ -175,13 +288,199 @@ export function encodeHarnessInput(inputObj, params) {
         break;
       }
       default:
-        throw new Error(`Unsupported parameter type in Java test harness: ${param.type}`);
+        lines.push(toBase64Utf8(JSON.stringify(val === undefined ? null : val)));
+        break;
     }
   }
   return lines.join("\n") + "\n";
 }
 
-function getJavaReadStatements(param, idx) {
+function createConverterBuilder() {
+  const methodByType = new Map();
+  const methodBodies = [];
+
+  function scalarExpr(ast, valExpr) {
+    if (ast.kind === "primitive") {
+      switch (ast.name) {
+        case "int":
+          return `__toInt(${valExpr})`;
+        case "long":
+          return `__toLong(${valExpr})`;
+        case "double":
+          return `__toDouble(${valExpr})`;
+        case "float":
+          return `__toFloat(${valExpr})`;
+        case "short":
+          return `__toShort(${valExpr})`;
+        case "byte":
+          return `__toByte(${valExpr})`;
+        case "boolean":
+          return `__toBool(${valExpr})`;
+        case "char":
+          return `__toChar(${valExpr})`;
+      }
+    }
+    if (ast.kind === "boxed") {
+      switch (ast.name) {
+        case "Integer":
+          return `(${valExpr} == null ? null : Integer.valueOf(__toInt(${valExpr})))`;
+        case "Long":
+          return `(${valExpr} == null ? null : Long.valueOf(__toLong(${valExpr})))`;
+        case "Double":
+          return `(${valExpr} == null ? null : Double.valueOf(__toDouble(${valExpr})))`;
+        case "Float":
+          return `(${valExpr} == null ? null : Float.valueOf(__toFloat(${valExpr})))`;
+        case "Short":
+          return `(${valExpr} == null ? null : Short.valueOf(__toShort(${valExpr})))`;
+        case "Byte":
+          return `(${valExpr} == null ? null : Byte.valueOf(__toByte(${valExpr})))`;
+        case "Boolean":
+          return `(${valExpr} == null ? null : Boolean.valueOf(__toBool(${valExpr})))`;
+        case "Character":
+          return `(${valExpr} == null ? null : Character.valueOf(__toChar(${valExpr})))`;
+        case "String":
+          return `(${valExpr} == null ? null : String.valueOf(${valExpr}))`;
+        case "Object":
+          return valExpr;
+      }
+    }
+    if (ast.kind === "node") {
+      if (ast.name === "ListNode") return `buildListNode(${valExpr})`;
+      if (ast.name === "TreeNode") return `buildTreeNode(${valExpr})`;
+      if (ast.name === "Node") return `buildGraphNode(${valExpr})`;
+    }
+    if (ast.kind === "custom") {
+      return `(${ast.normType}) null`;
+    }
+    return `${ensureConverter(ast)}(${valExpr})`;
+  }
+
+  function mapKeyExpr(keyAst, strVar) {
+    const kName = keyAst.name || keyAst.normType;
+    switch (kName) {
+      case "Integer":
+      case "int":
+        return `Integer.valueOf(Integer.parseInt(${strVar}))`;
+      case "Long":
+      case "long":
+        return `Long.valueOf(Long.parseLong(${strVar}))`;
+      case "Double":
+      case "double":
+        return `Double.valueOf(Double.parseDouble(${strVar}))`;
+      case "Float":
+      case "float":
+        return `Float.valueOf(Float.parseFloat(${strVar}))`;
+      case "Short":
+      case "short":
+        return `Short.valueOf(Short.parseShort(${strVar}))`;
+      case "Byte":
+      case "byte":
+        return `Byte.valueOf(Byte.parseByte(${strVar}))`;
+      case "Boolean":
+      case "boolean":
+        return `Boolean.valueOf(Boolean.parseBoolean(${strVar}))`;
+      case "Character":
+      case "char":
+        return `Character.valueOf(${strVar}.isEmpty() ? '\\0' : ${strVar}.charAt(0))`;
+      default:
+        return strVar;
+    }
+  }
+
+  function ensureConverter(ast) {
+    if (methodByType.has(ast.normType)) {
+      return methodByType.get(ast.normType);
+    }
+    const fnName = `__conv_${methodByType.size}`;
+    methodByType.set(ast.normType, fnName);
+
+    if (ast.kind === "array") {
+      const elemExpr = scalarExpr(ast.element, "list.get(i)");
+      const isGenericElem = ast.element.normType.includes("<");
+      const trailingDims = "[]".repeat(Math.max(0, ast.dims - 1));
+      const suppressWarn = isGenericElem ? '@SuppressWarnings("unchecked")\n    ' : "";
+      const charStringFastPath =
+        ast.normType === "char[]"
+          ? "\n        if (val instanceof String) return ((String) val).toCharArray();"
+          : "";
+      const allocExpr = `new ${ast.rawCreationBase}[list.size()]${trailingDims}`;
+      methodBodies.push(`    ${suppressWarn}private static ${ast.normType} ${fnName}(Object val) {
+        if (val == null) return null;${charStringFastPath}
+        if (!(val instanceof List)) return new ${ast.rawCreationBase}[0]${trailingDims};
+        List<?> list = (List<?>) val;
+        ${ast.normType} arr = ${allocExpr};
+        for (int i = 0; i < list.size(); i++) {
+            arr[i] = ${elemExpr};
+        }
+        return arr;
+    }`);
+      return fnName;
+    }
+
+    if (ast.kind === "collection") {
+      const elemExpr = scalarExpr(ast.element, "item");
+      let concreteInit = "new ArrayList<>()";
+      if (ast.iface === "LinkedList" || ast.iface === "Queue" || ast.iface === "Deque") {
+        concreteInit = "new LinkedList<>()";
+      } else if (ast.iface === "ArrayDeque") {
+        concreteInit = "new ArrayDeque<>()";
+      } else if (ast.iface === "Stack") {
+        concreteInit = "new Stack<>()";
+      } else if (ast.iface === "TreeSet") {
+        concreteInit = "new TreeSet<>()";
+      } else if (ast.iface === "Set" || ast.iface === "HashSet" || ast.iface === "LinkedHashSet") {
+        concreteInit = "new LinkedHashSet<>()";
+      }
+      methodBodies.push(`    private static ${ast.normType} ${fnName}(Object val) {
+        if (val == null) return null;
+        ${ast.normType} col = ${concreteInit};
+        if (val instanceof List) {
+            for (Object item : (List<?>) val) {
+                col.add(${elemExpr});
+            }
+        }
+        return col;
+    }`);
+      return fnName;
+    }
+
+    if (ast.kind === "map") {
+      const keyExpr = mapKeyExpr(ast.key, "String.valueOf(e.getKey())");
+      const valExpr = scalarExpr(ast.value, "e.getValue()");
+      const concreteInit = ast.iface === "TreeMap" ? "new TreeMap<>()" : "new LinkedHashMap<>()";
+      methodBodies.push(`    private static ${ast.normType} ${fnName}(Object val) {
+        if (val == null) return null;
+        ${ast.normType} map = ${concreteInit};
+        if (val instanceof Map) {
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) val).entrySet()) {
+                map.put(${keyExpr}, ${valExpr});
+            }
+        }
+        return map;
+    }`);
+      return fnName;
+    }
+
+    methodBodies.push(`    private static ${ast.normType} ${fnName}(Object val) {
+        return ${scalarExpr(ast, "val")};
+    }`);
+    return fnName;
+  }
+
+  function buildReadExpr(ast) {
+    if (ast.kind === "primitive" || ast.kind === "boxed" || ast.kind === "node" || ast.kind === "custom") {
+      return scalarExpr(ast, "readJsonValue(br)");
+    }
+    return `${ensureConverter(ast)}(readJsonValue(br))`;
+  }
+
+  return {
+    buildReadExpr,
+    getJavaMethodsText: () => (methodBodies.length > 0 ? "\n" + methodBodies.join("\n\n") + "\n" : ""),
+  };
+}
+
+function getJavaReadStatements(param, idx, converterBuilder) {
   const varName = `arg${idx}`;
   const pType = normalizeJavaType(param.type);
   switch (pType) {
@@ -205,40 +504,10 @@ function getJavaReadStatements(param, idx) {
       return `String[] ${varName} = readStringArray(br);`;
     case "int[][]":
       return `int[][] ${varName} = readIntMatrix(br);`;
-    case "List<Integer>":
-      return `List<Integer> ${varName} = toIntList(readJsonValue(br));`;
-    case "List<Long>":
-      return `List<Long> ${varName} = toLongList(readJsonValue(br));`;
-    case "List<Double>":
-      return `List<Double> ${varName} = toDoubleList(readJsonValue(br));`;
-    case "List<Boolean>":
-      return `List<Boolean> ${varName} = toBoolList(readJsonValue(br));`;
-    case "List<String>":
-      return `List<String> ${varName} = toStringList(readJsonValue(br));`;
-    case "List<List<Integer>>":
-      return `List<List<Integer>> ${varName} = toInt2DList(readJsonValue(br));`;
-    case "List<List<String>>":
-      return `List<List<String>> ${varName} = toString2DList(readJsonValue(br));`;
-    case "Set<Integer>":
-      return `Set<Integer> ${varName} = toIntSet(readJsonValue(br));`;
-    case "Set<String>":
-      return `Set<String> ${varName} = toStringSet(readJsonValue(br));`;
-    case "Map<String, Integer>":
-      return `Map<String, Integer> ${varName} = toStrIntMap(readJsonValue(br));`;
-    case "Map<Integer, Integer>":
-      return `Map<Integer, Integer> ${varName} = toIntIntMap(readJsonValue(br));`;
-    case "Map<String, String>":
-      return `Map<String, String> ${varName} = toStrStrMap(readJsonValue(br));`;
-    case "Map<Integer, List<Integer>>":
-      return `Map<Integer, List<Integer>> ${varName} = toIntListIntMap(readJsonValue(br));`;
-    case "ListNode":
-      return `ListNode ${varName} = buildListNode(readJsonValue(br));`;
-    case "TreeNode":
-      return `TreeNode ${varName} = buildTreeNode(readJsonValue(br));`;
-    case "Node":
-      return `Node ${varName} = buildGraphNode(readJsonValue(br));`;
-    default:
-      throw new Error(`Unsupported parameter type: ${param.type}`);
+    default: {
+      const ast = parseJavaTypeAst(pType);
+      return `${pType} ${varName} = ${converterBuilder.buildReadExpr(ast)};`;
+    }
   }
 }
 
@@ -248,8 +517,13 @@ function getJavaSerializeExpression(returnType, resultVar) {
     case "int":
     case "long":
     case "double":
+    case "float":
+    case "short":
+    case "byte":
     case "boolean":
       return `String.valueOf(${resultVar})`;
+    case "char":
+      return `toJsonString(String.valueOf(${resultVar}))`;
     case "String":
       return `toJsonString(${resultVar})`;
     case "int[]":
@@ -262,23 +536,10 @@ function getJavaSerializeExpression(returnType, resultVar) {
       return `toJsonStringArray(${resultVar})`;
     case "int[][]":
       return `toJsonIntMatrix(${resultVar})`;
-    case "List<Integer>":
-    case "List<Long>":
-    case "List<Double>":
-    case "List<Boolean>":
-    case "List<String>":
-    case "List<List<Integer>>":
-    case "List<List<String>>":
-      return `toJsonAny(${resultVar})`;
     case "Set<Integer>":
       return `toJsonSortedIntSet(${resultVar})`;
     case "Set<String>":
       return `toJsonSortedStringSet(${resultVar})`;
-    case "Map<String, Integer>":
-    case "Map<Integer, Integer>":
-    case "Map<String, String>":
-    case "Map<Integer, List<Integer>>":
-      return `toJsonAny(${resultVar})`;
     case "ListNode":
       return `toJsonListNode(${resultVar})`;
     case "TreeNode":
@@ -297,15 +558,21 @@ function getJavaSerializeExpression(returnType, resultVar) {
 export function generateLeetCodeHarness(methodSignature) {
   const { className = "Solution", methodName, params = [] } = methodSignature;
   const returnType = normalizeJavaType(methodSignature?.returnType || "int");
-  const readStmts = params.map((p, idx) => "            " + getJavaReadStatements(p, idx)).join("\n");
+  const converterBuilder = createConverterBuilder();
+  const readStmts = params
+    .map((p, idx) => "            " + getJavaReadStatements(p, idx, converterBuilder))
+    .join("\n");
   const argList = params.map((_, idx) => `arg${idx}`).join(", ");
-  const usedTypes = new Set([returnType, ...params.map((p) => normalizeJavaType(p?.type))]);
+  const sigText = [returnType, ...params.map((p) => normalizeJavaType(p?.type))].join(" ");
+  const hasListNode = /\bListNode\b/.test(sigText);
+  const hasTreeNode = /\bTreeNode\b/.test(sigText);
+  const hasGraphNode = /\bNode\b/.test(sigText);
   const callStmt =
     returnType === "void"
       ? `sol.${methodName}(${argList});\n                String jsonResult = "null";`
       : `${returnType} res = sol.${methodName}(${argList});\n                String jsonResult = ${getJavaSerializeExpression(returnType, "res")};`;
 
-  const listNodeMethods = usedTypes.has("ListNode")
+  const listNodeMethods = hasListNode
     ? `
     private static ListNode buildListNode(Object val) {
         if (!(val instanceof List)) return null;
@@ -343,7 +610,7 @@ export function generateLeetCodeHarness(methodSignature) {
 `
     : "";
 
-  const treeNodeMethods = usedTypes.has("TreeNode")
+  const treeNodeMethods = hasTreeNode
     ? `
     private static TreeNode buildTreeNode(Object val) {
         if (!(val instanceof List)) return null;
@@ -411,7 +678,7 @@ export function generateLeetCodeHarness(methodSignature) {
 `
     : "";
 
-  const graphNodeMethods = usedTypes.has("Node")
+  const graphNodeMethods = hasGraphNode
     ? `
     private static Node buildGraphNode(Object val) {
         if (!(val instanceof List)) return null;
@@ -618,147 +885,54 @@ public class Main {
         return new MiniJsonParser(rawJson).parseValue();
     }
 
-    private static List<Integer> toIntList(Object val) {
-        if (val == null) return null;
-        List<Integer> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                list.add(((Number) item).intValue());
-            }
-        }
-        return list;
+    private static int __toInt(Object val) {
+        if (val == null) return 0;
+        if (val instanceof Number) return ((Number) val).intValue();
+        return Integer.parseInt(String.valueOf(val));
     }
 
-    private static List<Long> toLongList(Object val) {
-        if (val == null) return null;
-        List<Long> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                list.add(((Number) item).longValue());
-            }
-        }
-        return list;
+    private static long __toLong(Object val) {
+        if (val == null) return 0L;
+        if (val instanceof Number) return ((Number) val).longValue();
+        return Long.parseLong(String.valueOf(val));
     }
 
-    private static List<Double> toDoubleList(Object val) {
-        if (val == null) return null;
-        List<Double> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                list.add(((Number) item).doubleValue());
-            }
-        }
-        return list;
+    private static double __toDouble(Object val) {
+        if (val == null) return 0.0;
+        if (val instanceof Number) return ((Number) val).doubleValue();
+        return Double.parseDouble(String.valueOf(val));
     }
 
-    private static List<Boolean> toBoolList(Object val) {
-        if (val == null) return null;
-        List<Boolean> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                list.add(Boolean.TRUE.equals(item));
-            }
-        }
-        return list;
+    private static float __toFloat(Object val) {
+        if (val == null) return 0.0f;
+        if (val instanceof Number) return ((Number) val).floatValue();
+        return Float.parseFloat(String.valueOf(val));
     }
 
-    private static List<String> toStringList(Object val) {
-        if (val == null) return null;
-        List<String> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                list.add(item == null ? null : String.valueOf(item));
-            }
-        }
-        return list;
+    private static short __toShort(Object val) {
+        if (val == null) return (short) 0;
+        if (val instanceof Number) return ((Number) val).shortValue();
+        return Short.parseShort(String.valueOf(val));
     }
 
-    private static List<List<Integer>> toInt2DList(Object val) {
-        if (val == null) return null;
-        List<List<Integer>> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object row : (List<?>) val) {
-                list.add(toIntList(row));
-            }
-        }
-        return list;
+    private static byte __toByte(Object val) {
+        if (val == null) return (byte) 0;
+        if (val instanceof Number) return ((Number) val).byteValue();
+        return Byte.parseByte(String.valueOf(val));
     }
 
-    private static List<List<String>> toString2DList(Object val) {
-        if (val == null) return null;
-        List<List<String>> list = new ArrayList<>();
-        if (val instanceof List) {
-            for (Object row : (List<?>) val) {
-                list.add(toStringList(row));
-            }
-        }
-        return list;
+    private static boolean __toBool(Object val) {
+        if (val == null) return false;
+        if (val instanceof Boolean) return (Boolean) val;
+        return Boolean.parseBoolean(String.valueOf(val));
     }
 
-    private static Set<Integer> toIntSet(Object val) {
-        if (val == null) return null;
-        Set<Integer> set = new LinkedHashSet<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                set.add(((Number) item).intValue());
-            }
-        }
-        return set;
-    }
-
-    private static Set<String> toStringSet(Object val) {
-        if (val == null) return null;
-        Set<String> set = new LinkedHashSet<>();
-        if (val instanceof List) {
-            for (Object item : (List<?>) val) {
-                set.add(item == null ? null : String.valueOf(item));
-            }
-        }
-        return set;
-    }
-
-    private static Map<String, Integer> toStrIntMap(Object val) {
-        if (val == null) return null;
-        Map<String, Integer> map = new LinkedHashMap<>();
-        if (val instanceof Map) {
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) val).entrySet()) {
-                map.put(String.valueOf(e.getKey()), ((Number) e.getValue()).intValue());
-            }
-        }
-        return map;
-    }
-
-    private static Map<Integer, Integer> toIntIntMap(Object val) {
-        if (val == null) return null;
-        Map<Integer, Integer> map = new LinkedHashMap<>();
-        if (val instanceof Map) {
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) val).entrySet()) {
-                map.put(Integer.parseInt(String.valueOf(e.getKey())), ((Number) e.getValue()).intValue());
-            }
-        }
-        return map;
-    }
-
-    private static Map<String, String> toStrStrMap(Object val) {
-        if (val == null) return null;
-        Map<String, String> map = new LinkedHashMap<>();
-        if (val instanceof Map) {
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) val).entrySet()) {
-                map.put(String.valueOf(e.getKey()), e.getValue() == null ? null : String.valueOf(e.getValue()));
-            }
-        }
-        return map;
-    }
-
-    private static Map<Integer, List<Integer>> toIntListIntMap(Object val) {
-        if (val == null) return null;
-        Map<Integer, List<Integer>> map = new LinkedHashMap<>();
-        if (val instanceof Map) {
-            for (Map.Entry<?, ?> e : ((Map<?, ?>) val).entrySet()) {
-                map.put(Integer.parseInt(String.valueOf(e.getKey())), toIntList(e.getValue()));
-            }
-        }
-        return map;
+    private static char __toChar(Object val) {
+        if (val == null) return '\\0';
+        if (val instanceof Character) return (Character) val;
+        if (val instanceof Number) return (char) ((Number) val).intValue();
+        String s = String.valueOf(val);
+        return s.isEmpty() ? '\\0' : s.charAt(0);
     }
 
     private static String toJsonSortedIntSet(Set<Integer> set) {
@@ -778,12 +952,17 @@ public class Main {
     private static String toJsonAny(Object obj) {
         if (obj == null) return "null";
         if (obj instanceof Boolean || obj instanceof Number) return String.valueOf(obj);
+        if (obj instanceof Character) return toJsonString(String.valueOf(obj));
         if (obj instanceof String) return toJsonString((String) obj);
-        if (obj instanceof int[]) return toJsonIntArray((int[]) obj);
-        if (obj instanceof long[]) return toJsonLongArray((long[]) obj);
-        if (obj instanceof double[]) return toJsonDoubleArray((double[]) obj);
-        if (obj instanceof String[]) return toJsonStringArray((String[]) obj);
-        if (obj instanceof int[][]) return toJsonIntMatrix((int[][]) obj);
+${hasListNode ? "        if (obj instanceof ListNode) return toJsonListNode((ListNode) obj);\n" : ""}${hasTreeNode ? "        if (obj instanceof TreeNode) return toJsonTreeNode((TreeNode) obj);\n" : ""}${hasGraphNode ? "        if (obj instanceof Node) return toJsonGraphNode((Node) obj);\n" : ""}        if (obj.getClass().isArray()) {
+            int len = java.lang.reflect.Array.getLength(obj);
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < len; i++) {
+                if (i > 0) sb.append(",");
+                sb.append(toJsonAny(java.lang.reflect.Array.get(obj, i)));
+            }
+            return sb.append("]").toString();
+        }
         if (obj instanceof Collection) {
             StringBuilder sb = new StringBuilder("[");
             boolean first = true;
@@ -930,7 +1109,7 @@ public class Main {
             return Long.parseLong(numStr);
         }
     }
-${listNodeMethods}${treeNodeMethods}${graphNodeMethods}
+${listNodeMethods}${treeNodeMethods}${graphNodeMethods}${converterBuilder.getJavaMethodsText()}
 
     public static void main(String[] args) throws Exception {
         BufferedReader br = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -1051,10 +1230,10 @@ export function compareOutputs(actual, expected, comparison = "exact", returnTyp
     const b = [...expected].sort((x, y) => x - y);
     return a.every((v, i) => v === b[i]);
   }
-  if (comparison === "unordered" || normReturn.startsWith("Set<")) {
+  if (comparison === "unordered" || /^(?:java\.util\.)?(?:Hash|LinkedHash|Tree)?Set</.test(normReturn)) {
     return canonicalizeUnordered(actual) === canonicalizeUnordered(expected);
   }
-  if (normReturn.startsWith("Map<")) {
+  if (/^(?:java\.util\.)?(?:Hash|LinkedHash|Tree)?Map</.test(normReturn)) {
     return canonicalizeObjectKeysOnly(actual) === canonicalizeObjectKeysOnly(expected);
   }
   return JSON.stringify(actual) === JSON.stringify(expected);

@@ -12,40 +12,56 @@ import { adminApi } from "../../services/api";
 import { useToast } from "../ui/ToastContext";
 import { Button, Modal } from "../ui/Common";
 
-const DOCX_FORMAT_SNIPPET = `===
+const DOCX_FORMAT_SNIPPET = `# Format rules for any Java type (TreeNode, ListNode, Node, List<List<String>>, Map<...>, arrays):
+# - TreeNode: root=[3,9,20,null,null,15,7]
+# - ListNode: head=[1,2,3,4,5]
+# - Node (Graph): node=[[2,4],[1,3],[2,4],[1,3]]
+# - List<List<String>> / char[][]: expected=[["bat"],["eat","tea"]] | strs=["eat","tea","bat"]
+# - Map<K,V>: counts={"a":1,"b":2}
+# - Comparison: exact (default), unordered_int_array, unordered (nested lists / sets)
+
+===
 Question Type: coding
 Subject: Java Coding
-Topic: Arrays & Hashing
-Marks: 10
-Title: Two Sum
-Difficulty: Easy
+Topic: Trees & BFS
+Marks: 15
+Title: Binary Tree Level Order Traversal
+Difficulty: Medium
 Description:
-Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.
+Given the root of a binary tree, return its level order traversal as List<List<Integer>>.
 Hint:
-Use a HashMap to remember seen numbers.
+Use a Queue<TreeNode> to traverse level by level.
 Constraints:
-2 <= nums.length <= 10^4
+0 <= nodes <= 2000
 Example Testcases:
-Input: nums = [2, 7, 11, 15], target = 9 | Output: [0, 1] | Explanation: nums[0] + nums[1] == 9 | Image: https://example.com/diagram.png
+Input: root = [3,9,20,null,null,15,7] | Output: [[3],[9,20],[15,7]] | Explanation: Level by level BFS. | Image: https://example.com/tree-diagram.png
 Method Definition:
-int[] twoSum(int[] nums, int target) | comparison=unordered_int_array | class=Solution
+List<List<Integer>> levelOrder(TreeNode root) | comparison=exact | class=Solution
 Solution:
 import java.util.*;
 class Solution {
-    public int[] twoSum(int[] nums, int target) {
-        Map<Integer, Integer> seen = new HashMap<>();
-        for (int i = 0; i < nums.length; i++) {
-            int need = target - nums[i];
-            if (seen.containsKey(need)) return new int[] { seen.get(need), i };
-            seen.put(nums[i], i);
+    public List<List<Integer>> levelOrder(TreeNode root) {
+        List<List<Integer>> res = new ArrayList<>();
+        if (root == null) return res;
+        Queue<TreeNode> q = new ArrayDeque<>();
+        q.offer(root);
+        while (!q.isEmpty()) {
+            int sz = q.size();
+            List<Integer> level = new ArrayList<>();
+            for (int i = 0; i < sz; i++) {
+                TreeNode cur = q.poll();
+                level.add(cur.val);
+                if (cur.left != null) q.offer(cur.left);
+                if (cur.right != null) q.offer(cur.right);
+            }
+            res.add(level);
         }
-        return new int[0];
+        return res;
     }
 }
 Input Testcases:
-Sample 1 | nums=[2,7,11,15], target=9 | expected=[0,1] | sample=true
-Sample 2 | nums=[3,2,4], target=6 | expected=[1,2] | sample=true
-Duplicates | nums=[3,3], target=6 | sample=false
+Sample 1 | root=[3,9,20,null,null,15,7] | expected=[[3],[9,20],[15,7]] | sample=true
+Empty Tree | root=[] | sample=false
 ===`;
 
 export default function BulkUploadModal({
@@ -235,7 +251,10 @@ export default function BulkUploadModal({
                       <code className="font-mono font-semibold">example_testcases</code>: <code className="font-mono">Input: ... | Output: ... | Explanation: ... | Image: https://...</code> (one per line, or embed images directly in Word <code className="font-mono">.docx</code> below the example) or JSON array with <code className="font-mono">image</code>.
                     </li>
                     <li>
-                      <code className="font-mono font-semibold">method_definition</code>: Java signature e.g. <code className="font-mono">int[] twoSum(int[] nums, int target) | comparison=unordered_int_array</code> or JSON object.
+                      <code className="font-mono font-semibold">method_definition</code>: Any valid Java return/parameter type (no fixed list) e.g. <code className="font-mono">List&lt;List&lt;String&gt;&gt; groupAnagrams(String[] strs) | comparison=unordered</code> or <code className="font-mono">List&lt;List&lt;Integer&gt;&gt; levelOrder(TreeNode root)</code> or <code className="font-mono">ListNode reverseList(ListNode head)</code>.
+                    </li>
+                    <li>
+                      <code className="font-mono font-semibold">Type formats</code>: <code className="font-mono">TreeNode</code> = <code className="font-mono">[3,9,20,null,null,15,7]</code>, <code className="font-mono">ListNode</code> = <code className="font-mono">[1,2,3,4,5]</code>, <code className="font-mono">Node</code> = <code className="font-mono">[[2,4],[1,3]]</code>, <code className="font-mono">List&lt;List&lt;String&gt;&gt;</code> / <code className="font-mono">char[][]</code> = quoted JSON arrays.
                     </li>
                     <li>
                       <code className="font-mono font-semibold">starter_code</code> (optional; auto-generated) &amp; <code className="font-mono font-semibold">solution</code> (Java class).

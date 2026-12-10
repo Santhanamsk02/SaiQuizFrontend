@@ -47,13 +47,19 @@ export const JAVA_RETURN_TYPES = [
   "int",
   "long",
   "double",
+  "float",
   "boolean",
+  "char",
   "String",
   "int[]",
   "long[]",
   "double[]",
+  "boolean[]",
+  "char[]",
   "String[]",
   "int[][]",
+  "char[][]",
+  "String[][]",
   "List<Integer>",
   "List<Long>",
   "List<Double>",
@@ -61,11 +67,13 @@ export const JAVA_RETURN_TYPES = [
   "List<String>",
   "List<List<Integer>>",
   "List<List<String>>",
+  "List<int[]>",
   "Set<Integer>",
   "Set<String>",
   "Map<String, Integer>",
   "Map<Integer, Integer>",
   "Map<String, String>",
+  "Map<String, List<String>>",
   "Map<Integer, List<Integer>>",
   "ListNode",
   "TreeNode",
@@ -76,7 +84,8 @@ export const JAVA_RETURN_TYPES = [
 export const JAVA_PARAM_TYPES = JAVA_RETURN_TYPES.filter((t) => t !== "void");
 
 export function getPlaceholderForJavaType(javaType) {
-  switch (javaType) {
+  const jt = String(javaType || "").trim();
+  switch (jt) {
     case "TreeNode":
       return "[3, 9, 20, null, null, 15, 7]";
     case "ListNode":
@@ -90,6 +99,15 @@ export function getPlaceholderForJavaType(javaType) {
     case "List<String>":
     case "Set<String>":
       return '["alpha", "beta"]';
+    case "char[][]":
+      return '[["a","b"],["c","d"]]';
+    case "char[]":
+      return '["h","e","l","l","o"]';
+    case "char":
+    case "Character":
+      return "a";
+    case "Map<String, List<String>>":
+      return '{"a": ["x", "y"]}';
     case "Map<String, Integer>":
       return '{"a": 1, "b": 2}';
     case "Map<Integer, Integer>":
@@ -99,10 +117,14 @@ export function getPlaceholderForJavaType(javaType) {
     case "Map<Integer, List<Integer>>":
       return '{"1": [2, 3], "2": [4]}';
     default:
+      if (/^(?:Hash|LinkedHash|Tree)?Map</.test(jt)) {
+        return '{"key": "value"}';
+      }
       if (
-        String(javaType).endsWith("[]") ||
-        String(javaType).startsWith("List<") ||
-        String(javaType).startsWith("Set<")
+        jt.endsWith("[]") ||
+        /^(?:Array|Linked)?List</.test(jt) ||
+        /^(?:Hash|LinkedHash|Tree)?Set</.test(jt) ||
+        /^(?:Queue|Deque|ArrayDeque|Stack|Collection)</.test(jt)
       ) {
         return "[1, 2, 3]";
       }
@@ -159,32 +181,58 @@ export function buildJavaStarterCode(methodDef = {}) {
     .map((p) => `${p.type} ${p.name}`)
     .join(", ");
 
-  const usedTypes = new Set([returnType, ...params.map((p) => p?.type)]);
+  const usedText = [returnType, ...params.map((p) => p?.type || "")].join(" ");
   const nodeHeader = ["ListNode", "TreeNode", "Node"]
-    .filter((t) => usedTypes.has(t))
+    .filter((t) => new RegExp(`\\b${t}\\b`).test(usedText))
     .map((t) => NODE_DEFINITION_COMMENTS[t])
     .join("");
 
   let retLine;
-  if (returnType.startsWith("List<")) {
-    retLine = "        return new ArrayList<>();";
-  } else if (returnType.startsWith("Set<")) {
-    retLine = "        return new HashSet<>();";
-  } else if (returnType.startsWith("Map<")) {
-    retLine = "        return new HashMap<>();";
+  if (returnType === "void") {
+    retLine = "";
+  } else if (returnType.endsWith("[]")) {
+    let dims = 0;
+    let elem = returnType;
+    while (elem.endsWith("[]")) {
+      dims += 1;
+      elem = elem.slice(0, -2).trim();
+    }
+    const rawElem = elem.split("<")[0].trim();
+    const brackets = "[0]" + "[]".repeat(Math.max(0, dims - 1));
+    retLine = `        return new ${rawElem}${brackets};`;
+  } else if (/^(?:Array|Linked)?List</.test(returnType) || returnType.startsWith("Collection<")) {
+    retLine = returnType.startsWith("LinkedList<")
+      ? "        return new LinkedList<>();"
+      : "        return new ArrayList<>();";
+  } else if (/^(?:Hash|LinkedHash|Tree)?Set</.test(returnType)) {
+    retLine = returnType.startsWith("TreeSet<")
+      ? "        return new TreeSet<>();"
+      : "        return new HashSet<>();";
+  } else if (/^(?:Hash|LinkedHash|Tree)?Map</.test(returnType)) {
+    retLine = returnType.startsWith("TreeMap<")
+      ? "        return new TreeMap<>();"
+      : "        return new HashMap<>();";
+  } else if (/^(?:Queue|Deque|ArrayDeque)</.test(returnType)) {
+    retLine = "        return new ArrayDeque<>();";
+  } else if (returnType.startsWith("Stack<")) {
+    retLine = "        return new Stack<>();";
   } else {
     const defaultReturns = {
-      void: "",
       int: "        return 0;",
+      short: "        return (short) 0;",
+      byte: "        return (byte) 0;",
       long: "        return 0L;",
       double: "        return 0.0;",
+      float: "        return 0.0f;",
       boolean: "        return false;",
+      char: "        return '\\0';",
+      Integer: "        return 0;",
+      Long: "        return 0L;",
+      Double: "        return 0.0;",
+      Float: "        return 0.0f;",
+      Boolean: "        return false;",
+      Character: "        return '\\0';",
       String: '        return "";',
-      "int[]": "        return new int[0];",
-      "long[]": "        return new long[0];",
-      "double[]": "        return new double[0];",
-      "String[]": "        return new String[0];",
-      "int[][]": "        return new int[0][0];",
     };
     retLine = defaultReturns[returnType] ?? "        return null;";
   }
@@ -396,9 +444,10 @@ export function formatTypedValueForInput(value, javaType) {
 }
 
 export function parseTypedValueFromInput(rawText, javaType) {
+  const jt = String(javaType || "").trim();
   const trimmed = String(rawText ?? "").trim();
-  if (javaType === "void") return null;
-  if (javaType === "String") {
+  if (jt === "void") return null;
+  if (jt === "String") {
     if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) {
       try {
         return JSON.parse(trimmed);
@@ -408,24 +457,46 @@ export function parseTypedValueFromInput(rawText, javaType) {
     }
     return String(rawText ?? "");
   }
-  if (javaType === "boolean") {
+  if (jt === "char" || jt === "Character") {
+    if (!trimmed) return jt === "Character" ? null : "";
+    if ((trimmed.startsWith("'") && trimmed.endsWith("'")) || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+      return trimmed.slice(1, -1).charAt(0) || "";
+    }
+    return trimmed.charAt(0);
+  }
+  if (jt === "boolean" || jt === "Boolean") {
+    if (jt === "Boolean" && trimmed.toLowerCase() === "null") return null;
     return trimmed.toLowerCase() === "true";
   }
-  if (javaType === "int" || javaType === "long") {
+  if (["int", "long", "short", "byte", "Integer", "Long", "Short", "Byte"].includes(jt)) {
+    if (["Integer", "Long", "Short", "Byte"].includes(jt) && trimmed.toLowerCase() === "null") return null;
     const parsed = Number.parseInt(trimmed, 10);
     return Number.isNaN(parsed) ? 0 : parsed;
   }
-  if (javaType === "double") {
+  if (["double", "float", "Double", "Float"].includes(jt)) {
+    if (["Double", "Float"].includes(jt) && trimmed.toLowerCase() === "null") return null;
     const parsed = Number.parseFloat(trimmed);
     return Number.isNaN(parsed) ? 0.0 : parsed;
   }
+  if (/^(?:java\.util\.)?(?:Hash|LinkedHash|Tree)?Map</.test(jt)) {
+    if (!trimmed) return {};
+    if (trimmed.toLowerCase() === "null") return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {
+      return {};
+    }
+    return {};
+  }
   if (
-    javaType.endsWith("[]") ||
-    javaType.startsWith("List<") ||
-    javaType.startsWith("Set<") ||
-    javaType === "ListNode" ||
-    javaType === "TreeNode" ||
-    javaType === "Node"
+    jt.endsWith("[]") ||
+    /^(?:java\.util\.)?(?:Array|Linked)?List</.test(jt) ||
+    /^(?:java\.util\.)?(?:Hash|LinkedHash|Tree)?Set</.test(jt) ||
+    /^(?:java\.util\.)?(?:Queue|Deque|ArrayDeque|Stack|Collection|Iterable)</.test(jt) ||
+    jt === "ListNode" ||
+    jt === "TreeNode" ||
+    jt === "Node"
   ) {
     if (!trimmed) return [];
     if (trimmed.toLowerCase() === "null") return null;
@@ -438,18 +509,11 @@ export function parseTypedValueFromInput(rawText, javaType) {
     }
     return [];
   }
-  if (javaType.startsWith("Map<")) {
-    if (!trimmed) return {};
-    if (trimmed.toLowerCase() === "null") return null;
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-    } catch {
-      return {};
-    }
-    return {};
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return rawText;
   }
-  return rawText;
 }
 
 export default function CodingQuestionEditor({ question, onChange }) {
@@ -886,18 +950,22 @@ export default function CodingQuestionEditor({ question, onChange }) {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-500">Return Type</label>
-            <select
-              value={methodDef.returnType || "int"}
+            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+              Return Type (any Java type)
+            </label>
+            <input
+              type="text"
+              list="coding-java-return-types"
+              value={methodDef.returnType || ""}
               onChange={(e) => updateMethodDef({ returnType: e.target.value })}
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
-            >
+              placeholder="e.g. List<List<String>>, TreeNode, int[]"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-600 focus:outline-none"
+            />
+            <datalist id="coding-java-return-types">
               {JAVA_RETURN_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
+                <option key={t} value={t} />
               ))}
-            </select>
+            </datalist>
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-slate-500">Comparison</label>
@@ -927,20 +995,22 @@ export default function CodingQuestionEditor({ question, onChange }) {
               <Plus className="h-3.5 w-3.5" /> Add Parameter
             </button>
           </div>
+          <datalist id="coding-java-param-types">
+            {JAVA_PARAM_TYPES.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {params.map((prm, idx) => (
               <div key={idx} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
-                <select
-                  value={prm.type}
+                <input
+                  type="text"
+                  list="coding-java-param-types"
+                  value={prm.type || ""}
+                  placeholder="Type e.g. TreeNode, char[][]"
                   onChange={(e) => updateParam(idx, { type: e.target.value })}
-                  className="rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
-                >
-                  {JAVA_PARAM_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  className="w-40 min-w-[120px] rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs focus:border-brand-600 focus:outline-none"
+                />
                 <input
                   type="text"
                   value={prm.name}
