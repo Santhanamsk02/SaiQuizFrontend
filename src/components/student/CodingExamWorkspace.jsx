@@ -110,6 +110,7 @@ export default function CodingExamWorkspace({
   const monacoRef = useRef(null);
   const splitContainerRef = useRef(null);
   const rightPaneRef = useRef(null);
+  const latestExecuteTestsRef = useRef(null);
 
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
@@ -398,6 +399,34 @@ export default function CodingExamWorkspace({
       setExecProgress(null);
     }
   };
+
+  latestExecuteTestsRef.current = executeTests;
+
+  useEffect(() => {
+    const handleCodingShortcut = (event) => {
+      if (event.repeat) return;
+      if (verdictModal || previewImage) return;
+      const ctrlOrMeta = event.ctrlKey || event.metaKey;
+      if (!ctrlOrMeta || event.shiftKey || event.altKey) return;
+
+      if (event.key === "'" || event.code === "Quote") {
+        event.preventDefault();
+        event.stopPropagation();
+        latestExecuteTestsRef.current?.("sample");
+      } else if (
+        event.key === "Enter" ||
+        event.code === "Enter" ||
+        event.code === "NumpadEnter"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        latestExecuteTestsRef.current?.("all");
+      }
+    };
+
+    window.addEventListener("keydown", handleCodingShortcut, true);
+    return () => window.removeEventListener("keydown", handleCodingShortcut, true);
+  }, [verdictModal, previewImage]);
 
   const executeCustomInput = async () => {
     if (!isReady || isBusy) return;
@@ -981,9 +1010,13 @@ export default function CodingExamWorkspace({
                       disabled={!isReady}
                       loading={runningMode === "sample"}
                       onClick={() => executeTests("sample")}
+                      title="Run Sample (Ctrl + ')"
                     >
                       <Play className="h-3.5 w-3.5 text-sky-600" />
                       Run Sample
+                      <kbd className="hidden rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 xl:inline-flex">
+                        Ctrl+'
+                      </kbd>
                     </Button>
                     <Button
                       variant="primary"
@@ -991,9 +1024,13 @@ export default function CodingExamWorkspace({
                       disabled={!isReady}
                       loading={runningMode === "all"}
                       onClick={() => executeTests("all")}
+                      title="Submit Code (Ctrl + Enter)"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Submit Code
+                      <kbd className="hidden rounded border border-white/30 bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white xl:inline-flex">
+                        Ctrl+Enter
+                      </kbd>
                     </Button>
                   </>
                 )}
