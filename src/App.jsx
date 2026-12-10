@@ -14,7 +14,10 @@ import AdminResultsByQuizPage from "./pages/admin/AdminResultsByQuizPage";
 import AdminResultsByStudentPage from "./pages/admin/AdminResultsByStudentPage";
 
 import StudentDashboardPage from "./pages/student/StudentDashboardPage";
+import StudentCodingPracticePage from "./pages/student/StudentCodingPracticePage";
+import StudentCodingSolvePage from "./pages/student/StudentCodingSolvePage";
 import StudentAllResultsPage from "./pages/student/StudentAllResultsPage";
+import StudentProfilePage from "./pages/student/StudentProfilePage";
 import StudentExamPage from "./pages/student/StudentExamPage";
 import StudentResultPage from "./pages/student/StudentResultPage";
 
@@ -151,6 +154,22 @@ export default function App() {
               }
             />
             <Route
+              path="/student/practice"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentCodingPracticePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/practice/:bankItemId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentCodingSolvePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/student/exam/:assignmentId"
               element={
                 <ProtectedRoute role="student">
@@ -163,6 +182,14 @@ export default function App() {
               element={
                 <ProtectedRoute role="student">
                   <StudentAllResultsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/profile"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentProfilePage />
                 </ProtectedRoute>
               }
             />

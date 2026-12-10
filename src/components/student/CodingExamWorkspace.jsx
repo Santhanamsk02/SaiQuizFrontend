@@ -15,16 +15,23 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  Minus,
   Play,
+  Plus,
   RefreshCw,
   RotateCcw,
   Square,
   Terminal,
+  Type,
   XCircle,
 } from "lucide-react";
 import { useCheerpJ } from "../../hooks/useCheerpJ";
 import { runLeetCodeAgainstReference } from "../../engine/testRunner";
-import { formatTypedValueForInput, parseTypedValueFromInput } from "../admin/CodingQuestionEditor";
+import {
+  formatTypedValueForInput,
+  getPlaceholderForJavaType,
+  parseTypedValueFromInput,
+} from "../admin/CodingQuestionEditor";
 import { Badge, Button, Modal } from "../ui/Common";
 import ConfettiBurst from "../ui/ConfettiBurst";
 
@@ -84,6 +91,8 @@ export default function CodingExamWorkspace({
   showAnswerEnabled,
   onAnswerChange,
   onExecutionStateChange,
+  onSubmissionComplete,
+  practiceMode = false,
 }) {
   const payload = question.payload || {};
   const methodDef = payload.method_definition || {};
@@ -111,6 +120,14 @@ export default function CodingExamWorkspace({
   const [isDraggingVertical, setIsDraggingVertical] = useState(false);
 
   const [mobilePane, setMobilePane] = useState("editor"); // "problem" | "editor" | "results"
+  const [fontSizePx, setFontSizePx] = useState(() => {
+    try {
+      const saved = Number.parseInt(window.localStorage.getItem("sai_coding_font_size"), 10);
+      return Number.isFinite(saved) && saved >= 11 && saved <= 22 ? saved : 14;
+    } catch {
+      return 14;
+    }
+  });
   const [hintOpen, setHintOpen] = useState(false);
   const [consoleTab, setConsoleTab] = useState("cases"); // "cases" | "custom" | "output"
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
@@ -328,6 +345,14 @@ export default function CodingExamWorkspace({
         const allPassed = total > 0 && passed === total;
         const marksEarned = total > 0 ? Math.round((passed / total) * Number(question.marks || 0) * 100) / 100 : 0;
 
+        onSubmissionComplete?.({
+          code,
+          passed,
+          total,
+          isAccepted: allPassed,
+          overallStatus: displayStatus,
+        });
+
         setVerdictModal({
           isAccepted: allPassed,
           status: displayStatus,
@@ -491,6 +516,28 @@ export default function CodingExamWorkspace({
     [showAnswerFailingCases]
   );
 
+  const changeFontSize = useCallback((nextVal) => {
+    const clamped = Math.min(22, Math.max(11, nextVal));
+    setFontSizePx(clamped);
+    try {
+      window.localStorage.setItem("sai_coding_font_size", String(clamped));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, []);
+
+  const bodyTextStyle = useMemo(
+    () => ({ fontSize: `${fontSizePx}px`, lineHeight: `${Math.round(fontSizePx * 1.55)}px` }),
+    [fontSizePx]
+  );
+  const codeTextStyle = useMemo(
+    () => ({
+      fontSize: `${Math.max(11, fontSizePx - 1)}px`,
+      lineHeight: `${Math.round(Math.max(11, fontSizePx - 1) * 1.5)}px`,
+    }),
+    [fontSizePx]
+  );
+
   const progressPct =
     execProgress && execProgress.total > 0
       ? Math.min(100, Math.round((execProgress.current / execProgress.total) * 100))
@@ -498,15 +545,15 @@ export default function CodingExamWorkspace({
 
   return (
     <div className="space-y-3">
-      {/* Futuristic Light Mode Status Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-200/80 bg-gradient-to-r from-white via-sky-50/80 to-blue-50/70 px-4 py-2.5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm">
-            <Code2 className="h-4 w-4" />
+      {/* Sleek Glassmorphic Workspace Bar + Universal Font Control */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200/80 bg-white/95 px-4 py-2.5 shadow-sm shadow-sky-900/[0.03] backdrop-blur-sm">
+        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/20">
+            <Code2 className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-sm font-bold text-slate-900">
+              <span className="truncate text-sm font-bold tracking-tight text-slate-900">
                 {payload.title || question.prompt}
               </span>
               <Badge variant={difficultyVariant(payload.difficulty)}>
@@ -514,13 +561,50 @@ export default function CodingExamWorkspace({
               </Badge>
               {payload.topic && <Badge variant="info">{payload.topic}</Badge>}
             </div>
-            <p className="text-[11px] text-slate-500">
-              Client-Side Java 17 Sandbox • Marks: {question.marks} (proportional to passed testcases)
+            <p className="text-[11px] font-medium text-slate-500">
+              {practiceMode
+                ? "Java 17 Sandbox • Pass all testcases to mark this problem Solved"
+                : `Java 17 Sandbox • Marks: ${question.marks} (scaled by passed testcases)`}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Global Coding Environment Font Size Control */}
+          <div
+            className="inline-flex items-center gap-1 rounded-xl border border-sky-200/80 bg-sky-50/70 px-1.5 py-1"
+            title="Adjust font size across problem statement, code editor, testcases, and console"
+          >
+            <Type className="ml-1 h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => changeFontSize(fontSizePx - 1)}
+              disabled={fontSizePx <= 11}
+              aria-label="Decrease coding environment font size"
+              className="flex h-6 w-6 items-center justify-center rounded-lg bg-white text-slate-700 shadow-2xs transition-colors hover:bg-sky-100 hover:text-sky-900 disabled:opacity-40"
+            >
+              <Minus className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => changeFontSize(14)}
+              title="Reset font size to 14px"
+              aria-label={`Current font size ${fontSizePx}px, click to reset`}
+              className="min-w-[40px] rounded-md px-1.5 py-0.5 text-center font-mono text-[11px] font-bold text-sky-900 hover:bg-white/80"
+            >
+              {fontSizePx}px
+            </button>
+            <button
+              type="button"
+              onClick={() => changeFontSize(fontSizePx + 1)}
+              disabled={fontSizePx >= 22}
+              aria-label="Increase coding environment font size"
+              className="flex h-6 w-6 items-center justify-center rounded-lg bg-white text-slate-700 shadow-2xs transition-colors hover:bg-sky-100 hover:text-sky-900 disabled:opacity-40"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          </div>
+
           {evaluatedMatchesCode ? (
             <Badge variant={answer.passed_count === allTestCases.length ? "success" : "warning"}>
               Submitted: {answer.passed_count} / {allTestCases.length} Passed
@@ -528,8 +612,8 @@ export default function CodingExamWorkspace({
           ) : (
             <Badge variant="neutral">
               {code.trim() !== starterCode.trim()
-                ? "Click Submit Code to evaluate & score"
-                : `${sampleTestCases.length} Sample • ${allTestCases.length} Total Tests`}
+                ? "Click Submit Code to evaluate"
+                : `${sampleTestCases.length} Sample • ${allTestCases.length} Total`}
             </Badge>
           )}
         </div>
@@ -557,10 +641,14 @@ export default function CodingExamWorkspace({
         ))}
       </div>
 
-      {/* Resizable Split Workspace (Equal Vertical Height on Desktop) */}
+      {/* Resizable Split Workspace (Spacious, Full-Height Modern IDE) */}
       <div
         ref={splitContainerRef}
-        className={`flex flex-col gap-3 lg:h-[calc(100vh-205px)] lg:min-h-[580px] lg:flex-row lg:items-stretch lg:gap-0 ${
+        className={`flex flex-col gap-3 ${
+          practiceMode
+            ? "lg:h-[calc(100vh-156px)] lg:min-h-[580px]"
+            : "lg:h-[calc(100vh-205px)] lg:min-h-[580px]"
+        } lg:flex-row lg:items-stretch lg:gap-0 ${
           isDraggingSplit ? "select-none cursor-col-resize" : isDraggingVertical ? "select-none cursor-row-resize" : ""
         }`}
       >
@@ -571,44 +659,50 @@ export default function CodingExamWorkspace({
             mobilePane === "problem" ? "block" : "hidden lg:block"
           }`}
         >
-          <div className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-sky-200/80 bg-white/95 shadow-sm">
-            <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-700">
-                  <FileCode2 className="h-3.5 w-3.5" />
-                  Problem Specification
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-slate-500">
-                  {methodDef.className || "Solution"}.{methodDef.methodName || "solve"}()
-                </span>
-              </div>
+          <div className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-sky-200/80 bg-white/95 shadow-sm shadow-sky-900/[0.03]">
+            <div className="flex shrink-0 items-center justify-between border-b border-sky-100 bg-gradient-to-r from-sky-50/70 via-white to-white px-5 py-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-800">
+                <FileCode2 className="h-3.5 w-3.5 text-sky-600" />
+                Problem Description
+              </span>
+              <span className="rounded-lg border border-sky-200/80 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-800">
+                {methodDef.className || "Solution"}.{methodDef.methodName || "solve"}()
+              </span>
+            </div>
 
-              <div className="space-y-2.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+              <div
+                style={bodyTextStyle}
+                className="space-y-2.5 whitespace-pre-wrap text-slate-700"
+              >
                 {renderFormattedText(payload.description || question.prompt)}
               </div>
 
               {/* Example Testcases */}
               {(payload.example_testcases || []).length > 0 && (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Examples
                   </h4>
                   {(payload.example_testcases || []).map((ex, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-sky-100 bg-gradient-to-br from-sky-50/60 to-white p-3 text-xs space-y-1.5"
+                      style={codeTextStyle}
+                      className="space-y-2 rounded-xl border border-sky-100 border-l-4 border-l-sky-500 bg-gradient-to-br from-sky-50/50 to-white p-3.5"
                     >
-                      <div className="font-semibold text-sky-900">Example {idx + 1}</div>
-                      <div className="font-mono text-slate-700">
-                        <span className="font-bold text-slate-500">Input: </span>
+                      <div className="text-xs font-bold uppercase tracking-wider text-sky-800">
+                        Example {idx + 1}
+                      </div>
+                      <div className="break-words font-mono text-slate-800">
+                        <span className="font-sans font-bold text-slate-500">Input: </span>
                         {ex.input}
                       </div>
-                      <div className="font-mono text-emerald-700">
-                        <span className="font-bold text-slate-500">Output: </span>
+                      <div className="break-words font-mono text-emerald-700">
+                        <span className="font-sans font-bold text-slate-500">Output: </span>
                         {ex.output}
                       </div>
                       {ex.explanation && (
-                        <div className="text-slate-600 pt-0.5">
+                        <div style={bodyTextStyle} className="pt-0.5 text-slate-600">
                           <span className="font-semibold text-slate-500">Explanation: </span>
                           {ex.explanation}
                         </div>
@@ -620,13 +714,16 @@ export default function CodingExamWorkspace({
 
               {/* Constraints */}
               {(payload.constraints || []).length > 0 && (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Constraints
                   </h4>
-                  <ul className="space-y-1 rounded-xl border border-slate-200 bg-slate-50/70 p-3 font-mono text-xs text-slate-700">
+                  <ul
+                    style={codeTextStyle}
+                    className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 font-mono text-slate-700"
+                  >
                     {(payload.constraints || []).map((c, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
+                      <li key={idx} className="flex items-start gap-2 break-words">
                         <span className="text-sky-500">•</span>
                         <span>{c}</span>
                       </li>
@@ -635,17 +732,50 @@ export default function CodingExamWorkspace({
                 </div>
               )}
 
+              {/* Built-in DSA Node Definition Reference */}
+              {(() => {
+                const usedDsa = ["ListNode", "TreeNode", "Node"].filter((cls) =>
+                  [methodDef.returnType, ...methodParams.map((p) => p.type)].includes(cls)
+                );
+                if (usedDsa.length === 0) return null;
+                return (
+                  <div
+                    style={codeTextStyle}
+                    className="space-y-1.5 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3.5"
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
+                      Provided Data Structure Class{usedDsa.length > 1 ? "es" : ""}
+                    </div>
+                    {usedDsa.includes("ListNode") && (
+                      <div className="break-words font-mono text-slate-700">
+                        class ListNode {"{ public int val; public ListNode next; }"}
+                      </div>
+                    )}
+                    {usedDsa.includes("TreeNode") && (
+                      <div className="break-words font-mono text-slate-700">
+                        class TreeNode {"{ public int val; public TreeNode left; public TreeNode right; }"}
+                      </div>
+                    )}
+                    {usedDsa.includes("Node") && (
+                      <div className="break-words font-mono text-slate-700">
+                        class Node {"{ public int val; public List<Node> neighbors; }"}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               {/* Optional Hint */}
               {payload.hint && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/60">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70">
                   <button
                     type="button"
                     onClick={() => setHintOpen((o) => !o)}
-                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-semibold text-amber-900"
+                    className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold text-amber-900"
                   >
                     <span className="inline-flex items-center gap-1.5">
                       <Lightbulb className="h-3.5 w-3.5 text-amber-600" />
-                      Hint
+                      Algorithmic Hint
                     </span>
                     {hintOpen ? (
                       <ChevronUp className="h-4 w-4 text-amber-600" />
@@ -654,7 +784,10 @@ export default function CodingExamWorkspace({
                     )}
                   </button>
                   {hintOpen && (
-                    <div className="border-t border-amber-200/70 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
+                    <div
+                      style={bodyTextStyle}
+                      className="border-t border-amber-200/70 px-4 py-3 text-amber-950"
+                    >
                       {payload.hint}
                     </div>
                   )}
@@ -662,8 +795,8 @@ export default function CodingExamWorkspace({
               )}
             </div>
 
-            <div className="border-t border-slate-100 bg-sky-50/40 px-4 py-2.5 text-[11px] text-slate-500 flex items-center justify-between rounded-b-2xl">
-              <span className="inline-flex items-center gap-1.5 font-medium text-sky-800">
+            <div className="flex shrink-0 items-center justify-between rounded-b-2xl border-t border-sky-100 bg-sky-50/50 px-4 py-2 text-[11px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-sky-800">
                 <Cpu className="h-3.5 w-3.5 text-sky-600" />
                 CheerpJ 5.0 WebAssembly JVM
               </span>
@@ -871,8 +1004,8 @@ export default function CodingExamWorkspace({
                 onChange={handleCodeEdit}
                 options={{
                   readOnly: false,
-                  fontSize: 13,
-                  lineHeight: 20,
+                  fontSize: fontSizePx,
+                  lineHeight: Math.round(fontSizePx * 1.5),
                   minimap: { enabled: false },
                   scrollBeyondLastLine: false,
                   automaticLayout: true,
@@ -989,11 +1122,12 @@ export default function CodingExamWorkspace({
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" style={bodyTextStyle}>
               {/* Overall Submission Verdict Card (only shown when Submit Code has been run, without listing individual Hidden 1..N tabs) */}
               {submissionSummary && (
                 <div
-                  className={`space-y-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                  style={codeTextStyle}
+                  className={`space-y-2 rounded-xl border px-4 py-3 ${
                     submissionSummary.failed === 0
                       ? "border-emerald-200 bg-emerald-50/80 text-emerald-900"
                       : "border-rose-200 bg-rose-50/80 text-rose-900"
@@ -1023,7 +1157,7 @@ export default function CodingExamWorkspace({
 
                   {/* When Show Answer is enabled, reveal the FIRST failed testcase (unlocked so student can fix & re-run) */}
                   {showAnswerEnabled && firstFailingCase && (
-                    <div className="space-y-1.5 rounded-lg border border-rose-200 bg-white/95 p-3 text-xs text-rose-900">
+                    <div style={codeTextStyle} className="space-y-1.5 rounded-lg border border-rose-200 bg-white/95 p-3 text-rose-900">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-bold">
                           <XCircle className="h-3.5 w-3.5 text-rose-600" />
@@ -1032,19 +1166,19 @@ export default function CodingExamWorkspace({
                         <Badge variant="danger">{firstFailingCase.status || "Failed"}</Badge>
                       </div>
                       {firstFailingCase.inputDisplay && (
-                        <div>
+                        <div className="break-words">
                           <span className="font-semibold text-slate-500">Input: </span>
                           <code className="font-mono text-slate-800">{firstFailingCase.inputDisplay}</code>
                         </div>
                       )}
                       {firstFailingCase.expectedDisplay !== undefined && methodDef.returnType !== "void" && (
-                        <div>
+                        <div className="break-words">
                           <span className="font-semibold text-slate-500">Expected Output: </span>
                           <code className="font-mono font-semibold text-emerald-700">{firstFailingCase.expectedDisplay}</code>
                         </div>
                       )}
                       {firstFailingCase.actualDisplay !== undefined && (
-                        <div>
+                        <div className="break-words">
                           <span className="font-semibold text-slate-500">Your Output: </span>
                           <code className="font-mono font-semibold text-rose-700">{firstFailingCase.actualDisplay}</code>
                         </div>
@@ -1086,15 +1220,18 @@ export default function CodingExamWorkspace({
 
                   {/* Active Sample Testcase Inspector */}
                   {displayedCase ? (
-                    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
-                      <div>
+                    <div
+                      style={codeTextStyle}
+                      className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/40 p-3.5"
+                    >
+                      <div className="break-words">
                         <span className="font-semibold text-slate-500">Input: </span>
                         <code className="font-mono text-slate-800">
                           {displayedCase.inputDisplay || JSON.stringify(displayedCase.input)}
                         </code>
                       </div>
                       {methodDef.returnType !== "void" && (
-                        <div>
+                        <div className="break-words">
                           <span className="font-semibold text-slate-500">Expected Output: </span>
                           <code className="font-mono text-emerald-700">
                             {displayedCase.expectedDisplay ??
@@ -1105,7 +1242,7 @@ export default function CodingExamWorkspace({
                         </div>
                       )}
                       {displayedCase.actualDisplay !== undefined && (
-                        <div>
+                        <div className="break-words">
                           <span className="font-semibold text-slate-500">Your Output: </span>
                           <code
                             className={`font-mono font-semibold ${
@@ -1117,29 +1254,32 @@ export default function CodingExamWorkspace({
                         </div>
                       )}
                       {displayedCase.errorMessage && (
-                        <div className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-rose-700">
+                        <div className="break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
                           {displayedCase.errorMessage}
                         </div>
                       )}
                       {displayedCase.stdout && (
                         <div>
                           <span className="font-semibold text-slate-500">Stdout:</span>
-                          <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-[11px] text-slate-700 border border-slate-200">
+                          <pre
+                            style={codeTextStyle}
+                            className="mt-1 overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-slate-700"
+                          >
                             {displayedCase.stdout}
                           </pre>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-500">No sample testcases configured.</p>
+                    <p className="text-slate-500">No sample testcases configured.</p>
                   )}
                 </div>
               )}
 
               {consoleTab === "custom" && (
-                <div className="space-y-3 text-xs">
+                <div style={bodyTextStyle} className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-slate-600">
+                    <p className="text-xs text-slate-600">
                       Test your code with custom parameter values — expected output is computed automatically from the reference solution.
                     </p>
                     <Button
@@ -1162,21 +1302,28 @@ export default function CodingExamWorkspace({
                         </label>
                         <input
                           type="text"
+                          style={codeTextStyle}
                           value={customDraft[prm.name] ?? ""}
                           onChange={(e) =>
                             setCustomDraft((prev) => ({ ...prev, [prm.name]: e.target.value }))
                           }
-                          placeholder={prm.type.endsWith("[]") ? "[2, 7, 11, 15]" : "Enter value"}
-                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-sky-500 focus:outline-none"
+                          placeholder={getPlaceholderForJavaType(prm.type)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono focus:border-sky-500 focus:outline-none"
                         />
                       </div>
                     ))}
                   </div>
 
                   {customResult && (
-                    <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
+                    <div
+                      style={codeTextStyle}
+                      className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/50 p-3.5"
+                    >
                       {customResult.compileResult && !customResult.compileResult.success ? (
-                        <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-rose-800">
+                        <pre
+                          style={codeTextStyle}
+                          className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-rose-800"
+                        >
                           {customResult.compileResult.rawOutput}
                         </pre>
                       ) : customResult.caseResult ? (
@@ -1187,7 +1334,7 @@ export default function CodingExamWorkspace({
                               {customResult.caseResult.passed ? "Matches Expected" : "Output Differs"}
                             </Badge>
                           </div>
-                          <div>
+                          <div className="break-words">
                             <span className="font-semibold text-slate-500">Your Output: </span>
                             <code
                               className={`font-mono font-semibold ${
@@ -1198,7 +1345,7 @@ export default function CodingExamWorkspace({
                             </code>
                           </div>
                           {methodDef.returnType !== "void" && (
-                            <div>
+                            <div className="break-words">
                               <span className="font-semibold text-slate-500">Expected Output: </span>
                               <code className="font-mono font-semibold text-emerald-700">
                                 {customResult.caseResult.expectedDisplay}
@@ -1208,7 +1355,10 @@ export default function CodingExamWorkspace({
                           {customResult.caseResult.stdout && (
                             <div>
                               <span className="font-semibold text-slate-500">Stdout:</span>
-                              <pre className="mt-1 overflow-x-auto rounded border border-slate-200 bg-white p-2 font-mono text-[11px] text-slate-700">
+                              <pre
+                                style={codeTextStyle}
+                                className="mt-1 overflow-x-auto rounded border border-slate-200 bg-white p-2 font-mono text-slate-700"
+                              >
                                 {customResult.caseResult.stdout}
                               </pre>
                             </div>
@@ -1228,27 +1378,36 @@ export default function CodingExamWorkspace({
               )}
 
               {consoleTab === "output" && (
-                <div className="space-y-2 text-xs">
+                <div style={codeTextStyle} className="space-y-2">
                   {localRunState?.compileResult && !localRunState.compileResult.success ? (
-                    <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3">
+                    <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5">
                       <div className="flex items-center gap-1.5 font-semibold text-rose-800">
                         <AlertTriangle className="h-4 w-4" />
                         Java Compilation Failed
                       </div>
-                      <pre className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-rose-900">
+                      <pre
+                        style={codeTextStyle}
+                        className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-rose-900"
+                      >
                         {localRunState.compileResult.rawOutput}
                       </pre>
                     </div>
                   ) : localRunState?.errorMessage ? (
-                    <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
                       <div className="font-semibold text-amber-900">Runtime Output</div>
-                      <pre className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-amber-900">
+                      <pre
+                        style={codeTextStyle}
+                        className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-amber-900"
+                      >
                         {localRunState.errorMessage}
                         {localRunState.stackTrace ? `\n${localRunState.stackTrace}` : ""}
                       </pre>
                     </div>
                   ) : localRunState?.stdout || localRunState?.stderr ? (
-                    <pre className="max-h-48 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800">
+                    <pre
+                      style={codeTextStyle}
+                      className="max-h-48 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-slate-800"
+                    >
                       {[localRunState.stdout, localRunState.stderr].filter(Boolean).join("\n")}
                     </pre>
                   ) : (
@@ -1315,7 +1474,21 @@ export default function CodingExamWorkspace({
                   : `${verdictModal.passed} Passed, ${verdictModal.failed} Failed`}
               </p>
               <p className="mt-1 text-xs font-medium text-slate-600">
-                Score Recorded: <strong className="font-mono text-slate-900">{verdictModal.marksEarned} / {verdictModal.maxMarks} marks</strong>
+                {practiceMode ? (
+                  <>
+                    Status:{" "}
+                    <strong className="font-semibold text-slate-900">
+                      {verdictModal.isAccepted ? "Solved" : "Attempted"}
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    Score Recorded:{" "}
+                    <strong className="font-mono text-slate-900">
+                      {verdictModal.marksEarned} / {verdictModal.maxMarks} marks
+                    </strong>
+                  </>
+                )}
                 {verdictModal.durationMs > 0 ? ` • ${verdictModal.durationMs}ms` : ""}
               </p>
             </div>

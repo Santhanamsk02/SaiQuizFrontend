@@ -247,4 +247,36 @@ export const studentApi = {
       body: JSON.stringify({ answers }),
     }),
   getAttemptResult: (attemptId) => request(`/api/student/attempts/${attemptId}/result`),
+  listPracticeQuestions: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.difficulty && params.difficulty !== "all") qs.set("difficulty", params.difficulty);
+    if (params.topic && params.topic !== "all") qs.set("topic", params.topic);
+    if (params.subtopic && params.subtopic !== "all") qs.set("subtopic", params.subtopic);
+    if (params.status_filter && params.status_filter !== "all") qs.set("status_filter", params.status_filter);
+    if (params.search?.trim()) qs.set("search", params.search.trim());
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request(`/api/student/practice/questions${suffix}`);
+  },
+  getPracticeQuestion: (bankItemId) => request(`/api/student/practice/questions/${bankItemId}`),
+  savePracticeDraft: (bankItemId, code, elapsed_seconds = 0) =>
+    request(`/api/student/practice/questions/${bankItemId}/save`, {
+      method: "POST",
+      body: JSON.stringify({ code, elapsed_seconds }),
+    }),
+  submitPracticeAttempt: (bankItemId, payload) =>
+    request(`/api/student/practice/questions/${bankItemId}/submit`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updatePracticeStatus: (bankItemId, status) =>
+    request(`/api/student/practice/questions/${bankItemId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  getMyProfile: () => request("/api/student/profile"),
+  updateMyProfile: (payload) =>
+    request("/api/student/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
 };

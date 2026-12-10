@@ -3,12 +3,16 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   BookOpenCheck,
+  Code2,
   Database,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   ShieldCheck,
+  User,
   UserCheck,
   Users,
   X,
@@ -26,13 +30,35 @@ const ADMIN_NAV = [
 
 const STUDENT_NAV = [
   { to: "/student", label: "Allotted Quizzes", icon: GraduationCap, end: true },
+  { to: "/student/practice", label: "Coding Practice", icon: Code2 },
   { to: "/student/results", label: "My Results", icon: BarChart3 },
+  { to: "/student/profile", label: "My Profile", icon: User },
 ];
 
 export default function PortalLayout({ title, subtitle, actions, children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("sai_portal_sidebar_open");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
+
+  const toggleDesktopSidebar = () => {
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("sai_portal_sidebar_open", String(next));
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next;
+    });
+  };
 
   const navItems = user?.role === "admin" ? ADMIN_NAV : STUDENT_NAV;
 
@@ -41,21 +67,34 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
     navigate("/login");
   };
 
-  const SidebarContent = () => (
+  const SidebarContent = ({ showDesktopCollapse = false }) => (
     <div className="flex h-full flex-col justify-between bg-gradient-to-b from-white via-sky-50/50 to-blue-100/60 text-slate-800">
       <div>
-        <div className="flex items-center gap-3 border-b border-sky-100 px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25">
-            <ShieldCheck className="h-5 w-5" />
+        <div className="flex items-center justify-between gap-2 border-b border-sky-100 px-5 py-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">
+                Quiz Portal for Sai
+              </p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
+                {user?.role === "admin" ? "Admin Console" : "Student Portal"}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">
-              Quiz Portal for Sai
-            </p>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
-              {user?.role === "admin" ? "Admin Console" : "Student Exam Desk"}
-            </p>
-          </div>
+          {showDesktopCollapse && (
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              aria-label="Collapse sidebar"
+              title="Close sidebar"
+              className="hidden shrink-0 rounded-lg border border-sky-200/70 bg-white/80 p-1.5 text-slate-500 transition-colors hover:bg-sky-100 hover:text-sky-900 lg:inline-flex"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <nav className="space-y-1.5 p-3.5" aria-label="Primary navigation">
@@ -102,9 +141,17 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
 
   return (
     <div className="portal-canvas min-h-screen lg:flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden border-r border-sky-100 bg-white lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
-        <SidebarContent />
+      {/* Desktop Sidebar (Open/Closeable) */}
+      <aside
+        className={`hidden bg-white transition-all duration-200 lg:fixed lg:inset-y-0 lg:z-40 lg:flex lg:flex-col ${
+          desktopSidebarOpen
+            ? "lg:w-64 lg:border-r lg:border-sky-100"
+            : "lg:w-0 lg:overflow-hidden lg:border-r-0"
+        }`}
+      >
+        <div className="h-full w-64">
+          <SidebarContent showDesktopCollapse={true} />
+        </div>
       </aside>
 
       {/* Mobile Drawer */}
@@ -124,16 +171,21 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent />
+            <SidebarContent showDesktopCollapse={false} />
           </aside>
         </div>
       )}
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+      <div
+        className={`flex min-w-0 flex-1 flex-col transition-all duration-200 ${
+          desktopSidebarOpen ? "lg:pl-64" : "lg:pl-0"
+        }`}
+      >
         <header className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 backdrop-blur-md">
           <div className="flex w-full flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
+              {/* Mobile menu toggle */}
               <button
                 type="button"
                 aria-label="Open navigation menu"
@@ -142,6 +194,22 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
               >
                 <Menu className="h-5 w-5" />
               </button>
+              {/* Desktop sidebar open/close toggle */}
+              <button
+                type="button"
+                aria-label={desktopSidebarOpen ? "Close sidebar" : "Open sidebar"}
+                aria-expanded={desktopSidebarOpen}
+                title={desktopSidebarOpen ? "Close sidebar" : "Open sidebar"}
+                onClick={toggleDesktopSidebar}
+                className="hidden shrink-0 rounded-xl border border-sky-200 bg-white p-2 text-sky-800 shadow-sm transition-colors hover:bg-sky-50 lg:inline-flex"
+              >
+                {desktopSidebarOpen ? (
+                  <PanelLeftClose className="h-5 w-5" />
+                ) : (
+                  <PanelLeftOpen className="h-5 w-5" />
+                )}
+              </button>
+
               <div className="min-w-0">
                 <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
                   {title}

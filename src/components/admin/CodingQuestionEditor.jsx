@@ -14,10 +14,100 @@ export const JAVA_RETURN_TYPES = [
   "double[]",
   "String[]",
   "int[][]",
+  "List<Integer>",
+  "List<Long>",
+  "List<Double>",
+  "List<Boolean>",
+  "List<String>",
+  "List<List<Integer>>",
+  "List<List<String>>",
+  "Set<Integer>",
+  "Set<String>",
+  "Map<String, Integer>",
+  "Map<Integer, Integer>",
+  "Map<String, String>",
+  "Map<Integer, List<Integer>>",
+  "ListNode",
+  "TreeNode",
+  "Node",
   "void",
 ];
 
 export const JAVA_PARAM_TYPES = JAVA_RETURN_TYPES.filter((t) => t !== "void");
+
+export function getPlaceholderForJavaType(javaType) {
+  switch (javaType) {
+    case "TreeNode":
+      return "[3, 9, 20, null, null, 15, 7]";
+    case "ListNode":
+      return "[1, 2, 3, 4, 5]";
+    case "Node":
+      return "[[2, 4], [1, 3], [2, 4], [1, 3]]";
+    case "List<List<Integer>>":
+      return "[[1, 2], [3, 4]]";
+    case "List<List<String>>":
+      return '[["a", "b"], ["c"]]';
+    case "List<String>":
+    case "Set<String>":
+      return '["alpha", "beta"]';
+    case "Map<String, Integer>":
+      return '{"a": 1, "b": 2}';
+    case "Map<Integer, Integer>":
+      return '{"1": 10, "2": 20}';
+    case "Map<String, String>":
+      return '{"key": "value"}';
+    case "Map<Integer, List<Integer>>":
+      return '{"1": [2, 3], "2": [4]}';
+    default:
+      if (
+        String(javaType).endsWith("[]") ||
+        String(javaType).startsWith("List<") ||
+        String(javaType).startsWith("Set<")
+      ) {
+        return "[1, 2, 3]";
+      }
+      return "value";
+  }
+}
+
+const NODE_DEFINITION_COMMENTS = {
+  ListNode:
+    "/*\n" +
+    " * Definition for singly-linked list:\n" +
+    " * public class ListNode {\n" +
+    " *     public int val;\n" +
+    " *     public ListNode next;\n" +
+    " *     public ListNode() {}\n" +
+    " *     public ListNode(int val) { this.val = val; }\n" +
+    " *     public ListNode(int val, ListNode next) { this.val = val; this.next = next; }\n" +
+    " * }\n" +
+    " */\n",
+  TreeNode:
+    "/*\n" +
+    " * Definition for a binary tree node:\n" +
+    " * public class TreeNode {\n" +
+    " *     public int val;\n" +
+    " *     public TreeNode left;\n" +
+    " *     public TreeNode right;\n" +
+    " *     public TreeNode() {}\n" +
+    " *     public TreeNode(int val) { this.val = val; }\n" +
+    " *     public TreeNode(int val, TreeNode left, TreeNode right) {\n" +
+    " *         this.val = val; this.left = left; this.right = right;\n" +
+    " *     }\n" +
+    " * }\n" +
+    " */\n",
+  Node:
+    "/*\n" +
+    " * Definition for a graph Node:\n" +
+    " * public class Node {\n" +
+    " *     public int val;\n" +
+    " *     public List<Node> neighbors;\n" +
+    " *     public Node() { val = 0; neighbors = new ArrayList<>(); }\n" +
+    " *     public Node(int _val) { val = _val; neighbors = new ArrayList<>(); }\n" +
+    " *     public Node(int _val, ArrayList<Node> _neighbors) { val = _val; neighbors = _neighbors; }\n" +
+    " * }\n" +
+    " */\n",
+};
 
 export function buildJavaStarterCode(methodDef = {}) {
   const className = (methodDef.className || "Solution").trim() || "Solution";
@@ -29,24 +119,40 @@ export function buildJavaStarterCode(methodDef = {}) {
     .map((p) => `${p.type} ${p.name}`)
     .join(", ");
 
-  const defaultReturns = {
-    void: "",
-    int: "        return 0;",
-    long: "        return 0L;",
-    double: "        return 0.0;",
-    boolean: "        return false;",
-    String: '        return "";',
-    "int[]": "        return new int[0];",
-    "long[]": "        return new long[0];",
-    "double[]": "        return new double[0];",
-    "String[]": "        return new String[0];",
-    "int[][]": "        return new int[0][0];",
-  };
-  const retLine = defaultReturns[returnType] ?? "        return null;";
+  const usedTypes = new Set([returnType, ...params.map((p) => p?.type)]);
+  const nodeHeader = ["ListNode", "TreeNode", "Node"]
+    .filter((t) => usedTypes.has(t))
+    .map((t) => NODE_DEFINITION_COMMENTS[t])
+    .join("");
+
+  let retLine;
+  if (returnType.startsWith("List<")) {
+    retLine = "        return new ArrayList<>();";
+  } else if (returnType.startsWith("Set<")) {
+    retLine = "        return new HashSet<>();";
+  } else if (returnType.startsWith("Map<")) {
+    retLine = "        return new HashMap<>();";
+  } else {
+    const defaultReturns = {
+      void: "",
+      int: "        return 0;",
+      long: "        return 0L;",
+      double: "        return 0.0;",
+      boolean: "        return false;",
+      String: '        return "";',
+      "int[]": "        return new int[0];",
+      "long[]": "        return new long[0];",
+      "double[]": "        return new double[0];",
+      "String[]": "        return new String[0];",
+      "int[][]": "        return new int[0][0];",
+    };
+    retLine = defaultReturns[returnType] ?? "        return null;";
+  }
   const body = retLine ? `\n${retLine}\n` : "\n";
 
   return (
     `import java.util.*;\n\n` +
+    `${nodeHeader}` +
     `class ${className} {\n` +
     `    public ${returnType} ${methodName}(${paramStr}) {${body}    }\n` +
     `}\n`
@@ -193,6 +299,52 @@ export const CODING_PRESETS = [
       ],
     },
   },
+  {
+    key: "tree-level-order",
+    label: "Tree Level Order (TreeNode)",
+    prompt: "Given the root of a binary tree, return the level order traversal of its nodes' values (from left to right, level by level).",
+    marks: 15,
+    payload: {
+      title: "Binary Tree Level Order Traversal",
+      topic: "Trees & BFS",
+      difficulty: "Medium",
+      description:
+        "Given the `root` of a binary tree, return the level order traversal of its nodes' values (i.e., from left to right, level by level) as `List<List<Integer>>`.",
+      hint: "Use a Queue<TreeNode> (ArrayDeque) and process all nodes queued for the current level before moving to the next level.",
+      constraints: [
+        "The number of nodes in the tree is in the range [0, 2000].",
+        "-1000 <= Node.val <= 1000",
+      ],
+      example_testcases: [
+        {
+          input: "root = [3,9,20,null,null,15,7]",
+          output: "[[3],[9,20],[15,7]]",
+          explanation: "Root 3 is level 0; 9 and 20 form level 1; 15 and 7 form level 2.",
+        },
+        {
+          input: "root = [1]",
+          output: "[[1]]",
+          explanation: "Single root node.",
+        },
+      ],
+      method_definition: {
+        className: "Solution",
+        methodName: "levelOrder",
+        returnType: "List<List<Integer>>",
+        params: [{ name: "root", type: "TreeNode" }],
+        comparison: "exact",
+        starter_code:
+          "import java.util.*;\n\n/*\n * Definition for a binary tree node:\n * public class TreeNode {\n *     public int val;\n *     public TreeNode left;\n *     public TreeNode right;\n * }\n */\nclass Solution {\n    public List<List<Integer>> levelOrder(TreeNode root) {\n        return new ArrayList<>();\n    }\n}\n",
+      },
+      solution:
+        "import java.util.*;\n\nclass Solution {\n    public List<List<Integer>> levelOrder(TreeNode root) {\n        List<List<Integer>> res = new ArrayList<>();\n        if (root == null) return res;\n        Queue<TreeNode> q = new ArrayDeque<>();\n        q.offer(root);\n        while (!q.isEmpty()) {\n            int size = q.size();\n            List<Integer> level = new ArrayList<>();\n            for (int i = 0; i < size; i++) {\n                TreeNode cur = q.poll();\n                level.add(cur.val);\n                if (cur.left != null) q.offer(cur.left);\n                if (cur.right != null) q.offer(cur.right);\n            }\n            res.add(level);\n        }\n        return res;\n    }\n}\n",
+      input_testcases: [
+        { label: "Sample 1", input: { root: [3, 9, 20, null, null, 15, 7] }, expected: [[3], [9, 20], [15, 7]], is_sample: true },
+        { label: "Sample 2", input: { root: [1] }, expected: [[1]], is_sample: true },
+        { label: "Empty Tree", input: { root: [] }, expected: [], is_sample: false },
+      ],
+    },
+  },
 ];
 
 export function formatTypedValueForInput(value, javaType) {
@@ -226,7 +378,16 @@ export function parseTypedValueFromInput(rawText, javaType) {
     const parsed = Number.parseFloat(trimmed);
     return Number.isNaN(parsed) ? 0.0 : parsed;
   }
-  if (javaType.endsWith("[]")) {
+  if (
+    javaType.endsWith("[]") ||
+    javaType.startsWith("List<") ||
+    javaType.startsWith("Set<") ||
+    javaType === "ListNode" ||
+    javaType === "TreeNode" ||
+    javaType === "Node"
+  ) {
+    if (!trimmed) return [];
+    if (trimmed.toLowerCase() === "null") return null;
     try {
       const normalized = trimmed.startsWith("[") ? trimmed : `[${trimmed}]`;
       const parsed = JSON.parse(normalized);
@@ -235,6 +396,17 @@ export function parseTypedValueFromInput(rawText, javaType) {
       return [];
     }
     return [];
+  }
+  if (javaType.startsWith("Map<")) {
+    if (!trimmed) return {};
+    if (trimmed.toLowerCase() === "null") return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch {
+      return {};
+    }
+    return {};
   }
   return rawText;
 }
@@ -412,7 +584,7 @@ export default function CodingQuestionEditor({ question, onChange }) {
 
       {/* Core Metadata */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="sm:col-span-1">
+        <div>
           <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
             Question Title *
           </label>
@@ -634,6 +806,7 @@ export default function CodingQuestionEditor({ question, onChange }) {
             >
               <option value="exact">Exact Match</option>
               <option value="unordered_int_array">Unordered int[]</option>
+              <option value="unordered">Unordered Collection / Nested List</option>
             </select>
           </div>
         </div>
@@ -816,7 +989,7 @@ export default function CodingQuestionEditor({ question, onChange }) {
                         );
                         updatePayload({ input_testcases: next });
                       }}
-                      placeholder={prm.type.endsWith("[]") ? "[1, 2, 3]" : "value"}
+                      placeholder={getPlaceholderForJavaType(prm.type)}
                       className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-600 focus:outline-none"
                     />
                   </div>
@@ -845,9 +1018,7 @@ export default function CodingQuestionEditor({ question, onChange }) {
                       placeholder={
                         !tc.is_sample
                           ? "Auto-computed from Solution"
-                          : methodDef.returnType.endsWith("[]")
-                          ? "[0, 1]"
-                          : "expected"
+                          : getPlaceholderForJavaType(methodDef.returnType)
                       }
                       className="w-full rounded border border-emerald-300 bg-emerald-50/40 px-2.5 py-1.5 font-mono text-xs focus:border-emerald-600 focus:outline-none"
                     />
