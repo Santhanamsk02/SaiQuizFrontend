@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import {
   AlertTriangle,
@@ -83,6 +83,7 @@ export default function CodingExamWorkspace({
   answer,
   showAnswerEnabled,
   onAnswerChange,
+  onExecutionStateChange,
 }) {
   const payload = question.payload || {};
   const methodDef = payload.method_definition || {};
@@ -120,6 +121,20 @@ export default function CodingExamWorkspace({
   const [execProgress, setExecProgress] = useState(null); // { phase, current, total, passedCount, message }
   const [verdictModal, setVerdictModal] = useState(null);
   const [confettiActive, setConfettiActive] = useState(false);
+
+  const onExecStateRef = useRef(onExecutionStateChange);
+  useEffect(() => {
+    onExecStateRef.current = onExecutionStateChange;
+  }, [onExecutionStateChange]);
+
+  useEffect(() => {
+    const isEvaluating = runningMode !== null;
+    onExecStateRef.current?.(isEvaluating);
+  }, [runningMode]);
+
+  useEffect(() => () => onExecStateRef.current?.(false), []);
+
+  const handleConfettiDone = useCallback(() => setConfettiActive(false), []);
 
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
@@ -1249,7 +1264,7 @@ export default function CodingExamWorkspace({
       </div>
 
       {/* Confetti Celebration on 100% Testcase Pass */}
-      <ConfettiBurst active={confettiActive} onDone={() => setConfettiActive(false)} />
+      <ConfettiBurst active={confettiActive} onDone={handleConfettiDone} />
 
       {/* Submission Verdict Popup */}
       <Modal

@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   Lock,
   Maximize2,
+  PauseCircle,
   Send,
   ShieldAlert,
   ShieldCheck,
@@ -204,6 +205,7 @@ export default function StudentExamPage() {
   const [checkingQid, setCheckingQid] = useState(null);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [isTimerPaused, setIsTimerPaused] = useState(false);
   const [violationCount, setViolationCount] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(true);
   const [enforceFullscreen, setEnforceFullscreen] = useState(false);
@@ -215,6 +217,8 @@ export default function StudentExamPage() {
     typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
   );
   const [navWidth, setNavWidth] = useState(248);
+  const [codingNavOpen, setCodingNavOpen] = useState(false);
+  const [codingNavWidth, setCodingNavWidth] = useState(142);
   const [isDraggingNav, setIsDraggingNav] = useState(false);
 
   // Refs for stable event listeners & autosave
@@ -229,6 +233,9 @@ export default function StudentExamPage() {
   const graceUntilRef = useRef(0);
   const lastViolationAtRef = useRef(0);
   const saveTimerRef = useRef(null);
+  const deadlineMsRef = useRef(0);
+  const timerPausedRef = useRef(false);
+  const pauseStartedAtRef = useRef(0);
 
   useEffect(() => {
     attemptRef.current = attempt;
@@ -251,20 +258,20 @@ export default function StudentExamPage() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  const getClampedNavWidth = useCallback((candidate) => {
+  const getClampedNavWidth = useCallback((candidate, minWidth = 156) => {
     const containerWidth = mainWorkspaceRef.current?.getBoundingClientRect().width || 1200;
     const maxAllowed = Math.max(260, Math.min(460, Math.round(containerWidth * 0.45)));
-    return Math.min(maxAllowed, Math.max(156, Math.round(candidate)));
+    return Math.min(maxAllowed, Math.max(minWidth, Math.round(candidate)));
   }, []);
 
-  const startNavResize = (e) => {
+  const createNavDragStarter = (currentWidth, setWidth, minWidth) => (e) => {
     e.preventDefault();
     const startX = e.clientX;
-    const startWidth = navWidth;
+    const startWidth = currentWidth;
     setIsDraggingNav(true);
     const onMove = (moveEvt) => {
       const delta = startX - moveEvt.clientX;
-      setNavWidth(getClampedNavWidth(startWidth + delta));
+      setWidth(getClampedNavWidth(startWidth + delta, minWidth));
     };
     const onUp = () => {
       setIsDraggingNav(false);
@@ -275,16 +282,16 @@ export default function StudentExamPage() {
     window.addEventListener("pointerup", onUp);
   };
 
-  const handleNavSeparatorKeyDown = (e) => {
+  const createNavKeyHandler = (setWidth, minWidth, defaultWidth) => (e) => {
     if (e.key === "ArrowLeft") {
       e.preventDefault();
-      setNavWidth((w) => getClampedNavWidth(w + 16));
+      setWidth((w) => getClampedNavWidth(w + 16, minWidth));
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      setNavWidth((w) => getClampedNavWidth(w - 16));
+      setWidth((w) => getClampedNavWidth(w - 16, minWidth));
     } else if (e.key === "Home") {
       e.preventDefault();
-      setNavWidth(248);
+      setWidth(defaultWidth);
     }
   };
 
@@ -440,6 +447,10 @@ export default function StudentExamPage() {
       setRevealedAnswers(data.revealed_answers || {});
       setViolationCount(data.violation_count || 0);
       setRemainingSeconds(data.remaining_seconds);
+      deadlineMsRef.current = Date.now() + Number(data.remaining_seconds || 0) * 1000;
+      timerPausedRef.current = false;
+      pauseStartedAtRef.current = 0;
+      setIsTimerPaused(false);
 
       const fsActive = Boolean(getFullscreenElement());
       const shouldEnforceFs = desktopFsSupported && fsActive;
@@ -458,13 +469,16 @@ export default function StudentExamPage() {
     }
   };
 
-  // Countdown timer synced to server expires_at
+  // Countdown timer synced to server expires_at and paused during testcase evaluation
   useEffect(() => {
     if (phase !== "exam" || !attempt?.expires_at) return undefined;
-    const expiresMs = new Date(attempt.expires_at).getTime();
+    if (!deadlineMsRef.current) {
+      deadlineMsRef.current = new Date(attempt.expires_at).getTime();
+    }
+    if (isTimerPaused) return undefined;
 
     const tick = () => {
-      const secs = Math.max(0, Math.floor((expiresMs - Date.now()) / 1000));
+      const secs = Math.max(0, Math.floor((deadlineMsRef.current - Date.now()) / 1000));
       setRemainingSeconds(secs);
       if (secs <= 0 && examActiveRef.current && !submittingRef.current) {
         finishExam("timeout");
@@ -474,7 +488,42 @@ export default function StudentExamPage() {
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [phase, attempt, finishExam]);
+  }, [phase, attempt, isTimerPaused, finishExam]);
+
+  const handleCodingExecutionChange = useCallback((isRunning) => {
+    const activeAttempt = attemptRef.current;
+    if (!activeAttempt || !examActiveRef.current || submittingRef.current) return;
+
+    if (isRunning && !timerPausedRef.current) {
+      timerPausedRef.current = true;
+      pauseStartedAtRef.current = Date.now();
+      setIsTimerPaused(true);
+      studentApi.setTimerPaused(activeAttempt.attempt_id, true).catch(() => {});
+    } else if (!isRunning && timerPausedRef.current) {
+      const pausedMs = pauseStartedAtRef.current
+        ? Math.max(0, Date.now() - pauseStartedAtRef.current)
+        : 0;
+      timerPausedRef.current = false;
+      pauseStartedAtRef.current = 0;
+      deadlineMsRef.current += pausedMs;
+      const localRem = Math.max(0, Math.floor((deadlineMsRef.current - Date.now()) / 1000));
+      setRemainingSeconds(localRem);
+      setIsTimerPaused(false);
+      studentApi
+        .setTimerPaused(activeAttempt.attempt_id, false)
+        .then((res) => {
+          if (
+            typeof res?.remaining_seconds === "number" &&
+            !timerPausedRef.current &&
+            Math.abs(res.remaining_seconds - localRem) > 2
+          ) {
+            deadlineMsRef.current = Date.now() + res.remaining_seconds * 1000;
+            setRemainingSeconds(res.remaining_seconds);
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   // Anti-Malpractice Listeners (fullscreen on desktop, tab switch on all devices, blur on desktop, copy/paste/shortcuts)
   useEffect(() => {
@@ -897,14 +946,30 @@ export default function StudentExamPage() {
             </Badge>
 
             <div
+              title={
+                isTimerPaused
+                  ? "Quiz timer is paused while evaluating your Java testcases"
+                  : "Remaining quiz time"
+              }
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-bold sm:text-sm ${
-                lowTime
+                isTimerPaused
+                  ? "border-sky-300 bg-sky-50 text-sky-800"
+                  : lowTime
                   ? "animate-pulse border-rose-300 bg-rose-50 text-rose-700"
                   : "border-slate-200 bg-slate-100 text-slate-900"
               }`}
             >
-              <Clock className="h-4 w-4" />
-              {formatCountdown(remainingSeconds)}
+              {isTimerPaused ? (
+                <PauseCircle className="h-4 w-4 text-sky-600" />
+              ) : (
+                <Clock className="h-4 w-4" />
+              )}
+              <span>{formatCountdown(remainingSeconds)}</span>
+              {isTimerPaused && (
+                <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-700">
+                  Paused
+                </span>
+              )}
             </div>
 
             <Button
@@ -1061,6 +1126,7 @@ export default function StudentExamPage() {
                     answer={answers[qKey]}
                     showAnswerEnabled={Boolean(attempt?.show_answer)}
                     onAnswerChange={(nextAns) => updateAnswer(activeQuestion.id, nextAns)}
+                    onExecutionStateChange={handleCodingExecutionChange}
                   />
                 );
               })()}
@@ -1458,86 +1524,141 @@ export default function StudentExamPage() {
           </Card>
         )}
 
-        {/* Horizontal Resizer Handle for Right Question Navigator */}
-        <div
-          role="separator"
-          tabIndex={0}
-          aria-orientation="vertical"
-          aria-label="Resize question navigator panel"
-          aria-valuenow={navWidth}
-          aria-valuemin={156}
-          aria-valuemax={460}
-          title="Drag horizontally to resize Question Navigator (double-click to reset)"
-          onPointerDown={startNavResize}
-          onDoubleClick={() => setNavWidth(248)}
-          onKeyDown={handleNavSeparatorKeyDown}
-          className="group hidden w-3 shrink-0 cursor-col-resize items-center justify-center focus:outline-none lg:flex"
-        >
-          <div
-            className={`flex h-16 w-2 items-center justify-center rounded-full transition-all ${
-              isDraggingNav
-                ? "h-24 bg-sky-500 text-white shadow-sm"
-                : "bg-sky-100 text-sky-500 group-hover:h-24 group-hover:bg-sky-300 group-hover:text-sky-900 group-focus-visible:ring-2 group-focus-visible:ring-sky-500"
-            }`}
-          >
-            <GripVertical className="h-4 w-3.5" />
-          </div>
-        </div>
-
-        {/* Desktop Right Question Navigator Sidebar (horizontally resizable, adaptive grid) */}
-        <aside
-          style={isDesktopViewport ? { width: `${navWidth}px` } : undefined}
-          className="hidden min-w-0 shrink-0 lg:block"
-        >
-          <Card className="sticky top-20 flex max-h-[calc(100vh-6.5rem)] flex-col p-3.5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="truncate text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Navigator ({answeredCount}/{questions.length})
-              </h2>
+        {isCodingQuestion && !codingNavOpen ? (
+          /* Compact Right-Side Openable Toggle Rail for Coding Section */
+          <aside className="hidden shrink-0 pl-2 lg:block">
+            <div className="sticky top-20 flex flex-col items-center gap-2 rounded-2xl border border-sky-200/80 bg-white/95 p-1.5 shadow-sm">
               <button
                 type="button"
-                onClick={() => setMobileNavOpen(true)}
-                title="Open full question grid view"
-                aria-label="Open full question grid view"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                onClick={() => setCodingNavOpen(true)}
+                aria-expanded={false}
+                aria-label="Open question navigator sidebar"
+                title={`Open Question Navigator (${answeredCount}/${questions.length} answered)`}
+                className="flex flex-col items-center gap-1.5 rounded-xl px-1.5 py-2.5 text-sky-700 transition-colors hover:bg-sky-50 hover:text-sky-900"
               >
-                <LayoutGrid className="h-3.5 w-3.5" />
+                <ChevronLeft className="h-4 w-4" />
+                <LayoutGrid className="h-4 w-4" />
+                <span className="font-mono text-[10px] font-bold text-slate-700">
+                  {currentIdx + 1}/{questions.length}
+                </span>
               </button>
             </div>
-            <div
-              className="grid gap-1.5 overflow-y-auto pr-1"
-              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(36px, 1fr))" }}
-            >
-              {questions.map((q, idx) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => goToQuestion(idx)}
-                  aria-label={`Go to question ${idx + 1}`}
-                  title={`Q${idx + 1}: ${questionTypeLabel(q.question_type)}`}
-                  className={`flex h-8 w-full items-center justify-center rounded-lg font-mono text-xs font-bold transition-colors ${getNavigatorPillClass(
-                    q,
-                    idx,
-                    false
-                  )}`}
+          </aside>
+        ) : (() => {
+          const activeNavWidth = isCodingQuestion ? codingNavWidth : navWidth;
+          const setActiveNavWidth = isCodingQuestion ? setCodingNavWidth : setNavWidth;
+          const minWidth = isCodingQuestion ? 118 : 156;
+          const defaultWidth = isCodingQuestion ? 142 : 248;
+          const gridStyle =
+            isCodingQuestion && activeNavWidth <= 190
+              ? { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }
+              : { gridTemplateColumns: "repeat(auto-fill, minmax(36px, 1fr))" };
+
+          return (
+            <>
+              {/* Horizontal Resizer Handle for Right Question Navigator */}
+              <div
+                role="separator"
+                tabIndex={0}
+                aria-orientation="vertical"
+                aria-label="Resize question navigator panel"
+                aria-valuenow={activeNavWidth}
+                aria-valuemin={minWidth}
+                aria-valuemax={460}
+                title="Drag horizontally to resize Question Navigator (double-click to reset)"
+                onPointerDown={createNavDragStarter(activeNavWidth, setActiveNavWidth, minWidth)}
+                onDoubleClick={() => setActiveNavWidth(defaultWidth)}
+                onKeyDown={createNavKeyHandler(setActiveNavWidth, minWidth, defaultWidth)}
+                className="group hidden w-3 shrink-0 cursor-col-resize items-center justify-center focus:outline-none lg:flex"
+              >
+                <div
+                  className={`flex h-16 w-2 items-center justify-center rounded-full transition-all ${
+                    isDraggingNav
+                      ? "h-24 bg-sky-500 text-white shadow-sm"
+                      : "bg-sky-100 text-sky-500 group-hover:h-24 group-hover:bg-sky-300 group-hover:text-sky-900 group-focus-visible:ring-2 group-focus-visible:ring-sky-500"
+                  }`}
                 >
-                  {idx + 1}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-sky-600" /> Current
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-200" /> Answered
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-slate-200" /> Pending
-              </span>
-            </div>
-          </Card>
-        </aside>
+                  <GripVertical className="h-4 w-3.5" />
+                </div>
+              </div>
+
+              {/* Desktop Right Question Navigator Sidebar (2-column compact on coding by default, horizontally resizable) */}
+              <aside
+                style={isDesktopViewport ? { width: `${activeNavWidth}px` } : undefined}
+                className="hidden min-w-0 shrink-0 lg:block"
+              >
+                <Card
+                  className={`sticky top-20 flex max-h-[calc(100vh-6.5rem)] flex-col ${
+                    isCodingQuestion && activeNavWidth < 180 ? "p-2.5" : "p-3.5"
+                  }`}
+                >
+                  <div className="mb-2.5 flex items-center justify-between gap-1.5">
+                    <h2 className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      {isCodingQuestion && activeNavWidth < 185
+                        ? `${answeredCount}/${questions.length}`
+                        : `Navigator (${answeredCount}/${questions.length})`}
+                    </h2>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setMobileNavOpen(true)}
+                        title="Open full question grid view"
+                        aria-label="Open full question grid view"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                      </button>
+                      {isCodingQuestion && (
+                        <button
+                          type="button"
+                          onClick={() => setCodingNavOpen(false)}
+                          aria-expanded={true}
+                          aria-label="Collapse question navigator sidebar"
+                          title="Collapse Question Navigator"
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                        >
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    className="grid gap-1.5 overflow-y-auto pr-1"
+                    style={gridStyle}
+                  >
+                    {questions.map((q, idx) => (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => goToQuestion(idx)}
+                        aria-label={`Go to question ${idx + 1}`}
+                        title={`Q${idx + 1}: ${questionTypeLabel(q.question_type)}`}
+                        className={`flex h-8 w-full items-center justify-center rounded-lg font-mono text-xs font-bold transition-colors ${getNavigatorPillClass(
+                          q,
+                          idx,
+                          false
+                        )}`}
+                      >
+                        {idx + 1}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-x-2.5 gap-y-1 border-t border-slate-100 pt-2 text-[10px] text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-sm bg-sky-600" /> Cur
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-sm bg-emerald-200" /> Ans
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-sm bg-slate-200" /> Left
+                    </span>
+                  </div>
+                </Card>
+              </aside>
+            </>
+          );
+        })()}
       </main>
 
       {/* Sticky Bottom Mobile Navigation Bar */}

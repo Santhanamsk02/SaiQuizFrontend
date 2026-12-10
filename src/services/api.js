@@ -236,6 +236,11 @@ export const studentApi = {
       method: "POST",
       body: JSON.stringify({ violation_type, details }),
     }),
+  setTimerPaused: (attemptId, paused) =>
+    request(`/api/student/attempts/${attemptId}/timer-pause`, {
+      method: "POST",
+      body: JSON.stringify({ paused: Boolean(paused) }),
+    }),
   submitAttempt: (attemptId, answers) =>
     request(`/api/student/attempts/${attemptId}/submit`, {
       method: "POST",

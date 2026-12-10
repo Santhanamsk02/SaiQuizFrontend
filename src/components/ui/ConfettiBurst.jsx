@@ -15,12 +15,17 @@ const CONFETTI_COLORS = [
  */
 export default function ConfettiBurst({ active, onDone }) {
   const canvasRef = useRef(null);
+  const onDoneRef = useRef(onDone);
+
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
 
   useEffect(() => {
     if (!active || typeof window === "undefined") return undefined;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduced) {
-      onDone?.();
+      onDoneRef.current?.();
       return undefined;
     }
 
@@ -95,7 +100,7 @@ export default function ConfettiBurst({ active, onDone }) {
         animId = window.requestAnimationFrame(tick);
       } else {
         ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        onDone?.();
+        onDoneRef.current?.();
       }
     };
 
@@ -105,7 +110,7 @@ export default function ConfettiBurst({ active, onDone }) {
       window.cancelAnimationFrame(animId);
       window.removeEventListener("resize", resize);
     };
-  }, [active, onDone]);
+  }, [active]);
 
   if (!active) return null;
 
