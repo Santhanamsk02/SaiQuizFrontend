@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
+  Check,
+  CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Code2,
   Database,
   Download,
+  ExternalLink,
   FolderOpen,
+  Lightbulb,
+  Pencil,
   Plus,
   Search,
+  Square,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -23,27 +31,211 @@ import QuestionEditorFields, {
   validateQuestionInput,
 } from "../../components/admin/QuestionEditorFields";
 
-function renderPayloadSummary(item) {
+function typeBadgeVariant(type) {
+  if (type === "mcq") return "info";
+  if (type === "fillup") return "violet";
+  if (type === "match") return "sky";
+  if (type === "true_false") return "warning";
+  return "neutral";
+}
+
+function QuestionAnswerAccordion({ item, isOpen, onToggle }) {
   const p = item.payload || {};
-  if (item.question_type === "mcq") {
-    const correct = p.options?.[p.correct_option_index];
-    return `Answer: ${correct || "—"} (${p.options?.length || 0} options)`;
-  }
-  if (item.question_type === "fillup") {
-    return `Accepted: ${(p.accepted_answers || []).join(" / ")}`;
-  }
-  if (item.question_type === "match") {
-    return (p.pairs || []).map((pair) => `${pair.left}→${pair.right}`).join(" | ");
-  }
-  if (item.question_type === "coding") {
-    const tcCount = (p.input_testcases || []).length;
-    const sig = p.method_definition?.methodName || "solve";
-    return `Method: ${sig}() • ${p.difficulty || "Medium"} • ${tcCount} testcases`;
-  }
-  return `Answer: ${p.correct_answer ? "True" : "False"}`;
+  const hasExplanation = Boolean(p.explanation && String(p.explanation).trim());
+  const isCoding = item.question_type === "coding";
+  const imageCount = isCoding
+    ? (p.example_testcases || []).filter((ex) => Boolean(ex?.image)).length
+    : 0;
+
+  return (
+    <div className="mt-2.5">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          isOpen
+            ? "border-sky-300 bg-sky-50 text-sky-900"
+            : "border-slate-200 bg-slate-50/80 text-slate-600 hover:border-sky-200 hover:bg-sky-50/50 hover:text-sky-800"
+        }`}
+      >
+        <ChevronDown
+          className={`h-3.5 w-3.5 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+        />
+        <span>
+          {isCoding
+            ? "Problem Specs, Examples & Testcases"
+            : hasExplanation
+            ? "Answer & Explanation"
+            : "Show Answer"}
+        </span>
+        {hasExplanation && !isOpen && (
+          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-700">
+            + Explanation
+          </span>
+        )}
+        {imageCount > 0 && !isOpen && (
+          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+            {imageCount} Image{imageCount === 1 ? "" : "s"}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="mt-2.5 space-y-3 rounded-xl border border-sky-100 bg-gradient-to-br from-sky-50/50 via-white to-slate-50/60 p-3.5 text-xs">
+          {/* MCQ Options */}
+          {item.question_type === "mcq" && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Options & Correct Key
+              </p>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {(p.options || []).map((opt, idx) => {
+                  const isCorrect = idx === p.correct_option_index;
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex items-start justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                        isCorrect
+                          ? "border-emerald-300 bg-emerald-50 font-semibold text-emerald-950"
+                          : "border-slate-200 bg-white text-slate-700"
+                      }`}
+                    >
+                      <span className="whitespace-pre-wrap break-words">
+                        <span className="mr-1.5 font-mono text-[11px] font-bold text-slate-400">
+                          {String.fromCharCode(65 + idx)}.
+                        </span>
+                        {opt}
+                      </span>
+                      {isCorrect && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Fillup Accepted Answers */}
+          {item.question_type === "fillup" && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Accepted Answers ({p.case_sensitive ? "Case-Sensitive" : "Case-Insensitive"})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(p.accepted_answers || []).map((ans, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono font-semibold text-emerald-900"
+                  >
+                    {ans}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Match Pairs */}
+          {item.question_type === "match" && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Matching Pairs
+              </p>
+              <div className="space-y-1.5">
+                {(p.pairs || []).map((pair, idx) => (
+                  <div
+                    key={idx}
+                    className="grid items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 sm:grid-cols-[1fr_auto_1fr]"
+                  >
+                    <span className="font-medium text-slate-800">{pair.left}</span>
+                    <span className="hidden text-slate-400 sm:inline">→</span>
+                    <span className="font-semibold text-emerald-800">{pair.right}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* True / False */}
+          {item.question_type === "true_false" && (
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Correct Answer:
+              </span>
+              <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-bold text-emerald-900">
+                {p.correct_answer ? "True" : "False"}
+              </span>
+            </div>
+          )}
+
+          {/* Coding Specs */}
+          {item.question_type === "coding" && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="info">{p.difficulty || "Medium"}</Badge>
+                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                  {p.method_definition?.className || "Solution"}.
+                  {p.method_definition?.methodName || "solve"}() → {p.method_definition?.returnType || "int"}
+                </span>
+                <span className="font-mono text-[11px] text-slate-600">
+                  {(p.input_testcases || []).length} input testcases
+                </span>
+                <span className="font-mono text-[11px] text-slate-600">
+                  {(p.example_testcases || []).length} examples
+                </span>
+              </div>
+              {p.description && (
+                <p className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 text-slate-700">
+                  {p.description}
+                </p>
+              )}
+              {(p.example_testcases || []).some((ex) => ex?.image) && (
+                <div className="flex flex-wrap gap-2">
+                  {(p.example_testcases || []).map((ex, eIdx) =>
+                    ex?.image ? (
+                      <div key={eIdx} className="rounded-lg border border-sky-200 bg-white p-1.5">
+                        <p className="mb-1 text-[10px] font-bold text-slate-500">
+                          Example {eIdx + 1} Visual
+                        </p>
+                        <img
+                          src={ex.image}
+                          alt={`Example ${eIdx + 1}`}
+                          className="max-h-24 max-w-[180px] rounded object-contain"
+                        />
+                      </div>
+                    ) : null
+                  )}
+                </div>
+              )}
+              {p.hint && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-amber-900">
+                  <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span className="whitespace-pre-wrap">{p.hint}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Explanation Block (for objective questions) */}
+          {!isCoding && (
+            <div className="rounded-lg border border-sky-200/80 bg-white p-2.5 leading-relaxed text-slate-700">
+              <span className="font-bold uppercase tracking-wider text-sky-900">
+                Explanation:{" "}
+              </span>
+              {hasExplanation ? (
+                <span className="whitespace-pre-wrap">{p.explanation}</span>
+              ) : (
+                <span className="italic text-slate-400">No explanation provided.</span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function AdminQuestionBankPage() {
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -51,17 +243,21 @@ export default function AdminQuestionBankPage() {
   const [subjectFilter, setSubjectFilter] = useState("");
   const [topicFilter, setTopicFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [practiceFilter, setPracticeFilter] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [collapsedSubjects, setCollapsedSubjects] = useState(new Set());
+  const [expandedDetails, setExpandedDetails] = useState(() => new Set());
 
-  // Modals
+  // Modals & Bulk Selection
   const [uploadOpen, setUploadOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [savingSingle, setSavingSingle] = useState(false);
   const [newSubject, setNewSubject] = useState("");
   const [newTopic, setNewTopic] = useState("");
   const [newQuestion, setNewQuestion] = useState(() => createDefaultQuestion("mcq"));
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const loadBank = useCallback(async () => {
     setLoading(true);
@@ -70,6 +266,7 @@ export default function AdminQuestionBankPage() {
         subject: subjectFilter,
         topic: topicFilter,
         questionType: typeFilter,
+        isPractice: practiceFilter,
         search,
         page,
         pageSize: 50,
@@ -80,7 +277,7 @@ export default function AdminQuestionBankPage() {
     } finally {
       setLoading(false);
     }
-  }, [subjectFilter, topicFilter, typeFilter, search, page, addToast]);
+  }, [subjectFilter, topicFilter, typeFilter, practiceFilter, search, page, addToast]);
 
   useEffect(() => {
     const t = setTimeout(loadBank, 250);
@@ -96,6 +293,15 @@ export default function AdminQuestionBankPage() {
     });
   };
 
+  const toggleDetailAccordion = (itemId) => {
+    setExpandedDetails((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  };
+
   const handleDownloadTemplate = async (format) => {
     try {
       await adminApi.downloadTemplate(format);
@@ -103,6 +309,22 @@ export default function AdminQuestionBankPage() {
     } catch (err) {
       addToast(err.message || "Template download failed", "error");
     }
+  };
+
+  const openCreateModal = () => {
+    setNewSubject("");
+    setNewTopic("");
+    setNewQuestion(createDefaultQuestion("mcq"));
+    setAddOpen(true);
+  };
+
+  const openEditQuestion = (item) => {
+    const orderedIds = groups.flatMap((g) =>
+      g.topics.flatMap((t) => t.items.map((entry) => entry.id))
+    );
+    navigate(`/admin/question-bank/${item.id}/edit`, {
+      state: { queueIds: orderedIds },
+    });
   };
 
   const handleCreateSingle = async (e) => {
@@ -120,19 +342,96 @@ export default function AdminQuestionBankPage() {
     setSavingSingle(true);
     try {
       const sanitized = sanitizeQuestionForApi(newQuestion);
-      await adminApi.createBankItem({
+      const body = {
         subject: newSubject.trim(),
         topic: newTopic.trim(),
+        is_practice: newQuestion.is_practice !== false,
         ...sanitized,
-      });
+      };
+      await adminApi.createBankItem(body);
       addToast("Added question to Question Bank.", "success");
       setAddOpen(false);
       setNewQuestion(createDefaultQuestion("mcq"));
       loadBank();
     } catch (err) {
-      addToast(err.message || "Failed to add question", "error");
+      addToast(err.message || "Failed to save question", "error");
     } finally {
       setSavingSingle(false);
+    }
+  };
+
+  const toggleSelectItem = (itemId) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  };
+
+  const toggleSelectTopic = (topicItems) => {
+    const allSelected = topicItems.length > 0 && topicItems.every((i) => selectedIds.has(i.id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        topicItems.forEach((i) => next.delete(i.id));
+      } else {
+        topicItems.forEach((i) => next.add(i.id));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAllPage = () => {
+    const pageItems = data?.items || [];
+    const allSelected = pageItems.length > 0 && pageItems.every((i) => selectedIds.has(i.id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        pageItems.forEach((i) => next.delete(i.id));
+      } else {
+        pageItems.forEach((i) => next.add(i.id));
+      }
+      return next;
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    if (
+      !window.confirm(
+        `Delete ${ids.length} selected question(s) from the Question Bank? Existing quizzes will keep their copies.`
+      )
+    ) {
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const res = await adminApi.bulkDeleteBankItems(ids);
+      setSelectedIds(new Set());
+      addToast(`Deleted ${res.deleted_count} question(s) from Question Bank.`, "info");
+      loadBank();
+    } catch (err) {
+      addToast(err.message || "Bulk delete failed.", "error");
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  const handleTogglePractice = async (item) => {
+    const nextVal = !(item.is_practice !== false);
+    try {
+      await adminApi.updateBankItem(item.id, { is_practice: nextVal });
+      addToast(
+        nextVal
+          ? "Question enabled for Student Practice & Quizzes."
+          : "Question set to Quiz Only (hidden from Student Practice).",
+        "info"
+      );
+      loadBank();
+    } catch (err) {
+      addToast(err.message || "Failed to update visibility", "error");
     }
   };
 
@@ -140,6 +439,12 @@ export default function AdminQuestionBankPage() {
     if (!window.confirm("Remove this question from the Question Bank?")) return;
     try {
       await adminApi.deleteBankItem(item.id);
+      setSelectedIds((prev) => {
+        if (!prev.has(item.id)) return prev;
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
       addToast("Question removed from Question Bank.", "info");
       loadBank();
     } catch (err) {
@@ -148,13 +453,16 @@ export default function AdminQuestionBankPage() {
   };
 
   const groups = data?.groups || [];
+  const pageItems = data?.items || [];
+  const allOnPageSelected =
+    pageItems.length > 0 && pageItems.every((item) => selectedIds.has(item.id));
 
   return (
     <PortalLayout
       title="Question Bank"
-      subtitle="Upload & organize MCQ, Fillup, Match, True/False, and Java Coding questions grouped by Subject and Topic"
+      subtitle="Organize objective and coding questions grouped by Subject and Topic with expandable answer keys and bulk management."
       actions={
-        <>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -177,19 +485,27 @@ export default function AdminQuestionBankPage() {
             onClick={() => setUploadOpen(true)}
           >
             <Upload className="h-4 w-4" />
-            Upload Excel / CSV / Word
+            Bulk Upload
           </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate("/admin/question-bank/new?type=coding")}
+          >
+            <Code2 className="h-4 w-4 text-sky-600" />
+            New Coding Problem
+          </Button>
+          <Button size="sm" onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             Add Question
           </Button>
-        </>
+        </div>
       }
     >
       <div className="space-y-5">
-        {/* Filters */}
-        <Card className="p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Clean Filter & Bulk Action Toolbar */}
+        <Card className="p-4 sm:p-5">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -200,7 +516,7 @@ export default function AdminQuestionBankPage() {
                   setPage(1);
                 }}
                 placeholder="Search questions, subjects, topics..."
-                className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
               />
             </div>
 
@@ -211,12 +527,12 @@ export default function AdminQuestionBankPage() {
                 setSubjectFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
             >
               <option value="">All Subjects</option>
               {(data?.subjects || []).map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  Subject: {s}
                 </option>
               ))}
             </select>
@@ -228,12 +544,12 @@ export default function AdminQuestionBankPage() {
                 setTopicFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
             >
               <option value="">All Topics</option>
               {(data?.topics || []).map((t) => (
                 <option key={t} value={t}>
-                  {t}
+                  Topic: {t}
                 </option>
               ))}
             </select>
@@ -245,33 +561,76 @@ export default function AdminQuestionBankPage() {
                 setTypeFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
             >
-              <option value="">All Question Types</option>
+              <option value="">All Types</option>
               <option value="mcq">Multiple Choice (MCQ)</option>
               <option value="fillup">Fill in the Blank</option>
               <option value="match">Match the Following</option>
               <option value="true_false">True / False</option>
               <option value="coding">Java Coding</option>
             </select>
+
+            <select
+              aria-label="Filter by visibility"
+              value={practiceFilter}
+              onChange={(e) => {
+                setPracticeFilter(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+            >
+              <option value="">All Visibility</option>
+              <option value="true">Practice + Quizzes</option>
+              <option value="false">Quiz Only</option>
+            </select>
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>
-              Showing {data?.items?.length ?? 0} of {data?.total_count ?? 0} total question
-              {(data?.total_count ?? 0) === 1 ? "" : "s"} (Page {data?.page || page} of {data?.total_pages || 1})
-            </span>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span>
+                Showing <strong className="text-slate-800">{pageItems.length}</strong> of{" "}
+                <strong className="text-slate-800">{data?.total_count ?? 0}</strong> questions
+                {" • "}Page {data?.page || page} of {data?.total_pages || 1}
+              </span>
+              {pageItems.length > 0 && (
+                <Button variant="secondary" size="sm" onClick={toggleSelectAllPage}>
+                  {allOnPageSelected ? (
+                    <CheckSquare className="h-3.5 w-3.5 text-sky-600" />
+                  ) : (
+                    <Square className="h-3.5 w-3.5 text-slate-400" />
+                  )}
+                  {allOnPageSelected ? "Deselect Page" : `Select Page (${pageItems.length})`}
+                </Button>
+              )}
+              {selectedIds.size > 0 && (
+                <>
+                  <Badge variant="info">{selectedIds.size} selected</Badge>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="font-semibold text-slate-500 hover:text-slate-800 hover:underline"
+                  >
+                    Clear
+                  </button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    loading={bulkDeleting}
+                    onClick={handleBulkDelete}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Selected ({selectedIds.size})
+                  </Button>
+                </>
+              )}
+            </div>
+
             <div className="flex flex-wrap items-center gap-4">
               <button
                 type="button"
-                onClick={() => handleDownloadTemplate("docx")}
-                className="font-semibold text-sky-700 hover:underline"
-              >
-                Download .docx template
-              </button>
-              <button
-                type="button"
                 onClick={() => handleDownloadTemplate("csv")}
-                className="font-semibold text-brand-700 hover:underline"
+                className="font-semibold text-sky-700 hover:underline"
               >
                 Download .csv template
               </button>
@@ -286,14 +645,14 @@ export default function AdminQuestionBankPage() {
           <EmptyState
             icon={Database}
             title="Question Bank is empty"
-            description="Upload an Excel/CSV file or add questions manually. Questions are grouped by Subject and Topic so you can reuse them in any quiz."
+            description="Upload an Excel/CSV/Word file or add questions manually. Questions are grouped cleanly by Subject and Topic."
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <Button variant="secondary" onClick={() => setUploadOpen(true)}>
                   <Upload className="h-4 w-4" />
-                  Upload Excel / CSV
+                  Bulk Upload
                 </Button>
-                <Button onClick={() => setAddOpen(true)}>
+                <Button onClick={openCreateModal}>
                   <Plus className="h-4 w-4" />
                   Add Question
                 </Button>
@@ -305,13 +664,13 @@ export default function AdminQuestionBankPage() {
             {groups.map((subj) => {
               const collapsed = collapsedSubjects.has(subj.subject);
               return (
-                <Card key={subj.subject} className="overflow-hidden">
+                <Card key={subj.subject} className="overflow-hidden border-sky-100">
                   <button
                     type="button"
                     onClick={() => toggleSubject(subj.subject)}
-                    className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-white via-sky-50/80 to-blue-50/70 px-4 py-3.5 text-left transition-colors hover:from-sky-50 sm:px-5"
+                    className="flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-white via-sky-50/80 to-blue-50/60 px-4 py-3.5 text-left transition-colors hover:from-sky-50 sm:px-5"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       {collapsed ? (
                         <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
                       ) : (
@@ -331,54 +690,123 @@ export default function AdminQuestionBankPage() {
                   </button>
 
                   {!collapsed && (
-                    <div className="divide-y divide-slate-200">
-                      {subj.topics.map((topicGroup) => (
-                        <div key={topicGroup.topic} className="p-4 sm:p-5">
-                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-brand-800">
-                              Topic: {topicGroup.topic}
-                            </h3>
-                            <span className="font-mono text-xs text-slate-500">
-                              {topicGroup.count} item{topicGroup.count === 1 ? "" : "s"}
-                            </span>
-                          </div>
-
-                          <div className="space-y-2.5">
-                            {topicGroup.items.map((item) => (
-                              <div
-                                key={item.id}
-                                className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5"
+                    <div className="divide-y divide-slate-200/80 bg-slate-50/30">
+                      {subj.topics.map((topicGroup) => {
+                        const topicSelected =
+                          topicGroup.items.length > 0 &&
+                          topicGroup.items.every((i) => selectedIds.has(i.id));
+                        return (
+                          <div key={topicGroup.topic} className="p-4 sm:p-5">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => toggleSelectTopic(topicGroup.items)}
+                                className="inline-flex items-center gap-2 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-sky-50"
                               >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <Badge variant="neutral">
-                                      {questionTypeLabel(item.question_type)}
-                                    </Badge>
-                                    <span className="font-mono text-xs font-semibold text-slate-600">
-                                      {item.marks} mark{item.marks === 1 ? "" : "s"}
-                                    </span>
+                                {topicSelected ? (
+                                  <CheckSquare className="h-3.5 w-3.5 text-sky-600" />
+                                ) : (
+                                  <Square className="h-3.5 w-3.5 text-slate-400" />
+                                )}
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-900">
+                                  Topic: {topicGroup.topic}
+                                </h3>
+                              </button>
+                              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
+                                {topicGroup.count} item{topicGroup.count === 1 ? "" : "s"}
+                              </span>
+                            </div>
+
+                            <div className="space-y-3">
+                              {topicGroup.items.map((item) => {
+                                const isSelected = selectedIds.has(item.id);
+                                const isDetailsOpen = expandedDetails.has(item.id);
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className={`rounded-2xl border p-4 shadow-xs transition-all ${
+                                      isSelected
+                                        ? "border-sky-400 bg-sky-50/40 shadow-sky-500/10"
+                                        : "border-slate-200/90 bg-white hover:border-sky-200"
+                                    }`}
+                                  >
+                                    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                                        <input
+                                          type="checkbox"
+                                          checked={isSelected}
+                                          onChange={() => toggleSelectItem(item.id)}
+                                          aria-label={`Select question ${item.id}`}
+                                          className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                                        />
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <Badge variant={typeBadgeVariant(item.question_type)}>
+                                              {questionTypeLabel(item.question_type)}
+                                            </Badge>
+                                            {item.is_practice !== false ? (
+                                              <Badge variant="success">Practice + Quiz</Badge>
+                                            ) : (
+                                              <Badge variant="violet">Quiz Only</Badge>
+                                            )}
+                                            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600">
+                                              {item.marks} mark{item.marks === 1 ? "" : "s"}
+                                            </span>
+                                          </div>
+
+                                          <p className="mt-2 max-h-52 overflow-y-auto whitespace-pre-wrap break-words text-[13px] font-semibold leading-relaxed text-slate-900 sm:text-sm">
+                                            {item.prompt}
+                                          </p>
+
+                                          <QuestionAnswerAccordion
+                                            item={item}
+                                            isOpen={isDetailsOpen}
+                                            onToggle={() => toggleDetailAccordion(item.id)}
+                                          />
+                                        </div>
+                                      </div>
+
+                                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-7 lg:pl-0">
+                                        <Button
+                                          variant="secondary"
+                                          size="sm"
+                                          onClick={() => openEditQuestion(item)}
+                                          aria-label="Edit bank question"
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" />
+                                          {item.question_type === "coding" ? "Edit Problem" : "Edit"}
+                                          <ExternalLink className="h-3 w-3 text-slate-400" />
+                                        </Button>
+                                        <Button
+                                          variant="secondary"
+                                          size="sm"
+                                          onClick={() => handleTogglePractice(item)}
+                                          title={
+                                            item.is_practice !== false
+                                              ? "Click to restrict strictly to Quizzes"
+                                              : "Click to allow in Student Practice"
+                                          }
+                                        >
+                                          {item.is_practice !== false ? "Set Quiz-Only" : "Enable Practice"}
+                                        </Button>
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() => handleDeleteItem(item)}
+                                          aria-label="Delete bank question"
+                                          className="text-rose-600 hover:bg-rose-50"
+                                        >
+                                          <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                      </div>
+                                    </div>
                                   </div>
-                                  <p className="mt-1.5 break-words text-sm font-semibold text-slate-900">
-                                    {item.prompt}
-                                  </p>
-                                  <p className="mt-1 break-words text-xs text-slate-500">
-                                    {renderPayloadSummary(item)}
-                                  </p>
-                                </div>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleDeleteItem(item)}
-                                  aria-label="Delete bank question"
-                                  className="text-rose-600 hover:bg-rose-50"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            ))}
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </Card>
@@ -424,13 +852,13 @@ export default function AdminQuestionBankPage() {
         onSuccess={loadBank}
       />
 
-      {/* Single Question Modal */}
+      {/* Quick Add Question Modal (full-page studio also available; all edits open full-page studio) */}
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
         title="Add Question to Bank"
         subtitle="Store a reusable question under a Subject and Topic."
-        maxWidth={newQuestion.question_type === "coding" ? "max-w-4xl" : "max-w-2xl"}
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreateSingle} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -482,7 +910,13 @@ export default function AdminQuestionBankPage() {
               <select
                 value={newQuestion.question_type}
                 onChange={(e) => {
-                  const fresh = createDefaultQuestion(e.target.value);
+                  const chosenType = e.target.value;
+                  if (chosenType === "coding") {
+                    setAddOpen(false);
+                    navigate("/admin/question-bank/new?type=coding");
+                    return;
+                  }
+                  const fresh = createDefaultQuestion(chosenType);
                   setNewQuestion({ ...fresh, prompt: newQuestion.prompt, marks: newQuestion.marks });
                 }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
@@ -491,7 +925,7 @@ export default function AdminQuestionBankPage() {
                 <option value="fillup">Fill in the Blank</option>
                 <option value="match">Match the Following</option>
                 <option value="true_false">True / False</option>
-                <option value="coding">Java Coding</option>
+                <option value="coding">Java Coding (opens full-page editor)</option>
               </select>
             </div>
             <div>
@@ -513,16 +947,31 @@ export default function AdminQuestionBankPage() {
           <QuestionEditorFields
             question={newQuestion}
             indexKey="bank-single"
+            showPracticeToggle={true}
             onChange={(patch) => setNewQuestion((q) => ({ ...q, ...patch }))}
           />
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setAddOpen(false)}>
-              Cancel
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setAddOpen(false);
+                navigate(`/admin/question-bank/new?type=${newQuestion.question_type || "mcq"}`);
+              }}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open Full-Page Studio
             </Button>
-            <Button type="submit" loading={savingSingle}>
-              Save to Question Bank
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={() => setAddOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={savingSingle}>
+                Save to Question Bank
+              </Button>
+            </div>
           </div>
         </form>
       </Modal>

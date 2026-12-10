@@ -137,6 +137,7 @@ export default function CodingExamWorkspace({
   const [runningMode, setRunningMode] = useState(null); // "sample" | "all" | "custom" | null
   const [execProgress, setExecProgress] = useState(null); // { phase, current, total, passedCount, message }
   const [verdictModal, setVerdictModal] = useState(null);
+  const [previewImage, setPreviewImage] = useState(null);
   const [confettiActive, setConfettiActive] = useState(false);
 
   const onExecStateRef = useRef(onExecutionStateChange);
@@ -705,6 +706,27 @@ export default function CodingExamWorkspace({
                         <div style={bodyTextStyle} className="pt-0.5 text-slate-600">
                           <span className="font-semibold text-slate-500">Explanation: </span>
                           {ex.explanation}
+                        </div>
+                      )}
+                      {ex.image && (
+                        <div className="mt-2 w-full min-w-0 overflow-hidden rounded-lg border border-sky-200/80 bg-white p-2">
+                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                            <span>Example Diagram</span>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewImage({ src: ex.image, title: `Example ${idx + 1}` })}
+                              className="inline-flex items-center gap-1 text-sky-700 hover:underline"
+                            >
+                              <Maximize2 className="h-3 w-3" />
+                              Expand
+                            </button>
+                          </div>
+                          <img
+                            src={ex.image}
+                            alt={`Example ${idx + 1} visual`}
+                            onClick={() => setPreviewImage({ src: ex.image, title: `Example ${idx + 1}` })}
+                            className="block h-auto w-full max-w-full cursor-zoom-in rounded object-contain transition-all duration-150"
+                          />
                         </div>
                       )}
                     </div>
@@ -1563,6 +1585,30 @@ export default function CodingExamWorkspace({
                 onClick={() => setVerdictModal(null)}
               >
                 {verdictModal.isAccepted ? "Continue" : "Keep Coding"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Enlarged Example Image Lightbox */}
+      <Modal
+        open={Boolean(previewImage)}
+        onClose={() => setPreviewImage(null)}
+        title={previewImage?.title || "Example Image"}
+        subtitle="Full-resolution preview of the sample testcase diagram."
+        maxWidth="max-w-4xl"
+      >
+        {previewImage && (
+          <div className="flex flex-col items-center gap-3">
+            <img
+              src={previewImage.src}
+              alt={previewImage.title}
+              className="max-h-[75vh] w-auto max-w-full rounded-xl border border-slate-200 object-contain"
+            />
+            <div className="flex w-full justify-end">
+              <Button variant="secondary" size="sm" onClick={() => setPreviewImage(null)}>
+                Close
               </Button>
             </div>
           </div>

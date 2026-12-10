@@ -1,7 +1,47 @@
 import { useState } from "react";
-import { Code2, Cpu, Lightbulb, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Code2, Cpu, ImagePlus, Lightbulb, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { needsExpectedResolution, resolveCodingPayloadExpected } from "../../utils/codingAutoCompute";
 import { useToast } from "../ui/ToastContext";
+
+function readExampleImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      reject(new Error("No file selected"));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read image file"));
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!dataUrl.startsWith("data:image/") || file.type === "image/svg+xml" || file.type === "image/gif") {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1200;
+        if (img.width <= maxW) {
+          resolve(dataUrl);
+          return;
+        }
+        const scale = maxW / img.width;
+        const canvas = document.createElement("canvas");
+        canvas.width = maxW;
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/png", 0.92));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export const JAVA_RETURN_TYPES = [
   "int",
@@ -182,6 +222,7 @@ export function createDefaultCodingPayload() {
         input: "nums = [2, 7, 11, 15]",
         output: "4",
         explanation: "Walk through how the sample input produces the expected output.",
+        image: "",
       },
     ],
     method_definition: methodDef,
@@ -505,7 +546,7 @@ export default function CodingQuestionEditor({ question, onChange }) {
     updatePayload({
       example_testcases: [
         ...examples,
-        { input: "", output: "", explanation: "" },
+        { input: "", output: "", explanation: "", image: "" },
       ],
     });
   };
@@ -695,54 +736,115 @@ export default function CodingQuestionEditor({ question, onChange }) {
           {examples.map((ex, idx) => (
             <div
               key={idx}
-              className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 sm:grid-cols-12"
+              className="space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5"
             >
-              <input
-                type="text"
-                placeholder="Input: nums = [2,7,11,15], target = 9"
-                value={ex.input || ""}
-                onChange={(e) => {
-                  const next = examples.map((item, i) => (i === idx ? { ...item, input: e.target.value } : item));
-                  updatePayload({ example_testcases: next });
-                }}
-                className="sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-600 focus:outline-none"
-              />
-              <input
-                type="text"
-                placeholder="Output: [0, 1]"
-                value={ex.output || ""}
-                onChange={(e) => {
-                  const next = examples.map((item, i) => (i === idx ? { ...item, output: e.target.value } : item));
-                  updatePayload({ example_testcases: next });
-                }}
-                className="sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-600 focus:outline-none"
-              />
-              <input
-                type="text"
-                placeholder="Explanation / Description"
-                value={ex.explanation || ""}
-                onChange={(e) => {
-                  const next = examples.map((item, i) => (i === idx ? { ...item, explanation: e.target.value } : item));
-                  updatePayload({ example_testcases: next });
-                }}
-                className="sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-brand-600 focus:outline-none"
-              />
-              <div className="flex items-center justify-end sm:col-span-1">
-                {examples.length > 1 && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <input
+                  type="text"
+                  placeholder="Input: nums = [2,7,11,15], target = 9"
+                  value={ex.input || ""}
+                  onChange={(e) => {
+                    const next = examples.map((item, i) => (i === idx ? { ...item, input: e.target.value } : item));
+                    updatePayload({ example_testcases: next });
+                  }}
+                  className="sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-600 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Output: [0, 1]"
+                  value={ex.output || ""}
+                  onChange={(e) => {
+                    const next = examples.map((item, i) => (i === idx ? { ...item, output: e.target.value } : item));
+                    updatePayload({ example_testcases: next });
+                  }}
+                  className="sm:col-span-3 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-600 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Explanation / Description"
+                  value={ex.explanation || ""}
+                  onChange={(e) => {
+                    const next = examples.map((item, i) => (i === idx ? { ...item, explanation: e.target.value } : item));
+                    updatePayload({ example_testcases: next });
+                  }}
+                  className="sm:col-span-4 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-brand-600 focus:outline-none"
+                />
+                <div className="flex items-center justify-end sm:col-span-1">
+                  {examples.length > 1 && (
+                    <button
+                      type="button"
+                      aria-label="Remove example testcase"
+                      onClick={() =>
+                        updatePayload({
+                          example_testcases: examples.filter((_, i) => i !== idx),
+                        })
+                      }
+                      className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Optional Example Diagram / Image URL or File Upload */}
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2">
+                <input
+                  type="text"
+                  placeholder="Optional example image URL (https://...) or upload diagram image"
+                  value={ex.image || ""}
+                  onChange={(e) => {
+                    const next = examples.map((item, i) => (i === idx ? { ...item, image: e.target.value } : item));
+                    updatePayload({ example_testcases: next });
+                  }}
+                  className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-brand-600 focus:outline-none"
+                />
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  Upload Image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      try {
+                        const dataUrl = await readExampleImageFile(file);
+                        const next = examples.map((item, i) => (i === idx ? { ...item, image: dataUrl } : item));
+                        updatePayload({ example_testcases: next });
+                        addToast("Example image attached.", "success");
+                      } catch (err) {
+                        addToast(err.message || "Could not load image.", "error");
+                      }
+                    }}
+                  />
+                </label>
+                {ex.image && (
                   <button
                     type="button"
-                    aria-label="Remove example testcase"
-                    onClick={() =>
-                      updatePayload({
-                        example_testcases: examples.filter((_, i) => i !== idx),
-                      })
-                    }
-                    className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    onClick={() => {
+                      const next = examples.map((item, i) => (i === idx ? { ...item, image: "" } : item));
+                      updatePayload({ example_testcases: next });
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <X className="h-3 w-3" />
+                    Remove Image
                   </button>
                 )}
               </div>
+
+              {ex.image && (
+                <div className="rounded-lg border border-sky-200 bg-white p-2">
+                  <img
+                    src={ex.image}
+                    alt={`Example ${idx + 1} preview`}
+                    className="max-h-36 max-w-full rounded object-contain"
+                  />
+                </div>
+              )}
             </div>
           ))}
         </div>

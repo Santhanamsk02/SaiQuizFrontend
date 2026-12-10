@@ -300,13 +300,18 @@ export default function QuestionBankPickerModal({ open, onClose, onAddQuestions 
                                     className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
                                   />
                                   <div className="min-w-0">
-                                    <p className="text-sm font-medium text-slate-900 line-clamp-2">
+                                    <p className="whitespace-pre-wrap text-sm font-medium text-slate-900 line-clamp-3">
                                       {item.prompt}
                                     </p>
                                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                                       <Badge variant="neutral">
                                         {questionTypeLabel(item.question_type)}
                                       </Badge>
+                                      {item.is_practice === false ? (
+                                        <Badge variant="violet">Quiz Only</Badge>
+                                      ) : (
+                                        <Badge variant="success">Practice + Quiz</Badge>
+                                      )}
                                       <span className="font-mono">{item.marks} marks</span>
                                     </div>
                                   </div>

@@ -26,7 +26,7 @@ Use a HashMap to remember seen numbers.
 Constraints:
 2 <= nums.length <= 10^4
 Example Testcases:
-Input: nums = [2, 7, 11, 15], target = 9 | Output: [0, 1] | Explanation: nums[0] + nums[1] == 9
+Input: nums = [2, 7, 11, 15], target = 9 | Output: [0, 1] | Explanation: nums[0] + nums[1] == 9 | Image: https://example.com/diagram.png
 Method Definition:
 int[] twoSum(int[] nums, int target) | comparison=unordered_int_array | class=Solution
 Solution:
@@ -58,6 +58,7 @@ export default function BulkUploadModal({
   const [file, setFile] = useState(null);
   const [defaultSubject, setDefaultSubject] = useState("General");
   const [defaultTopic, setDefaultTopic] = useState("General");
+  const [defaultIsPractice, setDefaultIsPractice] = useState(true);
   const [saveToBank, setSaveToBank] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [errorText, setErrorText] = useState("");
@@ -84,7 +85,12 @@ export default function BulkUploadModal({
     setUploading(true);
     try {
       if (mode === "bank") {
-        const res = await adminApi.uploadBankFile(file, defaultSubject, defaultTopic);
+        const res = await adminApi.uploadBankFile(
+          file,
+          defaultSubject,
+          defaultTopic,
+          defaultIsPractice
+        );
         addToast(`Uploaded ${res.imported_count} question(s) to Question Bank.`, "success");
         setFile(null);
         onSuccess?.(res);
@@ -94,7 +100,9 @@ export default function BulkUploadModal({
           file,
           defaultSubject,
           defaultTopic,
-          saveToBank
+          saveToBank,
+          true,
+          defaultIsPractice
         );
         const bankNote = res.saved_to_bank_count
           ? ` (${res.saved_to_bank_count} saved to Question Bank)`
@@ -224,7 +232,7 @@ export default function BulkUploadModal({
                       <code className="font-mono font-semibold">constraints</code>: one constraint per line (or separated by <code className="font-mono">;</code>).
                     </li>
                     <li>
-                      <code className="font-mono font-semibold">example_testcases</code>: <code className="font-mono">Input: ... | Output: ... | Explanation: ...</code> (one per line) or JSON array.
+                      <code className="font-mono font-semibold">example_testcases</code>: <code className="font-mono">Input: ... | Output: ... | Explanation: ... | Image: https://...</code> (one per line, or embed images directly in Word <code className="font-mono">.docx</code> below the example) or JSON array with <code className="font-mono">image</code>.
                     </li>
                     <li>
                       <code className="font-mono font-semibold">method_definition</code>: Java signature e.g. <code className="font-mono">int[] twoSum(int[] nums, int target) | comparison=unordered_int_array</code> or JSON object.
@@ -286,6 +294,19 @@ export default function BulkUploadModal({
             className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-800 hover:file:bg-brand-100"
           />
         </div>
+
+        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-sky-200 bg-sky-50/60 px-3.5 py-2.5 text-xs font-medium text-slate-700">
+          <input
+            type="checkbox"
+            checked={defaultIsPractice}
+            onChange={(e) => setDefaultIsPractice(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+          />
+          <span>
+            Allow uploaded questions in Student Practice by default (per-row{" "}
+            <code className="font-mono font-semibold">is_practice</code> column overrides this; uncheck for Quiz-Only)
+          </span>
+        </label>
 
         {mode === "quiz" && (
           <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-700">

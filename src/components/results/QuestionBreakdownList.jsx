@@ -322,6 +322,14 @@ export default function QuestionBreakdownList({
                     <div className="text-emerald-950">
                       {renderAnswerContent(detail, "correct_answer")}
                     </div>
+                    {detail.explanation && (
+                      <div className="mt-2.5 whitespace-pre-wrap border-t border-emerald-200/80 pt-2 text-xs leading-relaxed text-slate-700">
+                        <span className="font-bold uppercase tracking-wider text-sky-900">
+                          Explanation:{" "}
+                        </span>
+                        {detail.explanation}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

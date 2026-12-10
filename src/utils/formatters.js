@@ -66,3 +66,28 @@ export function questionTypeLabel(type) {
       return type;
   }
 }
+
+export function formatCorrectAnswerText(questionType, revealed) {
+  if (!revealed) return "";
+  const val = revealed.correct_answer;
+  if (questionType === "true_false") {
+    if (typeof val === "boolean") return val ? "True" : "False";
+    return val != null ? String(val) : "";
+  }
+  if (questionType === "fillup") {
+    if (Array.isArray(val)) return val.join(" / ");
+    return val != null ? String(val) : "";
+  }
+  if (questionType === "match") {
+    if (Array.isArray(val) && val.length > 0) {
+      return val.map((p) => `${p.left} → ${p.right}`).join(" | ");
+    }
+    if (Array.isArray(revealed.student_answer) && revealed.student_answer.length > 0) {
+      return revealed.student_answer
+        .map((p) => `${p.left} → ${p.expected_right}`)
+        .join(" | ");
+    }
+    return "";
+  }
+  return val != null ? String(val) : "";
+}

@@ -108,6 +108,11 @@ export const adminApi = {
     if (params.subject) query.set("subject", params.subject);
     if (params.topic) query.set("topic", params.topic);
     if (params.questionType) query.set("question_type", params.questionType);
+    if (params.isPractice === "true" || params.isPractice === "false") {
+      query.set("is_practice", params.isPractice);
+    } else if (typeof params.isPractice === "boolean") {
+      query.set("is_practice", String(params.isPractice));
+    }
     if (params.search && params.search.trim()) query.set("search", params.search.trim());
     if (params.page != null) query.set("page", String(params.page));
     if (params.pageSize != null) query.set("page_size", String(params.pageSize));
@@ -119,15 +124,32 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  getBankItem: (itemId) => request(`/api/admin/question-bank/${itemId}`),
+  updateBankItem: (itemId, payload) =>
+    request(`/api/admin/question-bank/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   deleteBankItem: (itemId) =>
     request(`/api/admin/question-bank/${itemId}`, {
       method: "DELETE",
     }),
-  uploadBankFile: (file, defaultSubject = "General", defaultTopic = "General") => {
+  bulkDeleteBankItems: (itemIds) =>
+    request("/api/admin/question-bank/bulk-delete", {
+      method: "POST",
+      body: JSON.stringify({ item_ids: itemIds }),
+    }),
+  uploadBankFile: (
+    file,
+    defaultSubject = "General",
+    defaultTopic = "General",
+    defaultIsPractice = true
+  ) => {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("default_subject", defaultSubject || "General");
     fd.append("default_topic", defaultTopic || "General");
+    fd.append("default_is_practice", String(Boolean(defaultIsPractice)));
     return request("/api/admin/question-bank/upload", {
       method: "POST",
       body: fd,
@@ -138,7 +160,8 @@ export const adminApi = {
     defaultSubject = "General",
     defaultTopic = "General",
     saveToBank = false,
-    autoSaveCoding = true
+    autoSaveCoding = true,
+    defaultIsPractice = true
   ) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -146,6 +169,7 @@ export const adminApi = {
     fd.append("default_topic", defaultTopic || "General");
     fd.append("save_to_bank", String(Boolean(saveToBank)));
     fd.append("auto_save_coding", String(Boolean(autoSaveCoding)));
+    fd.append("default_is_practice", String(Boolean(defaultIsPractice)));
     return request("/api/admin/questions/parse-upload", {
       method: "POST",
       body: fd,
@@ -270,6 +294,28 @@ export const studentApi = {
     }),
   updatePracticeStatus: (bankItemId, status) =>
     request(`/api/student/practice/questions/${bankItemId}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
+  listMcqPracticeQuestions: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.question_type && params.question_type !== "all") qs.set("question_type", params.question_type);
+    if (params.subject && params.subject !== "all") qs.set("subject", params.subject);
+    if (params.topic && params.topic !== "all") qs.set("topic", params.topic);
+    if (params.status_filter && params.status_filter !== "all") qs.set("status_filter", params.status_filter);
+    if (params.search?.trim()) qs.set("search", params.search.trim());
+    if (params.page != null) qs.set("page", String(params.page));
+    if (params.pageSize != null) qs.set("page_size", String(params.pageSize));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request(`/api/student/mcq-practice/questions${suffix}`);
+  },
+  checkMcqPracticeQuestion: (bankItemId, answer) =>
+    request(`/api/student/mcq-practice/questions/${bankItemId}/check`, {
+      method: "POST",
+      body: JSON.stringify({ answer }),
+    }),
+  updateMcqPracticeStatus: (bankItemId, status) =>
+    request(`/api/student/mcq-practice/questions/${bankItemId}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
     }),

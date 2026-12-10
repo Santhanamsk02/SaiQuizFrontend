@@ -10,10 +10,12 @@ import AdminStudentsPage from "./pages/admin/AdminStudentsPage";
 import AdminQuizzesPage from "./pages/admin/AdminQuizzesPage";
 import AdminQuizFormPage from "./pages/admin/AdminQuizFormPage";
 import AdminQuestionBankPage from "./pages/admin/AdminQuestionBankPage";
+import AdminQuestionBankEditPage from "./pages/admin/AdminQuestionBankEditPage";
 import AdminResultsByQuizPage from "./pages/admin/AdminResultsByQuizPage";
 import AdminResultsByStudentPage from "./pages/admin/AdminResultsByStudentPage";
 
 import StudentDashboardPage from "./pages/student/StudentDashboardPage";
+import StudentMcqPracticePage from "./pages/student/StudentMcqPracticePage";
 import StudentCodingPracticePage from "./pages/student/StudentCodingPracticePage";
 import StudentCodingSolvePage from "./pages/student/StudentCodingSolvePage";
 import StudentAllResultsPage from "./pages/student/StudentAllResultsPage";
@@ -112,6 +114,22 @@ export default function App() {
               }
             />
             <Route
+              path="/admin/question-bank/new"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminQuestionBankEditPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/question-bank/:itemId/edit"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminQuestionBankEditPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/results/quiz"
               element={
                 <ProtectedRoute role="admin">
@@ -150,6 +168,14 @@ export default function App() {
               element={
                 <ProtectedRoute role="student">
                   <StudentDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/mcq-practice"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentMcqPracticePage />
                 </ProtectedRoute>
               }
             />

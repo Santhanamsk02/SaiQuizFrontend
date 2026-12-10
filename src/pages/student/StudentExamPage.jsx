@@ -22,7 +22,11 @@ import {
 import { studentApi } from "../../services/api";
 import { useToast } from "../../components/ui/ToastContext";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
-import { formatCountdown, questionTypeLabel } from "../../utils/formatters";
+import {
+  formatCorrectAnswerText,
+  formatCountdown,
+  questionTypeLabel,
+} from "../../utils/formatters";
 import CodingExamWorkspace from "../../components/student/CodingExamWorkspace";
 
 function getFullscreenElement() {
@@ -85,6 +89,7 @@ function evaluateInstantAnswer(question, answerValue) {
   if (!question || !key) return null;
   const maxMarks = Number(question.marks || 0);
   const qType = question.question_type;
+  const explanation = String(key.explanation || "").trim() || null;
 
   if (qType === "mcq") {
     const correctIdx = key.correct_option_index;
@@ -98,6 +103,7 @@ function evaluateInstantAnswer(question, answerValue) {
       student_answer: question.payload?.options?.[selectedIdx] ?? null,
       correct_answer: question.payload?.options?.[correctIdx] ?? null,
       correct_option_index: correctIdx,
+      explanation,
       locked: true,
       already_locked: false,
       partial: false,
@@ -116,6 +122,7 @@ function evaluateInstantAnswer(question, answerValue) {
       student_answer: typeof ans === "boolean" ? ans : null,
       correct_answer: expected,
       correct_option_index: null,
+      explanation,
       locked: true,
       already_locked: false,
       partial: false,
@@ -140,6 +147,7 @@ function evaluateInstantAnswer(question, answerValue) {
       student_answer: rawText.trim() || null,
       correct_answer: accepted,
       correct_option_index: null,
+      explanation,
       locked: true,
       already_locked: false,
       partial: false,
@@ -175,8 +183,12 @@ function evaluateInstantAnswer(question, answerValue) {
       earned_marks: earned,
       max_marks: maxMarks,
       student_answer: rows,
-      correct_answer: null,
+      correct_answer: leftItems.map((item) => ({
+        left: item.text,
+        right: pairsMap[String(item.index)] ?? "",
+      })),
       correct_option_index: null,
+      explanation,
       locked: allFilled,
       already_locked: false,
       partial: !allFilled,
@@ -1194,7 +1206,7 @@ export default function StudentExamPage() {
                             <span className="font-mono text-xs font-semibold text-slate-500">
                               {String.fromCharCode(65 + optIdx)}.
                             </span>
-                            <span className="text-sm font-medium">{option}</span>
+                            <span className="whitespace-pre-wrap break-words text-sm font-medium">{option}</span>
                           </div>
                           {isCorrectOption && (
                             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
@@ -1455,39 +1467,59 @@ export default function StudentExamPage() {
                 );
               })()}
 
-              {/* Instant Answer Lock Feedback Banner */}
+              {/* Instant Answer Lock Feedback Banner + Paired Correct Answer & Explanation */}
               {attempt?.show_answer &&
                 activeQuestion.question_type !== "coding" &&
                 revealedAnswers[String(activeQuestion.id)] &&
                 !revealedAnswers[String(activeQuestion.id)].partial && (() => {
                 const rev = revealedAnswers[String(activeQuestion.id)];
+                const correctText = formatCorrectAnswerText(activeQuestion.question_type, rev);
                 return (
-                  <div
-                    className={`mt-5 flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold ${
-                      rev.is_correct
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                        : "border-rose-200 bg-rose-50 text-rose-900"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      {rev.is_correct ? (
-                        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                      ) : (
-                        <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
-                      )}
-                      <span>
-                        {activeQuestion.question_type === "coding"
-                          ? rev.is_correct
-                            ? "All testcases passed! Your Java code is locked."
-                            : "Submission locked. Failing hidden testcase(s) are highlighted above (full Java code is kept hidden)."
-                          : rev.is_correct
-                          ? "Correct answer! Your selection is locked."
-                          : "Wrong answer. The correct answer is highlighted above and your selection is locked."}
+                  <div className="mt-5 space-y-2.5">
+                    <div
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold ${
+                        rev.is_correct
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-rose-200 bg-rose-50 text-rose-900"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        {rev.is_correct ? (
+                          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                        ) : (
+                          <XCircle className="h-5 w-5 shrink-0 text-rose-600" />
+                        )}
+                        <span>
+                          {rev.is_correct
+                            ? "Correct answer! Your selection is locked."
+                            : "Wrong answer. The correct answer is highlighted above and your selection is locked."}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-bold">
+                        +{rev.earned_marks} / {rev.max_marks} pts
                       </span>
                     </div>
-                    <span className="shrink-0 font-mono text-xs font-bold">
-                      +{rev.earned_marks} / {rev.max_marks} pts
-                    </span>
+
+                    {(correctText || rev.explanation) && (
+                      <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/55 px-4 py-3 text-xs leading-relaxed">
+                        {correctText && (
+                          <p className="text-emerald-950">
+                            <span className="font-bold uppercase tracking-wider text-emerald-800">
+                              Correct Answer:{" "}
+                            </span>
+                            <span className="font-semibold">{correctText}</span>
+                          </p>
+                        )}
+                        {rev.explanation && (
+                          <p className="whitespace-pre-wrap text-slate-700">
+                            <span className="font-bold uppercase tracking-wider text-sky-900">
+                              Explanation:{" "}
+                            </span>
+                            {rev.explanation}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })()}
