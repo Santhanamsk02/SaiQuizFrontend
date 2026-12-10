@@ -273,6 +273,8 @@ export const studentApi = {
   getAttemptResult: (attemptId) => request(`/api/student/attempts/${attemptId}/result`),
   listPracticeQuestions: (params = {}) => {
     const qs = new URLSearchParams();
+    if (params.question_type && params.question_type !== "all") qs.set("question_type", params.question_type);
+    if (params.database_key && params.database_key !== "all") qs.set("database_key", params.database_key);
     if (params.difficulty && params.difficulty !== "all") qs.set("difficulty", params.difficulty);
     if (params.topic && params.topic !== "all") qs.set("topic", params.topic);
     if (params.subtopic && params.subtopic !== "all") qs.set("subtopic", params.subtopic);
@@ -325,4 +327,33 @@ export const studentApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+};
+
+let _predefinedDbListPromise = null;
+const _predefinedDbDetailPromises = new Map();
+
+export const sqlApi = {
+  listDatabases: () => {
+    if (!_predefinedDbListPromise) {
+      _predefinedDbListPromise = request("/api/sql/databases").catch((err) => {
+        _predefinedDbListPromise = null;
+        throw err;
+      });
+    }
+    return _predefinedDbListPromise;
+  },
+  getDatabase: (dbKey) => {
+    const cleanKey = String(dbKey || "").trim().toLowerCase();
+    if (!cleanKey) return Promise.resolve(null);
+    if (!_predefinedDbDetailPromises.has(cleanKey)) {
+      const promise = request(`/api/sql/databases/${encodeURIComponent(cleanKey)}`).catch(
+        (err) => {
+          _predefinedDbDetailPromises.delete(cleanKey);
+          throw err;
+        }
+      );
+      _predefinedDbDetailPromises.set(cleanKey, promise);
+    }
+    return _predefinedDbDetailPromises.get(cleanKey);
+  },
 };

@@ -17,6 +17,7 @@ import AdminResultsByStudentPage from "./pages/admin/AdminResultsByStudentPage";
 import StudentDashboardPage from "./pages/student/StudentDashboardPage";
 import StudentMcqPracticePage from "./pages/student/StudentMcqPracticePage";
 import StudentCodingPracticePage from "./pages/student/StudentCodingPracticePage";
+import StudentSqlPracticePage from "./pages/student/StudentSqlPracticePage";
 import StudentCodingSolvePage from "./pages/student/StudentCodingSolvePage";
 import StudentAllResultsPage from "./pages/student/StudentAllResultsPage";
 import StudentProfilePage from "./pages/student/StudentProfilePage";
@@ -189,6 +190,22 @@ export default function App() {
             />
             <Route
               path="/student/practice/:bankItemId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentCodingSolvePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/sql-practice"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentSqlPracticePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/sql-practice/:bankItemId"
               element={
                 <ProtectedRoute role="student">
                   <StudentCodingSolvePage />

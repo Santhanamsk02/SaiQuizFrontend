@@ -28,6 +28,7 @@ import {
   questionTypeLabel,
 } from "../../utils/formatters";
 import CodingExamWorkspace from "../../components/student/CodingExamWorkspace";
+import SqlExamWorkspace from "../../components/student/SqlExamWorkspace";
 
 function getFullscreenElement() {
   return (
@@ -76,8 +77,12 @@ function isQuestionAnswered(question, answer) {
     const matches = answer.matches || {};
     return count > 0 && Object.keys(matches).filter((k) => Boolean(matches[k])).length === count;
   }
-  if (question.question_type === "coding") {
-    const starter = (question.payload?.method_definition?.starter_code || "").trim();
+  if (question.question_type === "coding" || question.question_type === "sql") {
+    const starter = (
+      question.payload?.starter_code ||
+      question.payload?.method_definition?.starter_code ||
+      ""
+    ).trim();
     const code = typeof answer.code === "string" ? answer.code.trim() : "";
     return Boolean(code) && (Boolean(answer.evaluated_code) || code !== starter);
   }
@@ -884,11 +889,16 @@ export default function StudentExamPage() {
   const lowTime = remainingSeconds <= 60;
   const sections = attempt?.sections || [];
   const activeSection = sections.find((s) => s.id === activeQuestion?.section_id) || null;
-  const isCodingQuestion = activeQuestion?.question_type === "coding";
+  const isCodingQuestion =
+    activeQuestion?.question_type === "coding" || activeQuestion?.question_type === "sql";
   const unevaluatedCodingCount = questions.filter((q) => {
-    if (q.question_type !== "coding") return false;
+    if (q.question_type !== "coding" && q.question_type !== "sql") return false;
     const ans = answers[String(q.id)];
-    const starter = (q.payload?.method_definition?.starter_code || "").trim();
+    const starter = (
+      q.payload?.starter_code ||
+      q.payload?.method_definition?.starter_code ||
+      ""
+    ).trim();
     return ans?.code && ans.code.trim() !== starter && ans.evaluated_code !== ans.code;
   }).length;
 
@@ -1123,7 +1133,8 @@ export default function StudentExamPage() {
                 </span>
               </div>
 
-              {activeQuestion.question_type !== "coding" && (
+              {activeQuestion.question_type !== "coding" &&
+                activeQuestion.question_type !== "sql" && (
                 <p className="mb-6 whitespace-pre-wrap text-base font-semibold leading-relaxed text-slate-900">
                   {activeQuestion.prompt}
                 </p>
@@ -1134,6 +1145,20 @@ export default function StudentExamPage() {
                 const qKey = String(activeQuestion.id);
                 return (
                   <CodingExamWorkspace
+                    question={activeQuestion}
+                    answer={answers[qKey]}
+                    showAnswerEnabled={Boolean(attempt?.show_answer)}
+                    onAnswerChange={(nextAns) => updateAnswer(activeQuestion.id, nextAns)}
+                    onExecutionStateChange={handleCodingExecutionChange}
+                  />
+                );
+              })()}
+
+              {/* SQL Renderer (Client-Side PostgreSQL PGlite IDE — never locks query) */}
+              {activeQuestion.question_type === "sql" && (() => {
+                const qKey = String(activeQuestion.id);
+                return (
+                  <SqlExamWorkspace
                     question={activeQuestion}
                     answer={answers[qKey]}
                     showAnswerEnabled={Boolean(attempt?.show_answer)}
@@ -1470,6 +1495,7 @@ export default function StudentExamPage() {
               {/* Instant Answer Lock Feedback Banner + Paired Correct Answer & Explanation */}
               {attempt?.show_answer &&
                 activeQuestion.question_type !== "coding" &&
+                activeQuestion.question_type !== "sql" &&
                 revealedAnswers[String(activeQuestion.id)] &&
                 !revealedAnswers[String(activeQuestion.id)].partial && (() => {
                 const rev = revealedAnswers[String(activeQuestion.id)];

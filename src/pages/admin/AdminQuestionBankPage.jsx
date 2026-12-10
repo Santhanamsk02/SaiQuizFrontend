@@ -42,7 +42,7 @@ function typeBadgeVariant(type) {
 function QuestionAnswerAccordion({ item, isOpen, onToggle }) {
   const p = item.payload || {};
   const hasExplanation = Boolean(p.explanation && String(p.explanation).trim());
-  const isCoding = item.question_type === "coding";
+  const isCoding = item.question_type === "coding" || item.question_type === "sql";
   const imageCount = isCoding
     ? (p.example_testcases || []).filter((ex) => Boolean(ex?.image)).length
     : 0;
@@ -205,6 +205,45 @@ function QuestionAnswerAccordion({ item, isOpen, onToggle }) {
                     ) : null
                   )}
                 </div>
+              )}
+              {p.hint && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-amber-900">
+                  <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span className="whitespace-pre-wrap">{p.hint}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SQL Specs */}
+          {item.question_type === "sql" && (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="info">{p.difficulty || "Medium"}</Badge>
+                <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-800">
+                  PostgreSQL ({p.order_sensitive ? "Order Sensitive" : "Unordered"})
+                </span>
+                <span className="font-mono text-[11px] text-slate-600">
+                  {(p.input_testcases || []).length} datasets
+                </span>
+                <span className="font-mono text-[11px] text-slate-600">
+                  {(p.example_testcases || []).length} examples
+                </span>
+              </div>
+              {p.description && (
+                <p className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 text-slate-700">
+                  {p.description}
+                </p>
+              )}
+              {p.schema_sql && (
+                <pre className="max-h-36 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-700">
+                  {p.schema_sql}
+                </pre>
+              )}
+              {p.solution && (
+                <pre className="max-h-32 overflow-auto rounded-lg border border-emerald-200 bg-emerald-50/40 p-2.5 font-mono text-[11px] text-emerald-900">
+                  {p.solution}
+                </pre>
               )}
               {p.hint && (
                 <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-amber-900">
@@ -495,6 +534,14 @@ export default function AdminQuestionBankPage() {
             <Code2 className="h-4 w-4 text-sky-600" />
             New Coding Problem
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => navigate("/admin/question-bank/new?type=sql")}
+          >
+            <Database className="h-4 w-4 text-indigo-600" />
+            New SQL Problem
+          </Button>
           <Button size="sm" onClick={openCreateModal}>
             <Plus className="h-4 w-4" />
             Add Question
@@ -569,6 +616,7 @@ export default function AdminQuestionBankPage() {
               <option value="match">Match the Following</option>
               <option value="true_false">True / False</option>
               <option value="coding">Java Coding</option>
+              <option value="sql">SQL Coding</option>
             </select>
 
             <select
@@ -774,7 +822,7 @@ export default function AdminQuestionBankPage() {
                                           aria-label="Edit bank question"
                                         >
                                           <Pencil className="h-3.5 w-3.5" />
-                                          {item.question_type === "coding" ? "Edit Problem" : "Edit"}
+                                          {item.question_type === "coding" || item.question_type === "sql" ? "Edit Problem" : "Edit"}
                                           <ExternalLink className="h-3 w-3 text-slate-400" />
                                         </Button>
                                         <Button
@@ -911,9 +959,9 @@ export default function AdminQuestionBankPage() {
                 value={newQuestion.question_type}
                 onChange={(e) => {
                   const chosenType = e.target.value;
-                  if (chosenType === "coding") {
+                  if (chosenType === "coding" || chosenType === "sql") {
                     setAddOpen(false);
-                    navigate("/admin/question-bank/new?type=coding");
+                    navigate(`/admin/question-bank/new?type=${chosenType}`);
                     return;
                   }
                   const fresh = createDefaultQuestion(chosenType);
@@ -926,6 +974,7 @@ export default function AdminQuestionBankPage() {
                 <option value="match">Match the Following</option>
                 <option value="true_false">True / False</option>
                 <option value="coding">Java Coding (opens full-page editor)</option>
+                <option value="sql">SQL Coding (opens full-page editor)</option>
               </select>
             </div>
             <div>

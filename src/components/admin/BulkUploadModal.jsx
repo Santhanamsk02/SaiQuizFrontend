@@ -262,6 +262,9 @@ export default function BulkUploadModal({
                     <li>
                       <code className="font-mono font-semibold">input_testcases</code>: Sample: <code className="font-mono">Sample 1 | nums=[2,7,11,15], target=9 | expected=[0,1] | sample=true</code>. Hidden (input only): <code className="font-mono">Duplicates | nums=[3,3], target=6 | sample=false</code>.
                     </li>
+                    <li>
+                      <code className="font-mono font-semibold">SQL columns (question_type=sql)</code>: <code className="font-mono">schema_sql</code> (multiple tables, PK, FK <code className="font-mono">REFERENCES</code>, <code className="font-mono">CHECK</code>), <code className="font-mono">order_sensitive</code>, <code className="font-mono">solution</code> (correct SQL query), and <code className="font-mono">input_testcases</code> (<code className="font-mono">Case: Sample 1 | sample=true</code> + multi-table <code className="font-mono">INSERT INTO ...</code>).
+                    </li>
                   </ul>
                 </div>
               )}

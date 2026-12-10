@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  Database,
   Eye,
   GitCompareArrows,
   HelpCircle,
@@ -35,6 +36,7 @@ const QUESTION_FORMAT_TABS = [
   { value: "match", label: "Match", icon: GitCompareArrows },
   { value: "true_false", label: "True / False", icon: ToggleLeft },
   { value: "coding", label: "Java Coding", icon: Code2 },
+  { value: "sql", label: "SQL Coding", icon: Database },
 ];
 
 function StudentLivePreview({ question, subject, topic }) {
@@ -176,8 +178,12 @@ export default function AdminQuestionBankEditPage() {
 
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
-  const [subject, setSubject] = useState(initialType === "coding" ? "Java Coding" : "");
-  const [topic, setTopic] = useState(initialType === "coding" ? "Arrays" : "");
+  const [subject, setSubject] = useState(
+    initialType === "sql" ? "SQL Coding" : initialType === "coding" ? "Java Coding" : ""
+  );
+  const [topic, setTopic] = useState(
+    initialType === "sql" ? "Multi-Table JOIN & Foreign Keys" : initialType === "coding" ? "Arrays" : ""
+  );
   const [question, setQuestion] = useState(() => createDefaultQuestion(initialType));
   const [metaOptions, setMetaOptions] = useState({ subjects: [], topics: [] });
   const [fallbackQueueIds, setFallbackQueueIds] = useState([]);
@@ -254,7 +260,7 @@ export default function AdminQuestionBankEditPage() {
     setQuestion({
       ...fresh,
       prompt: question.prompt,
-      marks: nextType === "coding" ? 10 : question.marks || 1,
+      marks: nextType === "coding" || nextType === "sql" ? 10 : question.marks || 1,
       is_practice: question.is_practice !== false,
     });
   };
@@ -299,12 +305,12 @@ export default function AdminQuestionBankEditPage() {
     }
   };
 
-  const isCoding = question.question_type === "coding";
+  const isCoding = question.question_type === "coding" || question.question_type === "sql";
 
   return (
     <PortalLayout
       title={isEditing ? "Edit Question Studio" : "Create Question Studio"}
-      subtitle="Modern full-page editor for MCQ, Fill-up, Match, True/False, and Java Coding questions."
+      subtitle="Modern full-page editor for MCQ, Fill-up, Match, True/False, Java Coding, and SQL questions."
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {isEditing && queueIds.length > 1 && (

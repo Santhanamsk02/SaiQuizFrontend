@@ -9,6 +9,7 @@ import {
   Circle,
   Clock,
   Code2,
+  Database,
   Filter,
   FolderTree,
   GripHorizontal,
@@ -158,7 +159,24 @@ function RowStatusActions({ question, isUpdating, onStatusChange }) {
   );
 }
 
-export default function StudentCodingPracticePage() {
+const DB_DISPLAY_NAMES = {
+  student_management: "Student Management DB",
+  employee_management: "Employee Management DB",
+  ecommerce: "E-commerce DB",
+  hospital: "Hospital Management DB",
+  banking: "Banking DB",
+  custom: "Custom Schema DDL",
+};
+
+function formatDbLabel(dbKey, dbName) {
+  if (dbName) return dbName;
+  const k = String(dbKey || "").trim().toLowerCase();
+  if (!k) return "Custom Schema";
+  return DB_DISPLAY_NAMES[k] || k;
+}
+
+export default function StudentCodingPracticePage({ mode = "coding" }) {
+  const isSqlMode = mode === "sql";
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -178,7 +196,7 @@ export default function StudentCodingPracticePage() {
       hard_solved: 0,
     },
     topics: [],
-    available_filters: { topics: [], difficulties: ["Easy", "Medium", "Hard"] },
+    available_filters: { topics: [], difficulties: ["Easy", "Medium", "Hard"], databases: [] },
     questions: [],
   });
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
@@ -187,6 +205,7 @@ export default function StudentCodingPracticePage() {
   const [selectedTopic, setSelectedTopic] = useState("all");
   const [selectedDifficulty, setSelectedDifficulty] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
+  const [selectedDatabase, setSelectedDatabase] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [viewMode, setViewMode] = useState("topics");
   const [expandedTopics, setExpandedTopics] = useState({});
@@ -220,6 +239,8 @@ export default function StudentCodingPracticePage() {
     setLoading(true);
     try {
       const res = await studentApi.listPracticeQuestions({
+        question_type: isSqlMode ? "sql" : "coding",
+        database_key: isSqlMode ? selectedDatabase : undefined,
         topic: selectedTopic,
         difficulty: selectedDifficulty,
         status_filter: selectedStatus,
@@ -227,11 +248,25 @@ export default function StudentCodingPracticePage() {
       });
       setData(res);
     } catch (err) {
-      addToast(err.message || "Failed to load coding practice bank.", "error");
+      addToast(
+        err.message ||
+          (isSqlMode ? "Failed to load SQL practice bank." : "Failed to load coding practice bank."),
+        "error"
+      );
     } finally {
       setLoading(false);
     }
-  }, [selectedTopic, selectedDifficulty, selectedStatus, searchTerm, addToast]);
+  }, [isSqlMode, selectedDatabase, selectedTopic, selectedDifficulty, selectedStatus, searchTerm, addToast]);
+
+  useEffect(() => {
+    setSelectedTopic("all");
+    setSelectedDifficulty("all");
+    setSelectedStatus("all");
+    setSelectedDatabase("all");
+    setSearchTerm("");
+    setExpandedTopics({});
+    setExpandedDiffs({});
+  }, [mode]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -250,12 +285,14 @@ export default function StudentCodingPracticePage() {
     selectedTopic !== "all" ||
     selectedDifficulty !== "all" ||
     selectedStatus !== "all" ||
+    (isSqlMode && selectedDatabase !== "all") ||
     searchTerm.trim().length > 0;
 
   const resetFilters = () => {
     setSelectedTopic("all");
     setSelectedDifficulty("all");
     setSelectedStatus("all");
+    setSelectedDatabase("all");
     setSearchTerm("");
   };
 
@@ -266,29 +303,33 @@ export default function StudentCodingPracticePage() {
     }
   };
 
-  const queueIds = useMemo(() => (data.questions || []).map((q) => q.id), [data.questions]);
+  const visibleQuestions = useMemo(() => data.questions || [], [data.questions]);
+
+  const queueIds = useMemo(() => visibleQuestions.map((q) => q.id), [visibleQuestions]);
 
   const nextUnsolvedQuestion = useMemo(() => {
     return (
-      (data.questions || []).find((q) => q.status !== "solved") ||
-      (data.questions || [])[0] ||
+      visibleQuestions.find((q) => q.status !== "solved") ||
+      visibleQuestions[0] ||
       null
     );
-  }, [data.questions]);
+  }, [visibleQuestions]);
 
   const groupedByTopic = useMemo(() => {
     const map = new Map();
-    for (const q of data.questions || []) {
+    for (const q of visibleQuestions) {
       if (!map.has(q.topic)) {
         map.set(q.topic, []);
       }
       map.get(q.topic).push(q);
     }
     return Array.from(map.entries());
-  }, [data.questions]);
+  }, [visibleQuestions]);
+
+  const baseSolveRoute = isSqlMode ? "/student/sql-practice" : "/student/practice";
 
   const openProblem = (questionId) => {
-    navigate(`/student/practice/${questionId}`, {
+    navigate(`${baseSolveRoute}/${questionId}`, {
       state: { queueIds },
     });
   };
@@ -312,15 +353,21 @@ export default function StudentCodingPracticePage() {
     }
   };
 
+  const ArenaIcon = isSqlMode ? Database : Code2;
+
   return (
     <PortalLayout
-      title="Coding Practice Arena"
-      subtitle="Browse problems grouped by Topic and Difficulty with progress rings and auto-timed challenges."
+      title={isSqlMode ? "SQL Practice Arena" : "Coding Practice Arena"}
+      subtitle={
+        isSqlMode
+          ? "Practice PostgreSQL queries grouped by Topic and Difficulty with predefined multi-table DBs and auto-timed challenges."
+          : "Browse problems grouped by Topic and Difficulty with progress rings and auto-timed challenges."
+      }
       actions={
         nextUnsolvedQuestion && (
           <Button onClick={() => openProblem(nextUnsolvedQuestion.id)}>
             <Play className="h-4 w-4" />
-            Solve Next Challenge
+            {isSqlMode ? "Solve Next SQL Query" : "Solve Next Challenge"}
           </Button>
         )
       }
@@ -331,7 +378,7 @@ export default function StudentCodingPracticePage() {
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-white via-sky-50/60 to-blue-50/50 px-4 py-2.5">
               <div className="flex items-center gap-2 min-w-0">
-                <Code2 className="h-4 w-4 shrink-0 text-sky-600" />
+                <ArenaIcon className="h-4 w-4 shrink-0 text-sky-600" />
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Topic Filter Bar ({data.topics.length} Topics)
                 </span>
@@ -457,8 +504,15 @@ export default function StudentCodingPracticePage() {
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
           {/* Left Panel: Focused Topic Progress & Difficulty Breakdown */}
           <TopicProgressSidebar
-            title={selectedTopic === "all" ? "All DSA Problems" : selectedTopic}
+            title={
+              selectedTopic === "all"
+                ? isSqlMode
+                  ? "All SQL Problems"
+                  : "All DSA Problems"
+                : selectedTopic
+            }
             stats={activeTopicStats}
+            itemLabel={isSqlMode ? "SQL problem" : "coding problem"}
             hasNextUnsolved={Boolean(nextUnsolvedQuestion)}
             onStartNext={() => nextUnsolvedQuestion && openProblem(nextUnsolvedQuestion.id)}
           />
@@ -471,7 +525,7 @@ export default function StudentCodingPracticePage() {
                 <div className="flex items-center gap-2">
                   <Filter className="h-4 w-4 text-sky-600" />
                   <h3 className="text-sm font-bold text-slate-900">Filter Problems</h3>
-                  <Badge variant="info">{data.questions.length} shown</Badge>
+                  <Badge variant="info">{visibleQuestions.length} shown</Badge>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -510,7 +564,11 @@ export default function StudentCodingPracticePage() {
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
+              <div
+                className={`mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
+                  isSqlMode ? "xl:grid-cols-6" : "xl:grid-cols-5"
+                }`}
+              >
                 {/* Search */}
                 <div className="relative xl:col-span-2">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -518,10 +576,27 @@ export default function StudentCodingPracticePage() {
                     type="text"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Search problem title or topic..."
+                    placeholder={isSqlMode ? "Search SQL query title or topic..." : "Search problem title or topic..."}
                     className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs font-medium text-slate-900 placeholder-slate-400 focus:border-sky-500 focus:outline-none"
                   />
                 </div>
+
+                {/* SQL Database Filter (SQL mode only) */}
+                {isSqlMode && (
+                  <select
+                    aria-label="Filter by database"
+                    value={selectedDatabase}
+                    onChange={(e) => setSelectedDatabase(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+                  >
+                    <option value="all">All Databases</option>
+                    {(data.available_filters?.databases || []).map((dbKey) => (
+                      <option key={dbKey} value={dbKey}>
+                        {formatDbLabel(dbKey)}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 {/* Topic Filter */}
                 <select
@@ -570,19 +645,25 @@ export default function StudentCodingPracticePage() {
             {/* Content Area */}
             {loading ? (
               <Card className="p-12">
-                <Spinner label="Loading coding practice bank..." />
+                <Spinner label={isSqlMode ? "Loading SQL practice bank..." : "Loading coding practice bank..."} />
               </Card>
-            ) : data.questions.length === 0 ? (
+            ) : visibleQuestions.length === 0 ? (
               <Card className="p-10 text-center">
-                <Code2 className="mx-auto mb-3 h-10 w-10 text-sky-300" />
+                <ArenaIcon className="mx-auto mb-3 h-10 w-10 text-sky-300" />
                 <p className="text-base font-bold text-slate-800">
                   {data.summary.total === 0
-                    ? "No coding questions in the Question Bank yet"
+                    ? isSqlMode
+                      ? "No SQL questions in the Question Bank yet"
+                      : "No coding questions in the Question Bank yet"
+                    : isSqlMode
+                    ? "No SQL questions match your filters"
                     : "No coding questions match your filters"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {data.summary.total === 0
-                    ? "Ask your admin to add Java coding questions to the Question Bank to begin practicing."
+                    ? isSqlMode
+                      ? "Ask your admin to add PostgreSQL SQL questions to the Question Bank to begin practicing."
+                      : "Ask your admin to add Java coding questions to the Question Bank to begin practicing."
                     : "Try clearing or adjusting your difficulty, topic, or status filter."}
                 </p>
                 {hasActiveFilters && (
@@ -702,15 +783,22 @@ export default function StudentCodingPracticePage() {
                                         <div className="flex min-w-0 items-center gap-3">
                                           <StatusIndicator status={q.status} />
                                           <div className="min-w-0">
-                                            <Link
-                                              to={`/student/practice/${q.id}`}
-                                              state={{ queueIds }}
-                                              className="block truncate text-sm font-semibold text-slate-900 hover:text-sky-700"
-                                            >
-                                              {q.title}
-                                            </Link>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                              <Link
+                                                to={`${baseSolveRoute}/${q.id}`}
+                                                state={{ queueIds }}
+                                                className="block truncate text-sm font-semibold text-slate-900 hover:text-sky-700"
+                                              >
+                                                {q.title}
+                                              </Link>
+                                              {q.question_type === "sql" && (q.database_name || q.database_key) && (
+                                                <Badge variant="violet">
+                                                  {formatDbLabel(q.database_key, q.database_name)}
+                                                </Badge>
+                                              )}
+                                            </div>
                                             <span className="text-[11px] text-slate-500">
-                                              {q.testcase_count} testcases
+                                              {q.testcase_count} {q.question_type === "sql" ? "datasets" : "testcases"}
                                             </span>
                                           </div>
                                         </div>
@@ -763,21 +851,28 @@ export default function StudentCodingPracticePage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {data.questions.map((q, idx) => (
+                      {visibleQuestions.map((q, idx) => (
                         <tr key={q.id} className="transition-colors hover:bg-sky-50/50">
                           <td className="whitespace-nowrap px-4 py-3.5">
                             <StatusIndicator status={q.status} />
                           </td>
                           <td className="max-w-xs px-4 py-3.5">
-                            <Link
-                              to={`/student/practice/${q.id}`}
-                              state={{ queueIds }}
-                              className="font-semibold text-slate-900 hover:text-sky-700"
-                            >
-                              {idx + 1}. {q.title}
-                            </Link>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                to={`${baseSolveRoute}/${q.id}`}
+                                state={{ queueIds }}
+                                className="font-semibold text-slate-900 hover:text-sky-700"
+                              >
+                                {idx + 1}. {q.title}
+                              </Link>
+                              {q.question_type === "sql" && (q.database_name || q.database_key) && (
+                                <Badge variant="violet">
+                                  {formatDbLabel(q.database_key, q.database_name)}
+                                </Badge>
+                              )}
+                            </div>
                             <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {q.sample_count} sample • {q.testcase_count} total testcases
+                              {q.sample_count} sample • {q.testcase_count} total {q.question_type === "sql" ? "datasets" : "testcases"}
                             </p>
                           </td>
                           <td className="px-4 py-3.5">
@@ -837,17 +932,24 @@ export default function StudentCodingPracticePage() {
 
                 {/* Mobile Card Layout */}
                 <div className="divide-y divide-slate-100 md:hidden">
-                  {data.questions.map((q, idx) => (
+                  {visibleQuestions.map((q, idx) => (
                     <div key={q.id} className="space-y-2.5 p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <Link
-                            to={`/student/practice/${q.id}`}
-                            state={{ queueIds }}
-                            className="block text-sm font-bold text-slate-900 hover:text-sky-700"
-                          >
-                            {idx + 1}. {q.title}
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Link
+                              to={`${baseSolveRoute}/${q.id}`}
+                              state={{ queueIds }}
+                              className="block text-sm font-bold text-slate-900 hover:text-sky-700"
+                            >
+                              {idx + 1}. {q.title}
+                            </Link>
+                            {q.question_type === "sql" && (q.database_name || q.database_key) && (
+                              <Badge variant="violet">
+                                {formatDbLabel(q.database_key, q.database_name)}
+                              </Badge>
+                            )}
+                          </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <StatusIndicator status={q.status} />
                             <Badge variant={difficultyVariant(q.difficulty)}>

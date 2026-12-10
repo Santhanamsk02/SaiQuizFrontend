@@ -33,6 +33,7 @@ const STUDENT_NAV = [
   { to: "/student", label: "Allotted Quizzes", icon: GraduationCap, end: true },
   { to: "/student/mcq-practice", label: "MCQ Practice", icon: ListChecks },
   { to: "/student/practice", label: "Coding Practice", icon: Code2 },
+  { to: "/student/sql-practice", label: "SQL Practice", icon: Database },
   { to: "/student/results", label: "My Results", icon: BarChart3 },
   { to: "/student/profile", label: "My Profile", icon: User },
 ];

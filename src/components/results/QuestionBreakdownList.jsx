@@ -9,7 +9,7 @@ function isUnanswered(detail) {
   if (detail.question_type === "match" && Array.isArray(val)) {
     return val.every((p) => !p.chosen_right);
   }
-  if (detail.question_type === "coding" && typeof val === "object") {
+  if ((detail.question_type === "coding" || detail.question_type === "sql") && typeof val === "object") {
     return !val.code || !String(val.code).trim();
   }
   return false;
@@ -71,7 +71,7 @@ function renderAnswerContent(detail, key) {
       </ul>
     );
   }
-  if (detail.question_type === "coding") {
+  if (detail.question_type === "coding" || detail.question_type === "sql") {
     if (key === "student_answer" && typeof val === "object") {
       return (
         <div className="space-y-2">
@@ -85,7 +85,8 @@ function renderAnswerContent(detail, key) {
                   : "danger"
               }
             >
-              {val.passed_count ?? 0} / {val.total_count ?? 0} Testcases Passed
+              {val.passed_count ?? 0} / {val.total_count ?? 0}{" "}
+              {detail.question_type === "sql" ? "Datasets Matched" : "Testcases Passed"}
             </Badge>
             {val.overall_status && (
               <span className="font-mono text-[11px] font-semibold text-slate-500">

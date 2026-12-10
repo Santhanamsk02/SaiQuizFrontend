@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { studentApi } from "../../services/api";
 import CodingExamWorkspace from "../../components/student/CodingExamWorkspace";
+import SqlExamWorkspace from "../../components/student/SqlExamWorkspace";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
 import { formatCountdown } from "../../utils/formatters";
@@ -87,7 +88,10 @@ export default function StudentCodingSolvePage() {
         if (!active) return;
         setProblem(res);
         setProgress(res.progress);
-        const starter = res.payload?.method_definition?.starter_code || "";
+        const starter =
+          res.payload?.starter_code ||
+          res.payload?.method_definition?.starter_code ||
+          "";
         const initialCode = res.progress?.last_code ?? starter;
         lastCodeRef.current = initialCode;
         setAnswer({
@@ -147,7 +151,11 @@ export default function StudentCodingSolvePage() {
       setAnswer(nextAns);
       if (!problem) return;
 
-      const starter = (problem.payload?.method_definition?.starter_code || "").trim();
+      const starter = (
+        problem.payload?.starter_code ||
+        problem.payload?.method_definition?.starter_code ||
+        ""
+      ).trim();
       const nextCode = typeof nextAns?.code === "string" ? nextAns.code : "";
 
       // Start difficulty timer automatically as soon as the student begins typing
@@ -241,7 +249,10 @@ export default function StudentCodingSolvePage() {
       }
       const updated = await studentApi.updatePracticeStatus(problem.id, "unanswered");
       setProgress(updated);
-      const starter = problem.payload?.method_definition?.starter_code || "";
+      const starter =
+        problem.payload?.starter_code ||
+        problem.payload?.method_definition?.starter_code ||
+        "";
       lastCodeRef.current = starter;
       setAnswer({
         code: starter,
@@ -260,10 +271,21 @@ export default function StudentCodingSolvePage() {
     }
   };
 
+  const isSqlProblem =
+    problem?.question_type === "sql" || location.pathname.startsWith("/student/sql-practice");
+  const practiceHubPath = isSqlProblem ? "/student/sql-practice" : "/student/practice";
+  const practiceHubLabel = isSqlProblem ? "SQL Practice Hub" : "Practice Hub";
+
   if (loading) {
     return (
       <div className="portal-canvas flex min-h-screen items-center justify-center p-6">
-        <Spinner label="Loading coding challenge & Java 17 sandbox..." />
+        <Spinner
+          label={
+            location.pathname.startsWith("/student/sql-practice")
+              ? "Loading SQL challenge & PostgreSQL sandbox..."
+              : "Loading coding challenge & Java 17 sandbox..."
+          }
+        />
       </div>
     );
   }
@@ -273,8 +295,8 @@ export default function StudentCodingSolvePage() {
       <div className="portal-canvas flex min-h-screen items-center justify-center p-6">
         <Card className="max-w-md p-6 text-center">
           <p className="text-base font-bold text-rose-700">{error || "Problem not found."}</p>
-          <Link to="/student/practice" className="mt-4 inline-block">
-            <Button variant="secondary">Back to Coding Practice</Button>
+          <Link to={practiceHubPath} className="mt-4 inline-block">
+            <Button variant="secondary">Back to {practiceHubLabel}</Button>
           </Link>
         </Card>
       </div>
@@ -293,10 +315,10 @@ export default function StudentCodingSolvePage() {
       <header className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 px-3 py-2.5 shadow-sm backdrop-blur-md sm:px-5">
         <div className="flex w-full flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <Link to="/student/practice">
+            <Link to={practiceHubPath}>
               <Button variant="secondary" size="sm">
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Practice Hub
+                {practiceHubLabel}
               </Button>
             </Link>
 
@@ -426,7 +448,7 @@ export default function StudentCodingSolvePage() {
                   disabled={!prevQuestionId}
                   onClick={() =>
                     prevQuestionId &&
-                    navigate(`/student/practice/${prevQuestionId}`, { state: { queueIds } })
+                    navigate(`${practiceHubPath}/${prevQuestionId}`, { state: { queueIds } })
                   }
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
@@ -438,7 +460,7 @@ export default function StudentCodingSolvePage() {
                   disabled={!nextQuestionId}
                   onClick={() =>
                     nextQuestionId &&
-                    navigate(`/student/practice/${nextQuestionId}`, { state: { queueIds } })
+                    navigate(`${practiceHubPath}/${nextQuestionId}`, { state: { queueIds } })
                   }
                 >
                   Next
@@ -450,17 +472,29 @@ export default function StudentCodingSolvePage() {
         </div>
       </header>
 
-      {/* Main Coding IDE Workspace (clean full-bleed layout without nested card clutter) */}
+      {/* Main Coding / SQL IDE Workspace */}
       <main className="w-full flex-1 px-3 py-3 sm:px-5">
-        <CodingExamWorkspace
-          question={problem}
-          answer={answer}
-          showAnswerEnabled={true}
-          practiceMode={true}
-          onAnswerChange={handleAnswerChange}
-          onExecutionStateChange={setTimerPausedByEval}
-          onSubmissionComplete={handleSubmissionComplete}
-        />
+        {problem.question_type === "sql" ? (
+          <SqlExamWorkspace
+            question={problem}
+            answer={answer}
+            showAnswerEnabled={true}
+            practiceMode={true}
+            onAnswerChange={handleAnswerChange}
+            onExecutionStateChange={setTimerPausedByEval}
+            onSubmissionComplete={handleSubmissionComplete}
+          />
+        ) : (
+          <CodingExamWorkspace
+            question={problem}
+            answer={answer}
+            showAnswerEnabled={true}
+            practiceMode={true}
+            onAnswerChange={handleAnswerChange}
+            onExecutionStateChange={setTimerPausedByEval}
+            onSubmissionComplete={handleSubmissionComplete}
+          />
+        )}
       </main>
 
       {/* Non-blocking Time Finished Notice Modal */}

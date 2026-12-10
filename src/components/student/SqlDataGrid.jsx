@@ -1,0 +1,145 @@
+function formatCellValue(val) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === "object") return JSON.stringify(val);
+  return String(val);
+}
+
+/**
+ * Light-themed PostgreSQL table data grid with column types, NULL pills, booleans,
+ * row numbers, and horizontal scrolling.
+ */
+export function SqlDataGrid({
+  fields = [],
+  rows = [],
+  emptyMessage = "0 rows returned.",
+  compact = false,
+  showRowNumbers = true,
+  caption = null,
+  fontSize = null,
+}) {
+  const normalizedFields = fields.map((f) =>
+    typeof f === "string" ? { name: f, typeName: null } : f
+  );
+  const customFontPx = fontSize ? Math.min(24, Math.max(11, Number(fontSize))) : null;
+  const gridTextStyle = customFontPx
+    ? { fontSize: `${Math.max(11, customFontPx - (compact ? 1 : 0))}px` }
+    : undefined;
+
+  if (normalizedFields.length === 0) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-4 text-center text-xs text-slate-500">
+        {emptyMessage}
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-sky-200/80 bg-white">
+      {caption && (
+        <div className="border-b border-sky-100 bg-sky-50/60 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-900">
+          {caption}
+        </div>
+      )}
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={caption || "SQL data grid"}
+      >
+        <table
+          style={gridTextStyle}
+          className={`w-full border-collapse text-left font-mono ${
+            gridTextStyle ? "" : compact ? "text-[11px]" : "text-xs"
+          }`}
+        >
+          <thead>
+            <tr className="border-b border-sky-100 bg-sky-50/70 text-slate-700">
+              {showRowNumbers && (
+                <th scope="col" className="w-10 border-r border-sky-100 px-2.5 py-2 text-center font-semibold text-slate-400">
+                  #
+                </th>
+              )}
+              {normalizedFields.map((field, idx) => (
+                <th key={`${field.name}-${idx}`} scope="col" className="whitespace-nowrap border-r border-sky-100/70 px-3 py-2 last:border-r-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-slate-800">{field.name}</span>
+                    {field.typeName && (
+                      <span className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 border border-sky-200/70">
+                        {field.typeName}
+                      </span>
+                    )}
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={normalizedFields.length + (showRowNumbers ? 1 : 0)}
+                  className="px-3 py-4 text-center font-sans text-xs text-slate-500"
+                >
+                  {emptyMessage}
+                </td>
+              </tr>
+            ) : (
+              rows.map((row, rIdx) => {
+                const cells = Array.isArray(row)
+                  ? row
+                  : normalizedFields.map((f) => row?.[f.name] ?? null);
+                return (
+                  <tr key={rIdx} className="transition-colors hover:bg-sky-50/40">
+                    {showRowNumbers && (
+                      <td className="border-r border-slate-100 bg-slate-50/50 px-2.5 py-1.5 text-center text-[10px] text-slate-400">
+                        {rIdx + 1}
+                      </td>
+                    )}
+                    {normalizedFields.map((field, cIdx) => {
+                      const raw = cells[cIdx];
+                      if (raw === null || raw === undefined) {
+                        return (
+                          <td key={cIdx} className="border-r border-slate-100/80 px-3 py-1.5 last:border-r-0">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-500">
+                              NULL
+                            </span>
+                          </td>
+                        );
+                      }
+                      if (typeof raw === "boolean") {
+                        return (
+                          <td key={cIdx} className="border-r border-slate-100/80 px-3 py-1.5 last:border-r-0">
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                raw
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-rose-50 text-rose-700 border border-rose-200"
+                              }`}
+                            >
+                              {String(raw)}
+                            </span>
+                          </td>
+                        );
+                      }
+                      const isNumeric = typeof raw === "number";
+                      return (
+                        <td
+                          key={cIdx}
+                          className={`whitespace-nowrap border-r border-slate-100/80 px-3 py-1.5 text-slate-800 last:border-r-0 ${
+                            isNumeric ? "text-right font-semibold text-sky-950" : ""
+                          }`}
+                        >
+                          {formatCellValue(raw)}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

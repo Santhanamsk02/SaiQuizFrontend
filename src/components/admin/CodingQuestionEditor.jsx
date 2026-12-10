@@ -3,7 +3,7 @@ import { Code2, Cpu, ImagePlus, Lightbulb, Plus, Sparkles, Trash2, X } from "luc
 import { needsExpectedResolution, resolveCodingPayloadExpected } from "../../utils/codingAutoCompute";
 import { useToast } from "../ui/ToastContext";
 
-function readExampleImageFile(file) {
+export function readExampleImageFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) {
       reject(new Error("No file selected"));

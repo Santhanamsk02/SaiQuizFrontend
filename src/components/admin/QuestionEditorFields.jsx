@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import CodingQuestionEditor, { createDefaultCodingPayload } from "./CodingQuestionEditor";
+import SqlQuestionEditor, { createDefaultSqlPayload } from "./SqlQuestionEditor";
 
 export function createDefaultQuestion(type = "mcq") {
   if (type === "mcq") {
@@ -42,6 +43,15 @@ export function createDefaultQuestion(type = "mcq") {
       marks: 10,
       is_practice: true,
       payload: createDefaultCodingPayload(),
+    };
+  }
+  if (type === "sql") {
+    return {
+      question_type: "sql",
+      prompt: "",
+      marks: 10,
+      is_practice: true,
+      payload: createDefaultSqlPayload(),
     };
   }
   return {
@@ -123,6 +133,47 @@ export function sanitizeQuestionForApi(q) {
         method_definition: p.method_definition || {},
         solution: String(p.solution || "").trim(),
         input_testcases: Array.isArray(p.input_testcases) ? p.input_testcases : [],
+      },
+    };
+  }
+  if (q.question_type === "sql") {
+    const p = q.payload || {};
+    const title = String(p.title || q.prompt || "").trim();
+    const prompt = q.prompt?.trim() || title;
+    return {
+      question_type: "sql",
+      prompt,
+      marks: Number(q.marks),
+      ...(q.bank_item_id ? { bank_item_id: q.bank_item_id } : {}),
+      ...baseSection,
+      payload: {
+        title,
+        description: String(p.description || "").trim(),
+        topic: String(p.topic || "SQL").trim() || "SQL",
+        difficulty: p.difficulty || "Medium",
+        hint: String(p.hint || "").trim(),
+        constraints: (Array.isArray(p.constraints) ? p.constraints : []).map((c) => String(c).trim()).filter(Boolean),
+        example_testcases: (Array.isArray(p.example_testcases) ? p.example_testcases : []).map((ex) => ({
+          input: String(ex.input || "").trim(),
+          output: String(ex.output || "").trim(),
+          explanation: String(ex.explanation || "").trim(),
+          image: String(ex.image || "").trim(),
+        })),
+        database_key: String(p.database_key || "").trim().toLowerCase(),
+        schema_sql: String(p.schema_sql || "").trim(),
+        dialect: p.dialect || "postgresql",
+        order_sensitive: Boolean(p.order_sensitive),
+        verification_query: String(p.verification_query || "").trim(),
+        starter_code: String(p.starter_code || "-- Write your PostgreSQL query below\n"),
+        solution: String(p.solution || "").trim(),
+        input_testcases: (Array.isArray(p.input_testcases) ? p.input_testcases : []).map(
+          (tc) => ({
+            ...tc,
+            use_predefined_seed: Boolean(
+              tc?.use_predefined_seed ?? (Boolean(p.database_key) && !String(tc?.seed_sql || "").trim())
+            ),
+          })
+        ),
       },
     };
   }
@@ -230,6 +281,49 @@ export function bankItemToEditorQuestion(item) {
       },
     };
   }
+  if (type === "sql") {
+    return {
+      question_type: "sql",
+      prompt: item?.prompt || "",
+      marks: item?.marks ?? 10,
+      is_practice: item?.is_practice !== false,
+      payload: {
+        title: p.title || item?.prompt || "",
+        description: p.description || "",
+        topic: p.topic || item?.topic || "SQL",
+        difficulty: p.difficulty || "Medium",
+        hint: p.hint || "",
+        constraints: Array.isArray(p.constraints) ? [...p.constraints] : [],
+        example_testcases: Array.isArray(p.example_testcases)
+          ? p.example_testcases.map((ex) => ({
+              input: ex.input || "",
+              output: ex.output || "",
+              explanation: ex.explanation || "",
+              image: ex.image || "",
+            }))
+          : [],
+        database_key: p.database_key || "",
+        database_name: p.database_name || "",
+        schema_sql: p.schema_sql || "",
+        dialect: p.dialect || "postgresql",
+        order_sensitive: Boolean(p.order_sensitive),
+        verification_query: p.verification_query || "",
+        starter_code: p.starter_code || "-- Write your PostgreSQL query below\n",
+        solution: p.solution || "",
+        input_testcases: Array.isArray(p.input_testcases)
+          ? p.input_testcases.map((tc, idx) => ({
+              label: tc.label || `Dataset ${idx + 1}`,
+              seed_sql: tc.seed_sql || tc.seedSql || "",
+              use_predefined_seed: Boolean(tc.use_predefined_seed),
+              schema_sql: tc.schema_sql || tc.schemaSql || "",
+              order_sensitive: tc.order_sensitive,
+              expected: tc.expected ?? null,
+              is_sample: Boolean(tc.is_sample ?? idx < 2),
+            }))
+          : [],
+      },
+    };
+  }
   return {
     question_type: "true_false",
     prompt: item?.prompt || "",
@@ -260,6 +354,27 @@ export function validateQuestionInput(q, labelPrefix = "Question") {
     const tests = p.input_testcases || [];
     if (tests.length === 0) {
       return `${labelPrefix}: add at least one input testcase for grading.`;
+    }
+    return null;
+  }
+  if (q.question_type === "sql") {
+    const p = q.payload || {};
+    const hasPredefinedDb = Boolean(String(p.database_key || "").trim());
+    if (!String(p.title || "").trim()) {
+      return `${labelPrefix}: SQL title cannot be empty.`;
+    }
+    if (!String(p.description || "").trim()) {
+      return `${labelPrefix}: SQL description cannot be empty.`;
+    }
+    if (!hasPredefinedDb && !String(p.schema_sql || "").trim()) {
+      return `${labelPrefix}: Select a predefined SQL database or provide SQL Schema DDL (CREATE TABLE ...).`;
+    }
+    if (!String(p.solution || "").trim()) {
+      return `${labelPrefix}: correct Reference SQL query is required.`;
+    }
+    const tests = p.input_testcases || [];
+    if (!hasPredefinedDb && tests.length === 0) {
+      return `${labelPrefix}: add at least one SQL seed dataset for grading.`;
     }
     return null;
   }
@@ -296,6 +411,9 @@ export default function QuestionEditorFields({
 
   if (type === "coding") {
     return <CodingQuestionEditor question={question} onChange={onChange} />;
+  }
+  if (type === "sql") {
+    return <SqlQuestionEditor question={question} onChange={onChange} />;
   }
 
   return (

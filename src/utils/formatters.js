@@ -62,6 +62,8 @@ export function questionTypeLabel(type) {
       return "True / False";
     case "coding":
       return "Java Coding";
+    case "sql":
+      return "SQL Coding";
     default:
       return type;
   }

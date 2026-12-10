@@ -6,6 +6,7 @@ export default function TopicProgressSidebar({
   stats,
   onStartNext,
   hasNextUnsolved = false,
+  itemLabel = "coding problem",
 }) {
   const total = stats?.total || 0;
   const solved = stats?.solved || 0;
@@ -60,7 +61,7 @@ export default function TopicProgressSidebar({
             {title}
           </h2>
           <p className="text-xs text-slate-500">
-            {total} coding problem{total === 1 ? "" : "s"} • {pct}% mastered
+            {total} {itemLabel}{total === 1 ? "" : "s"} • {pct}% mastered
           </p>
         </div>
       </div>

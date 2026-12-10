@@ -36,6 +36,7 @@ const ALL_QUESTION_TYPES = [
   { id: "match", label: "Match" },
   { id: "true_false", label: "True/False" },
   { id: "coding", label: "Coding" },
+  { id: "sql", label: "SQL" },
 ];
 
 function createSection(index = 1, preset = null) {
@@ -43,7 +44,7 @@ function createSection(index = 1, preset = null) {
     id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: preset?.title || `Section ${index}`,
     description: preset?.description || "",
-    allowed_types: preset?.allowed_types || ["mcq", "fillup", "match", "true_false", "coding"],
+    allowed_types: preset?.allowed_types || ["mcq", "fillup", "match", "true_false", "coding", "sql"],
     questions_to_ask: preset?.questions_to_ask || "",
   };
 }
@@ -93,7 +94,7 @@ export default function AdminQuizFormPage() {
             id: sec.id,
             title: sec.title,
             description: sec.description || "",
-            allowed_types: sec.allowed_types || ["mcq", "fillup", "match", "true_false", "coding"],
+            allowed_types: sec.allowed_types || ["mcq", "fillup", "match", "true_false", "coding", "sql"],
             questions_to_ask: sec.questions_to_ask != null ? String(sec.questions_to_ask) : "",
           }))
         );
@@ -758,8 +759,8 @@ export default function AdminQuizFormPage() {
               <p className="text-xs text-slate-500">
                 Pool Total Marks: {totalMarks}
                 {questionsToAsk ? ` • ${questionsToAsk} random questions served per attempt` : ""}
-                {questions.some((q) => q.question_type === "coding") &&
-                  " • New coding questions are automatically saved to Question Bank"}
+                {questions.some((q) => q.question_type === "coding" || q.question_type === "sql") &&
+                  " • New coding/SQL questions are automatically saved to Question Bank"}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -798,6 +799,14 @@ export default function AdminQuizFormPage() {
                 className="border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100"
               >
                 <Code2 className="h-3.5 w-3.5" /> Coding
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => addQuestion("sql")}
+                className="border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"
+              >
+                <Database className="h-3.5 w-3.5" /> SQL
               </Button>
             </div>
           </div>
@@ -856,8 +865,9 @@ export default function AdminQuizFormPage() {
                         <option value="match">Match the Following</option>
                         <option value="true_false">True / False</option>
                         <option value="coding">Java Coding (LeetCode)</option>
+                        <option value="sql">SQL Coding (PostgreSQL)</option>
                       </select>
-                      <Badge variant={q.question_type === "coding" ? "info" : "neutral"}>
+                      <Badge variant={q.question_type === "coding" || q.question_type === "sql" ? "info" : "neutral"}>
                         {questionTypeLabel(q.question_type)}
                       </Badge>
                       {q.bank_item_id && <Badge variant="info">Bank #{q.bank_item_id}</Badge>}
