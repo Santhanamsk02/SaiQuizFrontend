@@ -706,7 +706,7 @@ export default function StudentMcqPracticePage() {
         ) : practiceMode === "session" && activeSessionQuestion ? (
           /* FOCUSED SESSION RUNNER MODE */
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
-            <Card className="p-5 sm:p-6">
+            <Card className="p-3.5 sm:p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-lg bg-sky-600 px-2.5 py-1 font-mono text-xs font-bold text-white">
@@ -869,7 +869,7 @@ export default function StudentMcqPracticePage() {
               const isOpen = Boolean(expandedIds[q.id]);
               return (
                 <Card key={q.id} className="overflow-hidden">
-                  <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
+                  <div className="flex flex-col gap-3 px-3.5 py-3.5 sm:px-5 md:flex-row md:items-start md:justify-between">
                     <button
                       type="button"
                       onClick={() => toggleExpand(q.id)}

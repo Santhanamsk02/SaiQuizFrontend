@@ -212,7 +212,7 @@ export default function QuestionBreakdownList({
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100 p-1 sm:inline-flex">
           {tabs.map((t) => {
             const active = filter === t.key;
             return (
@@ -220,7 +220,7 @@ export default function QuestionBreakdownList({
                 key={t.key}
                 type="button"
                 onClick={() => setFilter(t.key)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${
                   active
                     ? "bg-white text-slate-900 shadow-sm"
                     : "text-slate-600 hover:text-slate-900"
@@ -281,9 +281,9 @@ export default function QuestionBreakdownList({
             return (
               <div
                 key={detail.question_id || originalIndex}
-                className={`rounded-xl border border-slate-200 border-l-4 ${borderAccent} bg-white p-4 shadow-sm sm:p-5`}
+                className={`rounded-xl border border-slate-200 border-l-4 ${borderAccent} bg-white p-3.5 shadow-sm sm:p-5`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700">
@@ -291,7 +291,7 @@ export default function QuestionBreakdownList({
                       </span>
                       <Badge variant="neutral">{questionTypeLabel(detail.question_type)}</Badge>
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-relaxed text-slate-900">
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold leading-relaxed text-slate-900">
                       {detail.prompt}
                     </p>
                   </div>

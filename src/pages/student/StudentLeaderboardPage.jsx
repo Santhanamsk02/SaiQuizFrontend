@@ -164,7 +164,7 @@ export default function StudentLeaderboardPage() {
         <div className="space-y-6">
           {/* Personal Standing Banner */}
           {myEntry && (
-            <Card className="overflow-hidden border-sky-200/90 bg-gradient-to-r from-sky-50/90 via-white to-blue-50/70 p-5 shadow-sm">
+            <Card className="overflow-hidden border-sky-200/90 bg-gradient-to-r from-sky-50/90 via-white to-blue-50/70 p-4 shadow-sm sm:p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-3.5">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 font-mono text-xl font-extrabold text-white shadow-md">

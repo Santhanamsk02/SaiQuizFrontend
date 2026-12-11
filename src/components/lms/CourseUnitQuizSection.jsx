@@ -361,66 +361,71 @@ export function CourseUnitQuizCard({ courseId, unitType, unitId, unitKey, course
     courseQuiz.attempts_used > 0;
 
   return (
-    <div className="border-t border-sky-100 pt-6">
-      <div className="overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-br from-sky-50/75 via-white to-indigo-50/45 p-5 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
+    <div className="border-t border-sky-100 pt-5 sm:pt-6">
+      <div className="overflow-hidden rounded-2xl border border-sky-200/90 bg-gradient-to-br from-sky-50/85 via-white to-indigo-50/50 p-4 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between md:gap-5">
+          <div className="min-w-0 flex-1 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
-                <Sparkles className="h-3 w-3" />
-                Course Quiz
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-2xs">
+                <Sparkles className="h-3 w-3 shrink-0" />
+                <span>Course Quiz</span>
               </span>
               {courseQuiz.show_answer && (
-                <Badge variant="success">
-                  <Lock className="mr-1 inline h-3 w-3" />
-                  Instant Answer Lock &amp; Explanation
-                </Badge>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                  <Lock className="h-3 w-3 shrink-0 text-emerald-600" />
+                  <span>Instant Answer Lock &amp; Explanation</span>
+                </span>
               )}
               {hasResult && courseQuiz.latest_passed != null && (
                 <Badge variant={courseQuiz.latest_passed ? "success" : "warning"}>
                   {courseQuiz.latest_passed ? (
-                    <CheckCircle2 className="mr-1 inline h-3 w-3" />
+                    <CheckCircle2 className="mr-1 inline h-3 w-3 shrink-0" />
                   ) : (
-                    <XCircle className="mr-1 inline h-3 w-3" />
+                    <XCircle className="mr-1 inline h-3 w-3 shrink-0" />
                   )}
                   Last Score: {Math.round(courseQuiz.latest_percentage ?? 0)}%
                 </Badge>
               )}
             </div>
 
-            <h3 className="break-words text-base font-extrabold text-slate-900 sm:text-lg">
+            <h3 className="break-words text-base font-extrabold leading-snug text-slate-900 sm:text-lg">
               {courseQuiz.title}
             </h3>
 
             {courseQuiz.description && (
-              <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+              <p className="break-words text-xs leading-relaxed text-slate-600 sm:text-sm">
                 {courseQuiz.description}
               </p>
             )}
 
-            <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium text-slate-700">
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-3 py-1.5">
-                <HelpCircle className="h-3.5 w-3.5 text-sky-600" />
-                {courseQuiz.effective_question_count} Questions
+            <div className="grid grid-cols-2 gap-2 pt-1 text-xs font-medium text-slate-700 sm:flex sm:flex-wrap">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-2.5 py-1.5 shadow-2xs sm:px-3">
+                <HelpCircle className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                <span className="truncate">{courseQuiz.effective_question_count} Questions</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-3 py-1.5">
-                <Clock className="h-3.5 w-3.5 text-sky-600" />
-                {courseQuiz.duration_minutes} mins
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-2.5 py-1.5 shadow-2xs sm:px-3">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                <span className="truncate">{courseQuiz.duration_minutes} mins</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-3 py-1.5 font-mono">
-                <Award className="h-3.5 w-3.5 text-sky-600" />
-                Pass {courseQuiz.passing_percentage}%
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-2.5 py-1.5 font-mono shadow-2xs sm:px-3">
+                <Award className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                <span className="truncate">Pass {courseQuiz.passing_percentage}%</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-3 py-1.5">
-                Attempts: {courseQuiz.attempts_used} / {courseQuiz.max_attempts}
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200/80 bg-white px-2.5 py-1.5 shadow-2xs sm:px-3">
+                <span className="truncate">
+                  Attempts: {courseQuiz.attempts_used}/{courseQuiz.max_attempts}
+                </span>
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 self-center">
+          <div className="flex w-full shrink-0 flex-col gap-2 border-t border-sky-200/70 pt-3.5 sm:flex-row sm:items-center md:w-auto md:flex-col md:items-end md:border-t-0 md:pt-0 lg:flex-row">
             {hasResult && (
-              <Link to={`/student/result/${courseQuiz.latest_attempt_id}${returnQuery}`}>
-                <Button variant="secondary" size="sm">
+              <Link
+                to={`/student/result/${courseQuiz.latest_attempt_id}${returnQuery}`}
+                className="w-full sm:w-auto"
+              >
+                <Button variant="secondary" size="sm" className="w-full justify-center sm:w-auto">
                   <ExternalLink className="h-3.5 w-3.5 text-sky-600" />
                   View Result
                 </Button>
@@ -428,25 +433,31 @@ export function CourseUnitQuizCard({ courseId, unitType, unitId, unitKey, course
             )}
 
             {courseQuiz.question_count === 0 ? (
-              <span className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+              <span className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-semibold text-amber-800">
                 Quiz questions are being prepared
               </span>
             ) : courseQuiz.can_start_new_attempt ? (
-              <Button variant="primary" size="md" loading={opening} onClick={handleOpenQuiz}>
+              <Button
+                variant="primary"
+                size="md"
+                loading={opening}
+                onClick={handleOpenQuiz}
+                className="w-full justify-center sm:w-auto"
+              >
                 {courseQuiz.has_in_progress_attempt ? (
                   <>
-                    <Play className="h-4 w-4" />
+                    <Play className="h-4 w-4 shrink-0" />
                     Resume Quiz (Fullscreen)
                   </>
                 ) : (
                   <>
-                    <Maximize2 className="h-4 w-4" />
+                    <Maximize2 className="h-4 w-4 shrink-0" />
                     {courseQuiz.attempts_used > 0 ? "Retake Course Quiz" : "Attend Course Quiz"}
                   </>
                 )}
               </Button>
             ) : (
-              <span className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
+              <span className="rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-center text-xs font-semibold text-slate-600">
                 All {courseQuiz.max_attempts} attempt{courseQuiz.max_attempts === 1 ? "" : "s"} completed
               </span>
             )}

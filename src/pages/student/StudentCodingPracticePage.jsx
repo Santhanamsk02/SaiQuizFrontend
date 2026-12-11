@@ -735,7 +735,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                             [topicName]: !isTopicOpen,
                           }))
                         }
-                        className="flex w-full flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-white via-sky-50/40 to-blue-50/40 px-3 py-3 text-left transition-colors hover:from-sky-50/70 sm:gap-3 sm:px-4 sm:py-3.5"
+                        className="flex w-full flex-col gap-2 bg-gradient-to-r from-white via-sky-50/40 to-blue-50/40 px-3 py-3 text-left transition-colors hover:from-sky-50/70 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3.5"
                       >
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                           {isTopicOpen ? (
@@ -827,7 +827,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                                     {diffItems.map((q) => (
                                       <div
                                         key={q.id}
-                                        className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 transition-colors hover:bg-sky-50/40 sm:gap-3 sm:px-6"
+                                        className="flex flex-col gap-2.5 px-3.5 py-3 transition-colors hover:bg-sky-50/40 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6"
                                       >
                                         <div className="flex min-w-0 items-center gap-3">
                                           <StatusIndicator status={q.status} />
@@ -983,13 +983,13 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                 <div className="divide-y divide-slate-100 md:hidden">
                   {visibleQuestions.map((q, idx) => (
                     <div key={q.id} className="space-y-2.5 p-3.5 sm:p-4">
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-col gap-2.5">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Link
                               to={`${baseSolveRoute}/${q.id}`}
                               state={{ queueIds }}
-                              className="block text-sm font-bold text-slate-900 hover:text-sky-700"
+                              className="block break-words text-sm font-bold text-slate-900 hover:text-sky-700"
                             >
                               {idx + 1}. {q.title}
                             </Link>
@@ -999,32 +999,35 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                               </Badge>
                             )}
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                             <StatusIndicator status={q.status} />
                             <Badge variant={difficultyVariant(q.difficulty)}>
                               {q.difficulty} • {q.recommended_minutes}m
                             </Badge>
                           </div>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <RowStatusActions
-                            question={q}
-                            isUpdating={updatingStatusId === q.id}
-                            onStatusChange={handleStatusChange}
-                          />
-                          <ProblemActionButton
-                            status={q.status}
-                            onClick={() => openProblem(q.id)}
-                          />
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                            <span className="font-medium text-slate-600">{q.topic}</span>
+                            <span>•</span>
+                            <span className="font-mono">
+                              {q.attempts_count > 0
+                                ? `${q.best_passed_count}/${q.total_count} passed`
+                                : `${q.testcase_count} ${q.question_type === "sql" ? "datasets" : "testcases"}`}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <RowStatusActions
+                              question={q}
+                              isUpdating={updatingStatusId === q.id}
+                              onStatusChange={handleStatusChange}
+                            />
+                            <ProblemActionButton
+                              status={q.status}
+                              onClick={() => openProblem(q.id)}
+                            />
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <span>{q.topic}</span>
-                        <span className="font-mono">
-                          {q.attempts_count > 0
-                            ? `${q.best_passed_count}/${q.total_count} passed`
-                            : `${q.testcase_count} testcases`}
-                        </span>
                       </div>
                     </div>
                   ))}

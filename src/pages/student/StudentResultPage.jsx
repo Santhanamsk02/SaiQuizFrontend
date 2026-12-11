@@ -92,8 +92,8 @@ export default function StudentResultPage() {
 
           {/* Hero Result Card */}
           <Card className="overflow-hidden">
-            <div className="flex flex-col justify-between gap-6 p-6 md:flex-row md:items-center">
-              <div className="space-y-3">
+            <div className="flex flex-col justify-between gap-5 p-4 sm:p-6 md:flex-row md:items-center md:gap-6">
+              <div className="min-w-0 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={result.passed ? "success" : "danger"}>
                     {result.passed ? "Passed" : "Did Not Pass"}
@@ -105,7 +105,7 @@ export default function StudentResultPage() {
                 </div>
 
                 <div>
-                  <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  <h2 className="break-words text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
                     {result.quiz_title}
                   </h2>
                   <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500">
@@ -121,7 +121,7 @@ export default function StudentResultPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3.5 sm:flex-nowrap sm:gap-5 sm:px-5 sm:py-4">
+              <div className="flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-3.5 sm:flex-nowrap sm:justify-start sm:gap-5 sm:px-5 sm:py-4">
                 <ScoreRing percentage={result.percentage} passed={result.passed} size={92} />
                 <div className="space-y-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">

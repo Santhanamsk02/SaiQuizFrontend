@@ -495,7 +495,7 @@ export default function BlockRenderer({ blocks = [], onLaunchPracticeTask = null
           const style = CALLOUT_STYLES[data.variant] || CALLOUT_STYLES.note;
           const Icon = style.icon || AlertCircle;
           return (
-            <div key={key} className={`flex items-start gap-3 rounded-2xl border p-4 ${style.wrap}`}>
+            <div key={key} className={`flex items-start gap-2.5 rounded-2xl border p-3.5 sm:gap-3 sm:p-4 ${style.wrap}`}>
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${style.iconWrap}`} />
               <div className="min-w-0">
                 {data.title && <h4 className="text-sm font-bold">{data.title}</h4>}
@@ -684,9 +684,9 @@ export default function BlockRenderer({ blocks = [], onLaunchPracticeTask = null
                   return (
                     <div
                       key={ri}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-white px-3.5 py-2.5"
+                      className="flex flex-col gap-2 rounded-xl border border-sky-100 bg-white px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-slate-900 sm:text-sm">
                             {ref.title || rawUrl || `Reference ${ri + 1}`}
