@@ -16,10 +16,18 @@ export function SqlDataGrid({
   showRowNumbers = true,
   caption = null,
   fontSize = null,
+  mismatchColumns = [],
+  mismatchRows = [],
+  mismatchCells = null,
+  mismatchTone = "actual", // "actual" (rose) | "expected" (amber)
 }) {
   const normalizedFields = fields.map((f) =>
     typeof f === "string" ? { name: f, typeName: null } : f
   );
+  const mismatchColSet = new Set(Array.isArray(mismatchColumns) ? mismatchColumns : []);
+  const mismatchRowSet = new Set(Array.isArray(mismatchRows) ? mismatchRows : []);
+  const isExpectedTone = mismatchTone === "expected";
+
   const customFontPx = fontSize ? Math.min(24, Math.max(11, Number(fontSize))) : null;
   const gridTextStyle = customFontPx
     ? { fontSize: `${Math.max(11, customFontPx - (compact ? 1 : 0))}px` }
@@ -59,18 +67,53 @@ export function SqlDataGrid({
                   #
                 </th>
               )}
-              {normalizedFields.map((field, idx) => (
-                <th key={`${field.name}-${idx}`} scope="col" className="whitespace-nowrap border-r border-sky-100/70 px-3 py-2 last:border-r-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-slate-800">{field.name}</span>
-                    {field.typeName && (
-                      <span className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 border border-sky-200/70">
-                        {field.typeName}
+              {normalizedFields.map((field, idx) => {
+                const isColMismatch = mismatchColSet.has(idx);
+                return (
+                  <th
+                    key={`${field.name}-${idx}`}
+                    scope="col"
+                    title={isColMismatch ? `Column mismatch: "${field.name}"` : undefined}
+                    className={`whitespace-nowrap border-r px-3 py-2 last:border-r-0 transition-colors ${
+                      isColMismatch
+                        ? isExpectedTone
+                          ? "border-amber-300 bg-amber-100/90 text-amber-950 ring-1 ring-inset ring-amber-400"
+                          : "border-rose-300 bg-rose-100/90 text-rose-950 ring-1 ring-inset ring-rose-400"
+                        : "border-sky-100/70"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`font-bold ${
+                          isColMismatch
+                            ? isExpectedTone
+                              ? "text-amber-950"
+                              : "text-rose-950"
+                            : "text-slate-800"
+                        }`}
+                      >
+                        {field.name}
                       </span>
-                    )}
-                  </div>
-                </th>
-              ))}
+                      {field.typeName && (
+                        <span className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 border border-sky-200/70">
+                          {field.typeName}
+                        </span>
+                      )}
+                      {isColMismatch && (
+                        <span
+                          className={`rounded px-1 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${
+                            isExpectedTone
+                              ? "bg-amber-200/90 text-amber-950"
+                              : "bg-rose-200/90 text-rose-900"
+                          }`}
+                        >
+                          !
+                        </span>
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -88,18 +131,54 @@ export function SqlDataGrid({
                 const cells = Array.isArray(row)
                   ? row
                   : normalizedFields.map((f) => row?.[f.name] ?? null);
+                const isRowMismatch = mismatchRowSet.has(rIdx);
+                const rowCellSet = new Set(
+                  mismatchCells && Array.isArray(mismatchCells[rIdx]) ? mismatchCells[rIdx] : []
+                );
+                const rowTrClass = isRowMismatch
+                  ? isExpectedTone
+                    ? "bg-amber-50/90 hover:bg-amber-100/75"
+                    : "bg-rose-50/90 hover:bg-rose-100/75"
+                  : "transition-colors hover:bg-sky-50/40";
                 return (
-                  <tr key={rIdx} className="transition-colors hover:bg-sky-50/40">
+                  <tr key={rIdx} className={rowTrClass} data-mismatch-row={isRowMismatch ? "true" : undefined}>
                     {showRowNumbers && (
-                      <td className="border-r border-slate-100 bg-slate-50/50 px-2.5 py-1.5 text-center text-[10px] text-slate-400">
-                        {rIdx + 1}
+                      <td
+                        title={isRowMismatch ? `Row ${rIdx + 1} differs` : undefined}
+                        className={`border-r px-2.5 py-1.5 text-center text-[10px] font-semibold ${
+                          isRowMismatch
+                            ? isExpectedTone
+                              ? "border-amber-200 border-l-4 border-l-amber-500 bg-amber-100/90 text-amber-900"
+                              : "border-rose-200 border-l-4 border-l-rose-500 bg-rose-100/90 text-rose-800"
+                            : "border-slate-100 bg-slate-50/50 text-slate-400"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-0.5">
+                          {isRowMismatch && <span aria-hidden="true">!</span>}
+                          <span>{rIdx + 1}</span>
+                        </span>
                       </td>
                     )}
                     {normalizedFields.map((field, cIdx) => {
                       const raw = cells[cIdx];
+                      const isColMismatch = mismatchColSet.has(cIdx);
+                      const isCellMismatch = rowCellSet.has(cIdx);
+                      const tdHighlightClass = isCellMismatch
+                        ? isExpectedTone
+                          ? "bg-amber-100/95 ring-1 ring-inset ring-amber-400 font-bold text-amber-950"
+                          : "bg-rose-100/95 ring-1 ring-inset ring-rose-400 font-bold text-rose-950"
+                        : isColMismatch
+                        ? isExpectedTone
+                          ? "bg-amber-50/55"
+                          : "bg-rose-50/55"
+                        : "";
+
                       if (raw === null || raw === undefined) {
                         return (
-                          <td key={cIdx} className="border-r border-slate-100/80 px-3 py-1.5 last:border-r-0">
+                          <td
+                            key={cIdx}
+                            className={`border-r border-slate-100/80 px-3 py-1.5 last:border-r-0 ${tdHighlightClass}`}
+                          >
                             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-500">
                               NULL
                             </span>
@@ -108,7 +187,10 @@ export function SqlDataGrid({
                       }
                       if (typeof raw === "boolean") {
                         return (
-                          <td key={cIdx} className="border-r border-slate-100/80 px-3 py-1.5 last:border-r-0">
+                          <td
+                            key={cIdx}
+                            className={`border-r border-slate-100/80 px-3 py-1.5 last:border-r-0 ${tdHighlightClass}`}
+                          >
                             <span
                               className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                 raw
@@ -125,9 +207,13 @@ export function SqlDataGrid({
                       return (
                         <td
                           key={cIdx}
-                          className={`whitespace-nowrap border-r border-slate-100/80 px-3 py-1.5 text-slate-800 last:border-r-0 ${
-                            isNumeric ? "text-right font-semibold text-sky-950" : ""
-                          }`}
+                          className={`whitespace-nowrap border-r border-slate-100/80 px-3 py-1.5 last:border-r-0 ${
+                            isCellMismatch
+                              ? isExpectedTone
+                                ? "text-amber-950"
+                                : "text-rose-950"
+                              : "text-slate-800"
+                          } ${isNumeric ? "text-right font-semibold text-sky-950" : ""} ${tdHighlightClass}`}
                         >
                           {formatCellValue(raw)}
                         </td>

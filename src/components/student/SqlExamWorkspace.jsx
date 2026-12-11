@@ -480,7 +480,11 @@ export default function SqlExamWorkspace({
         ...result,
         overallStatus: displayStatus,
       });
-      setSelectedCaseIdx(0);
+      const visibleAfterRun = (result.testResults || []).filter(
+        (r) => r.is_sample !== false || (Boolean(showAnswerEnabled) && !r.passed)
+      );
+      const firstFailIdx = visibleAfterRun.findIndex((r) => !r.passed);
+      setSelectedCaseIdx(firstFailIdx >= 0 ? firstFailIdx : 0);
 
       if (mode === "all") {
         const mappedResults = (result.testResults || []).map((r) => ({
@@ -584,8 +588,10 @@ export default function SqlExamWorkspace({
 
   const sampleResults = useMemo(() => {
     const raw = localRunState?.testResults || [];
-    return raw.filter((r) => r.is_sample !== false);
-  }, [localRunState]);
+    return raw.filter(
+      (r) => r.is_sample !== false || (Boolean(showAnswerEnabled) && !r.passed)
+    );
+  }, [localRunState, showAnswerEnabled]);
 
   const evaluatedMatchesCode =
     Boolean(answer?.evaluated_code) && answer.evaluated_code === code && allTestCases.length > 0;
@@ -1415,13 +1421,34 @@ export default function SqlExamWorkspace({
                     <div className="space-y-3">
                       {displayedCase.reason && (
                         <div
-                          className={`rounded-xl border px-3 py-2 font-medium ${
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 font-medium ${
                             displayedCase.passed
                               ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
                               : "border-rose-200 bg-rose-50/70 text-rose-900"
                           }`}
                         >
-                          {displayedCase.reason}
+                          <span>{displayedCase.reason}</span>
+                          {!displayedCase.passed &&
+                            displayedCase.diff &&
+                            ((displayedCase.diff.mismatchedActualColumns?.length || 0) > 0 ||
+                              (displayedCase.diff.mismatchedExpectedColumns?.length || 0) > 0 ||
+                              (displayedCase.diff.mismatchedActualRows?.length || 0) > 0 ||
+                              (displayedCase.diff.mismatchedExpectedRows?.length || 0) > 0) && (
+                              <span className="inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide">
+                                {(displayedCase.diff.mismatchedActualColumns?.length || 0) > 0 ||
+                                (displayedCase.diff.mismatchedExpectedColumns?.length || 0) > 0 ? (
+                                  <span className="rounded bg-rose-200/80 px-1.5 py-0.5 text-rose-900">
+                                    Highlighted columns differ
+                                  </span>
+                                ) : null}
+                                {(displayedCase.diff.mismatchedActualRows?.length || 0) > 0 ||
+                                (displayedCase.diff.mismatchedExpectedRows?.length || 0) > 0 ? (
+                                  <span className="rounded bg-amber-200/80 px-1.5 py-0.5 text-amber-950">
+                                    Highlighted rows differ
+                                  </span>
+                                ) : null}
+                              </span>
+                            )}
                         </div>
                       )}
 
@@ -1439,6 +1466,8 @@ export default function SqlExamWorkspace({
                                 <span>Your Query Output</span>
                                 <span className="font-mono text-[10px] font-semibold text-slate-500">
                                   {(displayedCase.actual.rows || []).length} rows
+                                  {(displayedCase.diff?.mismatchedActualRows?.length || 0) > 0 &&
+                                    ` • ${displayedCase.diff.mismatchedActualRows.length} mismatched`}
                                 </span>
                               </div>
                               <SqlDataGrid
@@ -1447,6 +1476,10 @@ export default function SqlExamWorkspace({
                                 compact
                                 fontSize={fontSizePx}
                                 emptyMessage="Your query returned 0 rows."
+                                mismatchColumns={displayedCase.diff?.mismatchedActualColumns || []}
+                                mismatchRows={displayedCase.diff?.mismatchedActualRows || []}
+                                mismatchCells={displayedCase.diff?.mismatchedActualCells || null}
+                                mismatchTone="actual"
                               />
                             </div>
                           )}
@@ -1457,6 +1490,8 @@ export default function SqlExamWorkspace({
                                 <span>Expected Output</span>
                                 <span className="font-mono text-[10px] font-semibold text-emerald-700">
                                   {(displayedCase.expected.rows || []).length} rows
+                                  {(displayedCase.diff?.mismatchedExpectedRows?.length || 0) > 0 &&
+                                    ` • ${displayedCase.diff.mismatchedExpectedRows.length} mismatched`}
                                 </span>
                               </div>
                               <SqlDataGrid
@@ -1469,6 +1504,10 @@ export default function SqlExamWorkspace({
                                 compact
                                 fontSize={fontSizePx}
                                 emptyMessage="Expected 0 rows."
+                                mismatchColumns={displayedCase.diff?.mismatchedExpectedColumns || []}
+                                mismatchRows={displayedCase.diff?.mismatchedExpectedRows || []}
+                                mismatchCells={displayedCase.diff?.mismatchedExpectedCells || null}
+                                mismatchTone="expected"
                               />
                             </div>
                           )}

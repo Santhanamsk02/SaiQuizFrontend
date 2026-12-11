@@ -571,6 +571,7 @@ export function evaluateTestOutcomes({
       status: comparison.passed ? "Accepted" : "Wrong Answer",
       reason: comparison.reason,
       mismatchDetail: comparison.mismatchDetail || null,
+      diff: comparison.diff || null,
       error: null,
       actual: {
         fields: evalSource.fields || [],

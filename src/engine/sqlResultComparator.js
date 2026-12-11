@@ -240,6 +240,153 @@ export function hasTopLevelOrderBy(sql = "") {
   return /\bORDER\s+BY\b/i.test(upperOutside);
 }
 
+function colNamesEqual(actName, expName, caseSensitiveColumns) {
+  return caseSensitiveColumns
+    ? String(actName) === String(expName)
+    : String(actName).toLowerCase() === String(expName).toLowerCase();
+}
+
+/**
+ * Compute per-row / per-cell mismatch indices between actualMatrix and expectedMatrix
+ * assuming equal column counts. Works even when row counts differ.
+ */
+function computeRowAndCellDiff(
+  actualMatrix,
+  expectedMatrix,
+  actualFields,
+  expectedCols,
+  { epsilon = 1e-5, orderSensitive = false } = {}
+) {
+  const actLen = actualMatrix.length;
+  const expLen = expectedMatrix.length;
+  const numCols = expectedCols.length;
+  const mismatchedActualRows = [];
+  const mismatchedExpectedRows = [];
+  const mismatchedActualCells = {};
+  const mismatchedExpectedCells = {};
+  let firstCellMismatch = null;
+
+  if (orderSensitive) {
+    const sharedLen = Math.min(actLen, expLen);
+    for (let r = 0; r < sharedLen; r++) {
+      const actRow = actualMatrix[r];
+      const expRow = expectedMatrix[r];
+      const diffCols = [];
+      for (let c = 0; c < numCols; c++) {
+        const dataTypeID = actualFields[c]?.dataTypeID ?? null;
+        if (!valuesEqual(actRow[c], expRow[c], { epsilon, dataTypeID })) {
+          diffCols.push(c);
+          if (!firstCellMismatch) {
+            firstCellMismatch = {
+              rowIndex: r,
+              columnIndex: c,
+              columnName: expectedCols[c],
+              expected: expRow[c],
+              actual: actRow[c],
+            };
+          }
+        }
+      }
+      if (diffCols.length > 0) {
+        mismatchedActualRows.push(r);
+        mismatchedExpectedRows.push(r);
+        mismatchedActualCells[r] = diffCols;
+        mismatchedExpectedCells[r] = diffCols;
+      }
+    }
+    for (let r = sharedLen; r < actLen; r++) {
+      mismatchedActualRows.push(r);
+    }
+    for (let r = sharedLen; r < expLen; r++) {
+      mismatchedExpectedRows.push(r);
+    }
+    return {
+      mismatchedActualRows,
+      mismatchedExpectedRows,
+      mismatchedActualCells,
+      mismatchedExpectedCells,
+      firstCellMismatch,
+    };
+  }
+
+  // Unordered multiset matching: pair exact canonical rows 1-to-1 first so only
+  // truly different, extra, or missing rows are highlighted.
+  const expectedBuckets = new Map();
+  const expMeta = expectedMatrix.map((row, idx) => {
+    const key = canonicalRowKey(row, actualFields);
+    if (!expectedBuckets.has(key)) expectedBuckets.set(key, []);
+    expectedBuckets.get(key).push(idx);
+    return { row, idx, key };
+  });
+
+  const matchedExpIndices = new Set();
+  const unmatchedActual = [];
+  for (let r = 0; r < actLen; r++) {
+    const row = actualMatrix[r];
+    const key = canonicalRowKey(row, actualFields);
+    const bucket = expectedBuckets.get(key);
+    if (bucket && bucket.length > 0) {
+      const expIdx = bucket.shift();
+      matchedExpIndices.add(expIdx);
+    } else {
+      unmatchedActual.push({ row, idx: r, key });
+    }
+  }
+
+  const unmatchedExpected = expMeta.filter((entry) => !matchedExpIndices.has(entry.idx));
+  unmatchedActual.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.idx - b.idx));
+  unmatchedExpected.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.idx - b.idx));
+
+  const pairCount = Math.min(unmatchedActual.length, unmatchedExpected.length);
+  for (let k = 0; k < pairCount; k++) {
+    const actItem = unmatchedActual[k];
+    const expItem = unmatchedExpected[k];
+    const diffCols = [];
+    for (let c = 0; c < numCols; c++) {
+      const dataTypeID = actualFields[c]?.dataTypeID ?? null;
+      if (!valuesEqual(actItem.row[c], expItem.row[c], { epsilon, dataTypeID })) {
+        diffCols.push(c);
+        if (!firstCellMismatch) {
+          firstCellMismatch = {
+            columnIndex: c,
+            columnName: expectedCols[c],
+            expectedRow: expItem.row,
+            actualRow: actItem.row,
+            expected: expItem.row[c],
+            actual: actItem.row[c],
+            actualRowIndex: actItem.idx,
+            expectedRowIndex: expItem.idx,
+          };
+        }
+      }
+    }
+    if (diffCols.length > 0) {
+      mismatchedActualRows.push(actItem.idx);
+      mismatchedExpectedRows.push(expItem.idx);
+      mismatchedActualCells[actItem.idx] = diffCols;
+      mismatchedExpectedCells[expItem.idx] = diffCols;
+    }
+  }
+
+  for (let k = pairCount; k < unmatchedActual.length; k++) {
+    mismatchedActualRows.push(unmatchedActual[k].idx);
+  }
+  for (let k = pairCount; k < unmatchedExpected.length; k++) {
+    mismatchedExpectedRows.push(unmatchedExpected[k].idx);
+  }
+
+  mismatchedActualRows.sort((a, b) => a - b);
+  mismatchedExpectedRows.sort((a, b) => a - b);
+
+  return {
+    mismatchedActualRows,
+    mismatchedExpectedRows,
+    mismatchedActualCells,
+    mismatchedExpectedCells,
+    firstCellMismatch,
+  };
+}
+
 /**
  * Compare a single actual SQL result set against an expected result object.
  *
@@ -259,6 +406,7 @@ export function compareSqlResult(actual, expected, options = {}) {
       passed: true,
       reason: "Executed successfully (no expected output specified).",
       mismatchDetail: null,
+      diff: null,
     };
   }
 
@@ -268,8 +416,25 @@ export function compareSqlResult(actual, expected, options = {}) {
   const actualCols = actualFields.map((f) => f.name);
   const expectedCols = expected.columns || [];
 
+  const orderSensitive =
+    optionOrderSensitive !== undefined
+      ? Boolean(optionOrderSensitive)
+      : Boolean(expected.orderSensitive);
+
   // 1. Validate column count and column names/ordering
   if (actualCols.length !== expectedCols.length) {
+    const mismatchedActualColumns = [];
+    const mismatchedExpectedColumns = [];
+    for (let i = 0; i < actualCols.length; i++) {
+      if (i >= expectedCols.length || !colNamesEqual(actualCols[i], expectedCols[i], caseSensitiveColumns)) {
+        mismatchedActualColumns.push(i);
+      }
+    }
+    for (let i = 0; i < expectedCols.length; i++) {
+      if (i >= actualCols.length || !colNamesEqual(actualCols[i], expectedCols[i], caseSensitiveColumns)) {
+        mismatchedExpectedColumns.push(i);
+      }
+    }
     return {
       passed: false,
       reason: `Column count mismatch: expected ${expectedCols.length} column(s) [${expectedCols.join(
@@ -280,32 +445,63 @@ export function compareSqlResult(actual, expected, options = {}) {
         expected: expectedCols,
         actual: actualCols,
       },
+      diff: {
+        mismatchedActualColumns,
+        mismatchedExpectedColumns,
+        mismatchedActualRows: [],
+        mismatchedExpectedRows: [],
+        mismatchedActualCells: {},
+        mismatchedExpectedCells: {},
+        orderSensitive,
+      },
     };
   }
 
+  const mismatchedColIndices = [];
   for (let i = 0; i < expectedCols.length; i++) {
-    const expName = String(expectedCols[i]);
-    const actName = String(actualCols[i]);
-    const matches = caseSensitiveColumns
-      ? actName === expName
-      : actName.toLowerCase() === expName.toLowerCase();
-
-    if (!matches) {
-      return {
-        passed: false,
-        reason: `Column mismatch at position ${i + 1}: expected "${expName}", got "${actName}".`,
-        mismatchDetail: {
-          type: "column_name",
-          columnIndex: i,
-          expected: expName,
-          actual: actName,
-        },
-      };
+    if (!colNamesEqual(actualCols[i], expectedCols[i], caseSensitiveColumns)) {
+      mismatchedColIndices.push(i);
     }
   }
 
   const actualMatrix = normalizeRowsToMatrix(actual?.rows || [], actualCols);
   const expectedMatrix = normalizeRowsToMatrix(expected.rows || [], expectedCols);
+
+  if (mismatchedColIndices.length > 0) {
+    const firstIdx = mismatchedColIndices[0];
+    const expName = String(expectedCols[firstIdx]);
+    const actName = String(actualCols[firstIdx]);
+    // Also surface any row count/value differences when column counts match
+    const rowDiff = computeRowAndCellDiff(actualMatrix, expectedMatrix, actualFields, expectedCols, {
+      epsilon,
+      orderSensitive,
+    });
+    return {
+      passed: false,
+      reason: `Column mismatch at position ${firstIdx + 1}: expected "${expName}", got "${actName}".`,
+      mismatchDetail: {
+        type: "column_name",
+        columnIndex: firstIdx,
+        expected: expName,
+        actual: actName,
+        mismatchedColumns: mismatchedColIndices,
+      },
+      diff: {
+        mismatchedActualColumns: mismatchedColIndices,
+        mismatchedExpectedColumns: mismatchedColIndices,
+        mismatchedActualRows: rowDiff.mismatchedActualRows,
+        mismatchedExpectedRows: rowDiff.mismatchedExpectedRows,
+        mismatchedActualCells: rowDiff.mismatchedActualCells,
+        mismatchedExpectedCells: rowDiff.mismatchedExpectedCells,
+        orderSensitive,
+      },
+    };
+  }
+
+  const rowDiff = computeRowAndCellDiff(actualMatrix, expectedMatrix, actualFields, expectedCols, {
+    epsilon,
+    orderSensitive,
+  });
 
   // 2. Validate row count
   if (actualMatrix.length !== expectedMatrix.length) {
@@ -317,6 +513,15 @@ export function compareSqlResult(actual, expected, options = {}) {
         expectedCount: expectedMatrix.length,
         actualCount: actualMatrix.length,
       },
+      diff: {
+        mismatchedActualColumns: [],
+        mismatchedExpectedColumns: [],
+        mismatchedActualRows: rowDiff.mismatchedActualRows,
+        mismatchedExpectedRows: rowDiff.mismatchedExpectedRows,
+        mismatchedActualCells: rowDiff.mismatchedActualCells,
+        mismatchedExpectedCells: rowDiff.mismatchedExpectedCells,
+        orderSensitive,
+      },
     };
   }
 
@@ -326,90 +531,85 @@ export function compareSqlResult(actual, expected, options = {}) {
       passed: true,
       reason: "Matched empty result set with expected columns.",
       mismatchDetail: null,
+      diff: null,
     };
   }
 
-  const orderSensitive =
-    optionOrderSensitive !== undefined
-      ? Boolean(optionOrderSensitive)
-      : Boolean(expected.orderSensitive);
-
   // 4. Ordered comparison (row-by-row)
   if (orderSensitive) {
-    for (let r = 0; r < expectedMatrix.length; r++) {
-      const actRow = actualMatrix[r];
-      const expRow = expectedMatrix[r];
-      for (let c = 0; c < expectedCols.length; c++) {
-        const dataTypeID = actualFields[c]?.dataTypeID ?? null;
-        if (!valuesEqual(actRow[c], expRow[c], { epsilon, dataTypeID })) {
-          return {
-            passed: false,
-            reason: `Row ${r + 1}, column "${expectedCols[c]}" mismatch: expected ${formatCellForDisplay(
-              expRow[c]
-            )}, got ${formatCellForDisplay(actRow[c])}.`,
-            mismatchDetail: {
-              type: "cell_value",
-              rowIndex: r,
-              columnIndex: c,
-              columnName: expectedCols[c],
-              expected: expRow[c],
-              actual: actRow[c],
-            },
-          };
-        }
-      }
+    if (rowDiff.mismatchedActualRows.length > 0 && rowDiff.firstCellMismatch) {
+      const m = rowDiff.firstCellMismatch;
+      return {
+        passed: false,
+        reason: `Row ${m.rowIndex + 1}, column "${m.columnName}" mismatch: expected ${formatCellForDisplay(
+          m.expected
+        )}, got ${formatCellForDisplay(m.actual)}.`,
+        mismatchDetail: {
+          type: "cell_value",
+          rowIndex: m.rowIndex,
+          columnIndex: m.columnIndex,
+          columnName: m.columnName,
+          expected: m.expected,
+          actual: m.actual,
+        },
+        diff: {
+          mismatchedActualColumns: [],
+          mismatchedExpectedColumns: [],
+          mismatchedActualRows: rowDiff.mismatchedActualRows,
+          mismatchedExpectedRows: rowDiff.mismatchedExpectedRows,
+          mismatchedActualCells: rowDiff.mismatchedActualCells,
+          mismatchedExpectedCells: rowDiff.mismatchedExpectedCells,
+          orderSensitive: true,
+        },
+      };
     }
     return {
       passed: true,
       reason: `Matched ${actualMatrix.length} ordered row(s).`,
       mismatchDetail: null,
+      diff: null,
     };
   }
 
   // 5. Unordered multiset comparison (preserves duplicate row counts)
-  const actSorted = actualMatrix
-    .map((row, idx) => ({
-      row,
-      idx,
-      key: canonicalRowKey(row, actualFields),
-    }))
-    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-
-  const expSorted = expectedMatrix
-    .map((row, idx) => ({
-      row,
-      idx,
-      key: canonicalRowKey(row, actualFields),
-    }))
-    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-
-  for (let r = 0; r < expSorted.length; r++) {
-    const actRow = actSorted[r].row;
-    const expRow = expSorted[r].row;
-    for (let c = 0; c < expectedCols.length; c++) {
-      const dataTypeID = actualFields[c]?.dataTypeID ?? null;
-      if (!valuesEqual(actRow[c], expRow[c], { epsilon, dataTypeID })) {
-        return {
-          passed: false,
-          reason: `Unordered row mismatch at column "${expectedCols[c]}": expected ${formatCellForDisplay(
-            expRow[c]
-          )}, got ${formatCellForDisplay(actRow[c])}.`,
-          mismatchDetail: {
+  if (rowDiff.mismatchedActualRows.length > 0 || rowDiff.mismatchedExpectedRows.length > 0) {
+    const m = rowDiff.firstCellMismatch;
+    const reason = m
+      ? `Unordered row mismatch at column "${m.columnName}": expected ${formatCellForDisplay(
+          m.expected
+        )}, got ${formatCellForDisplay(m.actual)}.`
+      : `Unordered row mismatch across ${rowDiff.mismatchedActualRows.length} row(s).`;
+    return {
+      passed: false,
+      reason,
+      mismatchDetail: m
+        ? {
             type: "unordered_row_mismatch",
-            columnIndex: c,
-            columnName: expectedCols[c],
-            expectedRow: expRow,
-            actualRow: actRow,
+            columnIndex: m.columnIndex,
+            columnName: m.columnName,
+            expectedRow: m.expectedRow,
+            actualRow: m.actualRow,
+          }
+        : {
+            type: "unordered_row_mismatch",
           },
-        };
-      }
-    }
+      diff: {
+        mismatchedActualColumns: [],
+        mismatchedExpectedColumns: [],
+        mismatchedActualRows: rowDiff.mismatchedActualRows,
+        mismatchedExpectedRows: rowDiff.mismatchedExpectedRows,
+        mismatchedActualCells: rowDiff.mismatchedActualCells,
+        mismatchedExpectedCells: rowDiff.mismatchedExpectedCells,
+        orderSensitive: false,
+      },
+    };
   }
 
   return {
     passed: true,
     reason: `Matched ${actualMatrix.length} unordered row(s).`,
     mismatchDetail: null,
+    diff: null,
   };
 }
 
@@ -423,6 +623,7 @@ export function compareMultipleResultSets(actualResultSets = [], expectedResultS
       passed: false,
       reason: `Result set count mismatch: expected ${expectedResultSets.length} result table(s), got ${actualTabular.length}.`,
       setComparisons: [],
+      diff: null,
     };
   }
 
@@ -435,6 +636,8 @@ export function compareMultipleResultSets(actualResultSets = [], expectedResultS
         passed: false,
         reason: `Result set ${i + 1}: ${cmp.reason}`,
         setComparisons,
+        mismatchDetail: cmp.mismatchDetail || null,
+        diff: cmp.diff || null,
       };
     }
   }
@@ -443,5 +646,6 @@ export function compareMultipleResultSets(actualResultSets = [], expectedResultS
     passed: true,
     reason: `Matched all ${expectedResultSets.length} result set(s).`,
     setComparisons,
+    diff: null,
   };
 }
