@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import {
+  ArrowLeft,
   BarChart3,
   Calendar,
   CheckCircle2,
@@ -47,11 +48,14 @@ function getHeatmapColor(count) {
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function StudentProfilePage() {
-  const { refreshUser } = useAuth();
+  const { studentId } = useParams();
+  const { user, refreshUser } = useAuth();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [activityTab, setActivityTab] = useState("solved"); // "solved" | "attempted" | "quizzes"
+
+  const isOwnProfile = !studentId || Number(studentId) === Number(user?.id);
 
   // Edit profile modal state
   const [editOpen, setEditOpen] = useState(false);
@@ -64,13 +68,30 @@ export default function StudentProfilePage() {
   });
 
   useEffect(() => {
+    let active = true;
     setLoading(true);
-    studentApi
-      .getMyProfile()
-      .then((res) => setProfile(res))
-      .catch((err) => addToast(err.message || "Failed to load student profile.", "error"))
-      .finally(() => setLoading(false));
-  }, [addToast]);
+    const req = isOwnProfile
+      ? studentApi.getMyProfile()
+      : studentApi.getPeerProfile(studentId);
+
+    req
+      .then((res) => {
+        if (active) setProfile(res);
+      })
+      .catch((err) => {
+        if (active) {
+          setProfile(null);
+          addToast(err.message || "Failed to load student profile.", "error");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [addToast, isOwnProfile, studentId]);
 
   const openEditModal = () => {
     if (!profile?.student) return;
@@ -217,26 +238,49 @@ export default function StudentProfilePage() {
 
   return (
     <PortalLayout
-      title="Student Profile & Activity"
-      subtitle="Track your coding mastery, activity streak, and quiz assessment performance."
+      title={isOwnProfile ? "Student Profile & Activity" : `${student?.name || "Student"}'s Profile`}
+      subtitle={
+        isOwnProfile
+          ? "Track your coding mastery, activity streak, and quiz assessment performance."
+          : `Inspecting peer coding mastery, streak activity, and problem solving history (Rank #${rank}).`
+      }
       actions={
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={openEditModal}>
-            <Pencil className="h-3.5 w-3.5" />
-            Edit Profile
-          </Button>
-          <Link to="/student/practice">
-            <Button variant="primary" size="sm">
-              <Code2 className="h-4 w-4" />
-              Practice Arena
+          {!isOwnProfile ? (
+            <Link to="/student/leaderboard">
+              <Button variant="secondary" size="sm">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Leaderboard
+              </Button>
+            </Link>
+          ) : (
+            <Button variant="secondary" size="sm" onClick={openEditModal}>
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Profile
+            </Button>
+          )}
+          <Link to="/student/leaderboard">
+            <Button variant={isOwnProfile ? "secondary" : "primary"} size="sm">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              Leaderboard
             </Button>
           </Link>
-          <Link to="/student/results">
-            <Button variant="secondary" size="sm">
-              <BarChart3 className="h-4 w-4" />
-              Quiz Analysis
-            </Button>
-          </Link>
+          {isOwnProfile && (
+            <>
+              <Link to="/student/practice">
+                <Button variant="primary" size="sm">
+                  <Code2 className="h-4 w-4" />
+                  Practice Arena
+                </Button>
+              </Link>
+              <Link to="/student/results">
+                <Button variant="secondary" size="sm">
+                  <BarChart3 className="h-4 w-4" />
+                  Quiz Analysis
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
       }
     >
@@ -251,31 +295,40 @@ export default function StudentProfilePage() {
                 <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-4 border-white bg-gradient-to-br from-sky-500 to-blue-700 font-mono text-2xl font-extrabold text-white shadow-lg">
                   {initials}
                 </div>
-                <Button variant="secondary" size="sm" onClick={openEditModal}>
-                  <Pencil className="h-3.5 w-3.5 text-sky-600" />
-                  Edit Profile
-                </Button>
+                {isOwnProfile && (
+                  <Button variant="secondary" size="sm" onClick={openEditModal}>
+                    <Pencil className="h-3.5 w-3.5 text-sky-600" />
+                    Edit Profile
+                  </Button>
+                )}
               </div>
 
               <div className="mt-3.5">
                 <h2 className="break-words text-xl font-extrabold leading-snug text-slate-900">
                   {student?.name}
                 </h2>
-                <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-900">
+                <Link
+                  to="/student/leaderboard"
+                  className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-900 transition-colors hover:bg-sky-100"
+                >
                   <Trophy className="h-3.5 w-3.5 text-amber-500" />
                   Rank #{rank} of {total_students} Students
-                </div>
+                </Link>
               </div>
 
               <div className="mt-4 space-y-2 border-t border-sky-100 pt-3.5 text-xs text-slate-600">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                  <span className="break-all">{student?.email}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Phone className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                  <span>{student?.phone || "No phone number added"}</span>
-                </div>
+                {isOwnProfile && student?.email && (
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    <span className="break-all">{student.email}</span>
+                  </div>
+                )}
+                {isOwnProfile && (
+                  <div className="flex items-center gap-2">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    <span>{student?.phone || "No phone number added"}</span>
+                  </div>
+                )}
                 {student?.created_at && (
                   <div className="flex items-center gap-2">
                     <Calendar className="h-3.5 w-3.5 shrink-0 text-sky-600" />
@@ -293,9 +346,11 @@ export default function StudentProfilePage() {
                 <GraduationCap className="h-4 w-4 text-sky-600" />
                 Quiz Performance
               </h3>
-              <Link to="/student/results" className="text-xs font-semibold text-sky-700 hover:underline">
-                Details
-              </Link>
+              {isOwnProfile && (
+                <Link to="/student/results" className="text-xs font-semibold text-sky-700 hover:underline">
+                  Details
+                </Link>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl border border-sky-100 bg-sky-50/50 p-3">
@@ -623,7 +678,11 @@ export default function StudentProfilePage() {
                   profile.recent_solved.map((item) => (
                     <Link
                       key={item.id}
-                      to={`/student/practice/${item.id}`}
+                      to={
+                        item.question_type === "sql"
+                          ? `/student/sql-practice/${item.id}`
+                          : `/student/practice/${item.id}`
+                      }
                       className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-sky-50/50"
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -661,7 +720,11 @@ export default function StudentProfilePage() {
                   profile.recent_attempted.map((item) => (
                     <Link
                       key={item.id}
-                      to={`/student/practice/${item.id}`}
+                      to={
+                        item.question_type === "sql"
+                          ? `/student/sql-practice/${item.id}`
+                          : `/student/practice/${item.id}`
+                      }
                       className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-sky-50/50"
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -696,33 +759,60 @@ export default function StudentProfilePage() {
                     No completed quizzes yet.
                   </div>
                 ) : (
-                  profile.recent_quizzes.map((att) => (
-                    <Link
-                      key={att.attempt_id}
-                      to={`/student/result/${att.attempt_id}`}
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-sky-50/50"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                          {att.quiz_title}{" "}
-                          <span className="font-mono text-xs text-slate-400">
-                            (Attempt #{att.attempt_number})
+                  profile.recent_quizzes.map((att) =>
+                    isOwnProfile ? (
+                      <Link
+                        key={att.attempt_id}
+                        to={`/student/result/${att.attempt_id}`}
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-sky-50/50"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {att.quiz_title}{" "}
+                            <span className="font-mono text-xs text-slate-400">
+                              (Attempt #{att.attempt_number})
+                            </span>
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {formatDateTime(att.submitted_at)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-xs font-bold text-slate-700">
+                            {att.score}/{att.max_score} ({att.percentage}%)
                           </span>
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {formatDateTime(att.submitted_at)}
-                        </p>
+                          <Badge variant={att.passed ? "success" : "danger"}>
+                            {att.passed ? "Passed" : "Needs Review"}
+                          </Badge>
+                        </div>
+                      </Link>
+                    ) : (
+                      <div
+                        key={att.attempt_id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {att.quiz_title}{" "}
+                            <span className="font-mono text-xs text-slate-400">
+                              (Attempt #{att.attempt_number})
+                            </span>
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {formatDateTime(att.submitted_at)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono text-xs font-bold text-slate-700">
+                            {att.score}/{att.max_score} ({att.percentage}%)
+                          </span>
+                          <Badge variant={att.passed ? "success" : "danger"}>
+                            {att.passed ? "Passed" : "Needs Review"}
+                          </Badge>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-mono text-xs font-bold text-slate-700">
-                          {att.score}/{att.max_score} ({att.percentage}%)
-                        </span>
-                        <Badge variant={att.passed ? "success" : "danger"}>
-                          {att.passed ? "Passed" : "Needs Review"}
-                        </Badge>
-                      </div>
-                    </Link>
-                  ))
+                    )
+                  )
                 )}
               </div>
             )}

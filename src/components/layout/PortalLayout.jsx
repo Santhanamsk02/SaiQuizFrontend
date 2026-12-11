@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  BookOpen,
   BookOpenCheck,
   Code2,
   Database,
@@ -13,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  Trophy,
   User,
   UserCheck,
   Users,
@@ -25,16 +27,19 @@ const ADMIN_NAV = [
   { to: "/admin/students", label: "Students", icon: Users },
   { to: "/admin/quizzes", label: "Quizzes", icon: BookOpenCheck },
   { to: "/admin/question-bank", label: "Question Bank", icon: Database },
+  { to: "/admin/courses", label: "Courses", icon: BookOpen },
   { to: "/admin/results/quiz", label: "Quiz Results", icon: BarChart3 },
   { to: "/admin/results/student", label: "Student Results", icon: UserCheck },
 ];
 
 const STUDENT_NAV = [
   { to: "/student", label: "Allotted Quizzes", icon: GraduationCap, end: true },
+  { to: "/student/courses", label: "Courses", icon: BookOpen },
   { to: "/student/mcq-practice", label: "MCQ Practice", icon: ListChecks },
   { to: "/student/practice", label: "Coding Practice", icon: Code2 },
   { to: "/student/sql-practice", label: "SQL Practice", icon: Database },
   { to: "/student/results", label: "My Results", icon: BarChart3 },
+  { to: "/student/leaderboard", label: "Leaderboard", icon: Trophy },
   { to: "/student/profile", label: "My Profile", icon: User },
 ];
 

@@ -11,6 +11,8 @@ import AdminQuizzesPage from "./pages/admin/AdminQuizzesPage";
 import AdminQuizFormPage from "./pages/admin/AdminQuizFormPage";
 import AdminQuestionBankPage from "./pages/admin/AdminQuestionBankPage";
 import AdminQuestionBankEditPage from "./pages/admin/AdminQuestionBankEditPage";
+import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
+import AdminCourseEditorPage from "./pages/admin/AdminCourseEditorPage";
 import AdminResultsByQuizPage from "./pages/admin/AdminResultsByQuizPage";
 import AdminResultsByStudentPage from "./pages/admin/AdminResultsByStudentPage";
 
@@ -20,6 +22,9 @@ import StudentCodingPracticePage from "./pages/student/StudentCodingPracticePage
 import StudentSqlPracticePage from "./pages/student/StudentSqlPracticePage";
 import StudentCodingSolvePage from "./pages/student/StudentCodingSolvePage";
 import StudentAllResultsPage from "./pages/student/StudentAllResultsPage";
+import StudentCoursesPage from "./pages/student/StudentCoursesPage";
+import StudentCourseViewerPage from "./pages/student/StudentCourseViewerPage";
+import StudentLeaderboardPage from "./pages/student/StudentLeaderboardPage";
 import StudentProfilePage from "./pages/student/StudentProfilePage";
 import StudentExamPage from "./pages/student/StudentExamPage";
 import StudentResultPage from "./pages/student/StudentResultPage";
@@ -131,6 +136,22 @@ export default function App() {
               }
             />
             <Route
+              path="/admin/courses"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminCoursesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/courses/:courseId"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminCourseEditorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/results/quiz"
               element={
                 <ProtectedRoute role="admin">
@@ -225,6 +246,38 @@ export default function App() {
               element={
                 <ProtectedRoute role="student">
                   <StudentAllResultsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/courses"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentCoursesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/courses/:courseId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentCourseViewerPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/leaderboard"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentLeaderboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/leaderboard/:studentId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentProfilePage />
                 </ProtectedRoute>
               }
             />

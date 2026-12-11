@@ -165,6 +165,7 @@ export default function QuestionBankPickerModal({ open, onClose, onAddQuestions 
             value={subjectFilter}
             onChange={(e) => {
               setSubjectFilter(e.target.value);
+              setTopicFilter("");
               setPage(1);
             }}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-brand-600 focus:outline-none"

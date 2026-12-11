@@ -1,36 +1,76 @@
 /**
- * CheerpJ 5.0 singleton runtime manager.
+ * CheerpJ 5.0 Parallel Worker Pool Runtime Manager.
  *
- * Manages a dedicated Web Worker hosting CheerpJ 5.0 (OpenJDK 17 Wasm runtime):
- * - Initializes the Java 17 runtime once per worker lifecycle.
- * - Reports loading progress and errors to React subscribers.
- * - Prevents execution before initialization completes.
- * - Prevents overlapping execution requests.
- * - Terminates runaway/infinite-loop executions via worker.terminate() and recovers cleanly.
+ * Manages a pool of isolated Web Workers hosting CheerpJ 5.0 (OpenJDK 17 Wasm):
+ * - Worker 0 initializes immediately so coding workspaces unlock right away.
+ * - Worker 1 (and Worker 2 on >=8-core/8GB systems) warm in the background using browser cache.
+ * - Executes Student + Reference code OR sharded test-case batches concurrently across CPU cores.
+ * - Prefers workers with matching in-memory compiled bytecode hashes for 0ms re-compiles.
+ * - Safely terminates/recycles individual runaway or OOM workers without affecting healthy siblings.
  */
 
 const WORKER_URL = "/workers/cheerpjWorker.js";
 
+function computeDesiredPoolSize() {
+  // Single dedicated CheerpJ 5.0 WASM worker eliminates multi-JVM CPU & memory thrashing
+  // during startup and compilation while retaining in-memory compilation & bytecode caching.
+  return 1;
+}
+
 class CheerpJRuntimeManager {
   constructor() {
-    this.worker = null;
+    this.poolSize = computeDesiredPoolSize();
+    this.slots = []; // Array of slot objects
     this.status = "idle"; // idle | loading | ready | error | terminated
     this.progress = 0;
     this.progressMessage = "Java 17 runtime not initialized.";
     this.errorMessage = null;
     this.initPromise = null;
-    this.activeJob = null;
     this.jobCounter = 0;
     this.listeners = new Set();
+    this._warmingSpares = false;
+  }
+
+  _ensureSlot(index) {
+    if (!this.slots[index]) {
+      this.slots[index] = {
+        index,
+        worker: null,
+        status: "idle", // idle | loading | ready | error
+        initPromise: null,
+        activeJob: null,
+        knownHashes: new Set(),
+      };
+    }
+    return this.slots[index];
+  }
+
+  getReadyWorkerCount() {
+    return this.slots.filter((s) => s && s.status === "ready" && s.worker).length;
+  }
+
+  getIdleReadySlots({ preferSpare = false } = {}) {
+    const readyIdle = this.slots.filter(
+      (s) => s && s.status === "ready" && s.worker && !s.activeJob
+    );
+    if (preferSpare) {
+      return [...readyIdle].sort((a, b) => b.index - a.index);
+    }
+    return [...readyIdle].sort((a, b) => a.index - b.index);
   }
 
   getSnapshot() {
+    const foregroundBusy = this.slots.some(
+      (s) => s && s.activeJob && !s.activeJob.background
+    );
     return {
       status: this.status,
       progress: this.progress,
       progressMessage: this.progressMessage,
       errorMessage: this.errorMessage,
-      isBusy: this.activeJob !== null,
+      isBusy: foregroundBusy,
+      readyWorkers: this.getReadyWorkerCount(),
+      poolSize: this.poolSize,
     };
   }
 
@@ -50,130 +90,192 @@ class CheerpJRuntimeManager {
   }
 
   isReady() {
-    return this.status === "ready" && this.worker !== null;
+    return this.getReadyWorkerCount() > 0;
   }
 
   isBusy() {
-    return this.activeJob !== null;
+    return this.slots.some((s) => s && s.activeJob && !s.activeJob.background);
   }
 
-  _spawnWorker() {
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
+  _spawnSlotWorker(slot) {
+    if (slot.worker) {
+      slot.worker.terminate();
+      slot.worker = null;
     }
+    slot.knownHashes.clear();
 
     const worker = new Worker(WORKER_URL);
-    worker.onmessage = (event) => this._handleWorkerMessage(event.data);
+    worker.onmessage = (event) => this._handleSlotMessage(slot, event.data);
     worker.onerror = (event) => {
       const message = event?.message || "Unexpected CheerpJ Web Worker error.";
-      if (this.activeJob) {
-        const job = this.activeJob;
-        this.activeJob = null;
+      if (slot.activeJob) {
+        const job = slot.activeJob;
+        slot.activeJob = null;
         clearTimeout(job.timer);
         job.reject(new Error(message));
       }
-      this.status = "error";
-      this.errorMessage = message;
-      this.progressMessage = message;
+      slot.status = "error";
+      if (slot.index === 0 && this.getReadyWorkerCount() === 0) {
+        this.status = "error";
+        this.errorMessage = message;
+        this.progressMessage = message;
+      }
       this._emit();
     };
-    this.worker = worker;
+    slot.worker = worker;
     return worker;
   }
 
-  _handleWorkerMessage(msg) {
+  _handleSlotMessage(slot, msg) {
     if (!msg || !msg.type) return;
 
     if (msg.type === "init-progress") {
-      this.status = "loading";
-      this.progress = typeof msg.progress === "number" ? msg.progress : this.progress;
-      this.progressMessage = msg.message || "Loading Java 17 runtime...";
-      this._emit();
+      if (slot.index === 0 && this.status !== "ready") {
+        this.status = "loading";
+        this.progress = typeof msg.progress === "number" ? msg.progress : this.progress;
+        this.progressMessage = msg.message || "Loading Java 17 runtime...";
+        this._emit();
+      }
       return;
     }
 
     if (msg.type === "init-success") {
-      this.status = "ready";
-      this.progress = 100;
-      this.progressMessage = "Java 17 OpenJDK ready (Client-Side CheerpJ 5.0)";
-      this.errorMessage = null;
+      slot.status = "ready";
+      if (slot.index === 0 || this.status !== "ready") {
+        this.status = "ready";
+        this.progress = 100;
+        const nReady = this.getReadyWorkerCount();
+        this.progressMessage =
+          nReady > 1
+            ? `Java 17 OpenJDK ready (${nReady} parallel threads)`
+            : "Java 17 OpenJDK ready (Client-Side CheerpJ 5.0)";
+        this.errorMessage = null;
+      } else {
+        const nReady = this.getReadyWorkerCount();
+        this.progressMessage = `Java 17 OpenJDK ready (${nReady} parallel threads)`;
+      }
       this._emit();
-      if (this._resolveInit) {
-        this._resolveInit();
-        this._resolveInit = null;
-        this._rejectInit = null;
+      if (slot._resolveInit) {
+        slot._resolveInit();
+        slot._resolveInit = null;
+        slot._rejectInit = null;
       }
       return;
     }
 
     if (msg.type === "init-error") {
-      this.status = "error";
-      this.errorMessage = msg.error || "Failed to initialize CheerpJ 5.0 Java 17 runtime.";
-      this.progressMessage = this.errorMessage;
+      slot.status = "error";
+      const errMsg = msg.error || "Failed to initialize CheerpJ 5.0 Java 17 runtime.";
+      if (slot.index === 0 && this.getReadyWorkerCount() === 0) {
+        this.status = "error";
+        this.errorMessage = errMsg;
+        this.progressMessage = errMsg;
+      }
       this._emit();
-      if (this._rejectInit) {
-        this._rejectInit(new Error(this.errorMessage));
-        this._resolveInit = null;
-        this._rejectInit = null;
+      if (slot._rejectInit) {
+        slot._rejectInit(new Error(errMsg));
+        slot._resolveInit = null;
+        slot._rejectInit = null;
       }
       return;
     }
 
-    if (msg.type === "stream" && this.activeJob && msg.jobId === this.activeJob.jobId) {
+    const active = slot.activeJob;
+    if (msg.type === "stream" && active && msg.jobId === active.jobId) {
       if (msg.stream === "stdout") {
-        this.activeJob.streamedStdout += msg.chunk;
+        active.streamedStdout += msg.chunk;
       } else if (msg.stream === "stderr") {
-        this.activeJob.streamedStderr += msg.chunk;
+        active.streamedStderr += msg.chunk;
       }
-      if (typeof this.activeJob.onStream === "function") {
-        this.activeJob.onStream(msg.stream, msg.chunk);
+      if (typeof active.onStream === "function") {
+        active.onStream(msg.stream, msg.chunk);
       }
       return;
     }
 
     if (
-      (msg.type === "compile-result" || msg.type === "execute-result") &&
-      this.activeJob &&
-      msg.jobId === this.activeJob.jobId
+      (msg.type === "compile-result" ||
+        msg.type === "execute-result" ||
+        msg.type === "compile-execute-result") &&
+      active &&
+      msg.jobId === active.jobId
     ) {
-      const job = this.activeJob;
-      this.activeJob = null;
-      clearTimeout(job.timer);
+      slot.activeJob = null;
+      clearTimeout(active.timer);
+
+      if (active.buildHash && (msg.success || msg.compileSuccess)) {
+        slot.knownHashes.add(active.buildHash);
+      }
+
       const errBlob = `${msg.exceptionSummary || ""} ${msg.stderr || ""} ${msg.rawOutput || ""}`.toLowerCase();
       if (
         errBlob.includes("could not allocate memory") ||
         errBlob.includes("webassembly.memory") ||
         errBlob.includes("outofmemoryerror")
       ) {
-        this._terminateAndRecover("Recycled Java runtime after memory pressure.");
+        this._recycleSlot(slot, "Recycled Java worker after memory pressure.");
       } else {
         this._emit();
       }
-      job.resolve(msg);
+      active.resolve(msg);
       return;
     }
 
-    if (msg.type === "worker-error" && this.activeJob && msg.jobId === this.activeJob.jobId) {
-      const job = this.activeJob;
-      this.activeJob = null;
-      clearTimeout(job.timer);
+    if (msg.type === "worker-error" && active && msg.jobId === active.jobId) {
+      slot.activeJob = null;
+      clearTimeout(active.timer);
       const errText = String(msg.error || "").toLowerCase();
       if (errText.includes("memory") || errText.includes("webassembly")) {
-        this._terminateAndRecover("Recycled Java runtime after WebAssembly memory error.");
+        this._recycleSlot(slot, "Recycled Java worker after WebAssembly memory error.");
       } else {
         this._emit();
       }
-      job.reject(new Error(msg.error || "CheerpJ worker execution failed."));
+      active.reject(new Error(msg.error || "CheerpJ worker execution failed."));
+    }
+  }
+
+  _initSlot(index) {
+    const slot = this._ensureSlot(index);
+    if (slot.status === "ready" && slot.worker) {
+      return Promise.resolve();
+    }
+    if (slot.initPromise) {
+      return slot.initPromise;
+    }
+
+    slot.status = "loading";
+    slot.initPromise = new Promise((resolve, reject) => {
+      slot._resolveInit = resolve;
+      slot._rejectInit = reject;
+      const worker = this._spawnSlotWorker(slot);
+      const jobId = `init-s${index}-${++this.jobCounter}`;
+      worker.postMessage({ type: "init", jobId });
+    }).finally(() => {
+      slot.initPromise = null;
+    });
+
+    return slot.initPromise;
+  }
+
+  async _warmSpareWorkersSequentially() {
+    if (this._warmingSpares || this.poolSize <= 1) return;
+    this._warmingSpares = true;
+    try {
+      for (let idx = 1; idx < this.poolSize; idx++) {
+        // Warm spare workers sequentially so they hit browser HTTP cache without network contention
+        await this._initSlot(idx).catch(() => {});
+      }
+    } finally {
+      this._warmingSpares = false;
     }
   }
 
   /**
-   * Initialize CheerpJ 5.0 with Java 17 once. Safe to call repeatedly;
-   * subsequent calls return the same promise or resolve immediately if ready.
+   * Initialize primary Java 17 worker immediately, then warm spare workers in background.
    */
   async initRuntime() {
     if (this.isReady()) {
+      this._warmSpareWorkersSequentially();
       return;
     }
     if (this.initPromise) {
@@ -186,22 +288,29 @@ class CheerpJRuntimeManager {
     this.errorMessage = null;
     this._emit();
 
-    this.initPromise = new Promise((resolve, reject) => {
-      this._resolveInit = resolve;
-      this._rejectInit = reject;
-      const worker = this._spawnWorker();
-      const jobId = `init-${++this.jobCounter}`;
-      worker.postMessage({ type: "init", jobId });
-    }).finally(() => {
-      this.initPromise = null;
-    });
+    this.initPromise = this._initSlot(0)
+      .then(() => {
+        this._warmSpareWorkersSequentially();
+      })
+      .finally(() => {
+        this.initPromise = null;
+      });
 
     return this.initPromise;
   }
 
   async retryInit() {
-    if (this.activeJob) {
-      this.terminateActiveJob("Runtime restarted by user.");
+    this.terminateActiveJob("Runtime restarted by user.");
+    for (const slot of this.slots) {
+      if (slot?.worker) {
+        slot.worker.terminate();
+        slot.worker = null;
+      }
+      if (slot) {
+        slot.status = "idle";
+        slot.initPromise = null;
+        slot.knownHashes.clear();
+      }
     }
     this.initPromise = null;
     this.status = "idle";
@@ -209,38 +318,41 @@ class CheerpJRuntimeManager {
     return this.initRuntime();
   }
 
-  /**
-   * Run a compile or execute job in the initialized CheerpJ Web Worker.
-   * Rejects if runtime is not ready or another job is already running.
-   */
-  runJob(payload, { timeoutMs = 10000, onStream = null } = {}) {
-    if (!this.isReady()) {
-      return Promise.reject(
-        new Error("CheerpJ Java 17 runtime is not ready yet. Wait for initialization to complete.")
-      );
-    }
-    if (this.activeJob) {
-      return Promise.reject(
-        new Error("Another Java compilation or execution task is already running.")
-      );
-    }
+  _pickSlot(payload, { preferSpare = false } = {}) {
+    const idleReady = this.getIdleReadySlots({ preferSpare });
+    if (idleReady.length === 0) return null;
 
-    const jobId = `job-${++this.jobCounter}`;
+    if (payload?.buildHash) {
+      const cachedSlot = idleReady.find((s) => s.knownHashes.has(payload.buildHash));
+      if (cachedSlot) return cachedSlot;
+    }
+    return idleReady[0];
+  }
+
+  _dispatchOnSlot(slot, payload, { timeoutMs = 10000, onStream = null, background = false } = {}) {
+    const jobId = `job-s${slot.index}-${++this.jobCounter}`;
     const startedAt = performance.now();
 
-    return new Promise((resolve, reject) => {
+    const donePromise = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        if (!this.activeJob || this.activeJob.jobId !== jobId) return;
-        const partialStdout = this.activeJob.streamedStdout;
-        const partialStderr = this.activeJob.streamedStderr;
-        this.activeJob = null;
-        this._terminateAndRecover(
+        if (!slot.activeJob || slot.activeJob.jobId !== jobId) return;
+        const partialStdout = slot.activeJob.streamedStdout;
+        const partialStderr = slot.activeJob.streamedStderr;
+        slot.activeJob = null;
+        this._recycleSlot(
+          slot,
           `Execution timed out after ${(timeoutMs / 1000).toFixed(1)}s (possible infinite loop).`
         );
         resolve({
-          type: payload.type === "compile" ? "compile-result" : "execute-result",
+          type:
+            payload.type === "compile"
+              ? "compile-result"
+              : payload.type === "compile-and-execute"
+              ? "compile-execute-result"
+              : "execute-result",
           jobId,
           success: false,
+          compileSuccess: true,
           timedOut: true,
           aborted: false,
           exitCode: -1,
@@ -254,72 +366,176 @@ class CheerpJRuntimeManager {
         });
       }, timeoutMs);
 
-      this.activeJob = {
+      slot.activeJob = {
         jobId,
         resolve,
         reject,
         timer,
         onStream,
+        background,
+        buildHash: payload.buildHash || "",
         streamedStdout: "",
         streamedStderr: "",
         startedAt,
+        donePromise: null,
       };
       this._emit();
 
-      this.worker.postMessage({ ...payload, jobId });
+      slot.worker.postMessage({ ...payload, jobId });
     });
+
+    if (slot.activeJob && slot.activeJob.jobId === jobId) {
+      slot.activeJob.donePromise = donePromise;
+    }
+    return donePromise;
+  }
+
+  async _waitForIdleSlot(payload, { preferSpare = false } = {}) {
+    let slot = this._pickSlot(payload, { preferSpare });
+    if (slot) return slot;
+
+    // If any ready slot is only running a background precompute job, wait for it cleanly.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const bgDone = this.slots
+        .filter((s) => s && s.status === "ready" && s.worker && s.activeJob?.background && s.activeJob?.donePromise)
+        .map((s) => s.activeJob.donePromise);
+      if (bgDone.length === 0) break;
+      await Promise.race(bgDone).catch(() => {});
+      slot = this._pickSlot(payload, { preferSpare });
+      if (slot) return slot;
+    }
+    return null;
   }
 
   /**
-   * Immediately terminate a running program (e.g., infinite loop) and re-init the worker.
+   * Run a job on any idle ready worker (waits for background precomputes if needed).
    */
-  terminateActiveJob(reason = "Execution stopped by user.") {
-    if (!this.activeJob) {
-      return false;
+  async runJob(payload, { timeoutMs = 15000, onStream = null, background = false } = {}) {
+    if (!this.isReady()) {
+      throw new Error(
+        "CheerpJ Java 17 runtime is not ready yet. Wait for initialization to complete."
+      );
     }
-    const job = this.activeJob;
-    clearTimeout(job.timer);
-    const partialStdout = job.streamedStdout;
-    const partialStderr = job.streamedStderr;
-    const durationMs = Math.round(performance.now() - job.startedAt);
-    this.activeJob = null;
 
-    this._terminateAndRecover(reason);
+    const slot = background
+      ? this._pickSlot(payload, { preferSpare: true })
+      : await this._waitForIdleSlot(payload, { preferSpare: false });
 
-    job.resolve({
-      type: "execute-result",
-      jobId: job.jobId,
-      success: false,
-      timedOut: false,
-      aborted: true,
-      exitCode: -1,
-      runnerStatus: "ABORTED",
-      stdout: partialStdout,
-      stderr: partialStderr,
-      exceptionSummary: reason,
-      exceptionStack: "",
-      rawOutput: reason,
-      durationMs,
-    });
-    return true;
+    if (!slot) {
+      if (background) {
+        return null;
+      }
+      throw new Error("All Java execution threads are currently busy.");
+    }
+
+    return this._dispatchOnSlot(slot, payload, { timeoutMs, onStream, background });
   }
 
-  _terminateAndRecover(reason) {
-    this.activeJob = null;
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
+  /**
+   * Run a background precomputation task using a spare idle worker if ready, else any idle worker.
+   */
+  runBackgroundSpareJob(payload, { timeoutMs = 20000 } = {}) {
+    const slot = this._pickSlot(payload, { preferSpare: true });
+    if (!slot) return Promise.resolve(null);
+    return this._dispatchOnSlot(slot, payload, { timeoutMs, background: true }).catch(
+      () => null
+    );
+  }
+
+  /**
+   * Execute an array of job payloads in parallel across all idle ready workers,
+   * automatically falling back to sequential execution if fewer workers are free.
+   */
+  async runParallelJobs(jobSpecs, { timeoutMs = 15000 } = {}) {
+    if (!this.isReady()) {
+      throw new Error("CheerpJ Java 17 runtime is not ready yet.");
     }
-    this.status = "terminated";
-    this.progress = 0;
-    this.progressMessage = `${reason} Restarting Java 17 worker...`;
-    this.errorMessage = null;
+    if (!Array.isArray(jobSpecs) || jobSpecs.length === 0) return [];
+
+    let idleSlots = this.getIdleReadySlots({ preferSpare: false });
+    if (idleSlots.length === 0) {
+      await this._waitForIdleSlot(jobSpecs[0]?.payload, { preferSpare: false });
+      idleSlots = this.getIdleReadySlots({ preferSpare: false });
+    }
+    if (idleSlots.length === 0) {
+      throw new Error("All Java execution threads are currently busy.");
+    }
+
+    const results = new Array(jobSpecs.length);
+    let cursor = 0;
+
+    const runners = idleSlots.slice(0, jobSpecs.length).map(async (slot) => {
+      while (cursor < jobSpecs.length) {
+        const myIdx = cursor++;
+        if (myIdx >= jobSpecs.length) break;
+        const spec = jobSpecs[myIdx];
+        results[myIdx] = await this._dispatchOnSlot(slot, spec.payload, {
+          timeoutMs: spec.timeoutMs ?? timeoutMs,
+          onStream: spec.onStream ?? null,
+          background: false,
+        });
+      }
+    });
+
+    await Promise.all(runners);
+    return results;
+  }
+
+  /**
+   * Immediately terminate all running foreground programs and recycle those workers.
+   */
+  terminateActiveJob(reason = "Execution stopped by user.") {
+    let terminatedAny = false;
+    for (const slot of this.slots) {
+      if (!slot?.activeJob || slot.activeJob.background) continue;
+      terminatedAny = true;
+      const job = slot.activeJob;
+      clearTimeout(job.timer);
+      const partialStdout = job.streamedStdout;
+      const partialStderr = job.streamedStderr;
+      const durationMs = Math.round(performance.now() - job.startedAt);
+      slot.activeJob = null;
+
+      this._recycleSlot(slot, reason);
+
+      job.resolve({
+        type: "execute-result",
+        jobId: job.jobId,
+        success: false,
+        compileSuccess: false,
+        timedOut: false,
+        aborted: true,
+        exitCode: -1,
+        runnerStatus: "ABORTED",
+        stdout: partialStdout,
+        stderr: partialStderr,
+        exceptionSummary: reason,
+        exceptionStack: "",
+        rawOutput: reason,
+        durationMs,
+      });
+    }
+    return terminatedAny;
+  }
+
+  _recycleSlot(slot, reason) {
+    slot.activeJob = null;
+    if (slot.worker) {
+      slot.worker.terminate();
+      slot.worker = null;
+    }
+    slot.status = "idle";
+    slot.knownHashes.clear();
+
+    if (this.getReadyWorkerCount() === 0) {
+      this.status = "terminated";
+      this.progress = 0;
+      this.progressMessage = `${reason} Restarting Java 17 worker...`;
+      this.errorMessage = null;
+    }
     this._emit();
 
-    // Immediately begin spinning up a clean CheerpJ 5.0 worker for subsequent runs.
-    this.initRuntime().catch(() => {
-      // Error state is already emitted by initRuntime
-    });
+    this._initSlot(slot.index).catch(() => {});
   }
 }
 

@@ -1,5 +1,12 @@
-import { compileJava } from "./javaCompiler";
-import { executeJava } from "./javaExecutor";
+import { cheerpjRuntime } from "./cheerpjRuntime";
+import { compileJava, computeFilesHash, getCachedCompileBundle } from "./javaCompiler";
+import {
+  buildCompileOrBundlePayload,
+  compileAndExecuteJava,
+  executeJava,
+  executeParallelBundleShards,
+  parseWorkerRunMessage,
+} from "./javaExecutor";
 
 const RESULT_MARKER = "__SUMMA_RESULT__:";
 const BATCH_CASE_MARKER = "__SAI_CASE__:";
@@ -94,7 +101,7 @@ function buildDsaHelperFiles(methodSignature, code) {
       });
     }
   }
-  return helperFiles;
+  return { useDsaHelpers: false, helperFiles };
 }
 
 const FAST_PRIMITIVE_OR_ARRAY_TYPES = new Set([
@@ -742,374 +749,25 @@ export function generateLeetCodeHarness(methodSignature) {
 `
     : "";
 
+  const customNodeJsonBlock =
+    hasListNode || hasTreeNode || hasGraphNode
+      ? `
+    private static String __customNodeToJson(Object obj) {
+${hasListNode ? "        if (obj instanceof ListNode) return toJsonListNode((ListNode) obj);\n" : ""}${hasTreeNode ? "        if (obj instanceof TreeNode) return toJsonTreeNode((TreeNode) obj);\n" : ""}${hasGraphNode ? "        if (obj instanceof Node) return toJsonGraphNode((Node) obj);\n" : ""}        return null;
+    }
+
+    public static String toJsonAny(Object obj) {
+        return __SummaCodec.toJsonAny(obj, Main::__customNodeToJson);
+    }
+`
+      : "";
+
   return `import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-public class Main {
-    private static String readLineRequired(BufferedReader br) throws IOException {
-        String line = br.readLine();
-        return line == null ? "" : line.trim();
-    }
-
-    private static String decodeB64(String b64) {
-        if (b64 == null || b64.isEmpty()) return "";
-        return new String(Base64.getDecoder().decode(b64), StandardCharsets.UTF_8);
-    }
-
-    private static int[] readIntArray(BufferedReader br) throws IOException {
-        int len = Integer.parseInt(readLineRequired(br));
-        String line = br.readLine();
-        if (len == 0) return new int[0];
-        String[] parts = line == null ? new String[0] : line.trim().split("\\\\s+");
-        int[] arr = new int[len];
-        for (int i = 0; i < len && i < parts.length; i++) {
-            if (!parts[i].isEmpty()) arr[i] = Integer.parseInt(parts[i]);
-        }
-        return arr;
-    }
-
-    private static long[] readLongArray(BufferedReader br) throws IOException {
-        int len = Integer.parseInt(readLineRequired(br));
-        String line = br.readLine();
-        if (len == 0) return new long[0];
-        String[] parts = line == null ? new String[0] : line.trim().split("\\\\s+");
-        long[] arr = new long[len];
-        for (int i = 0; i < len && i < parts.length; i++) {
-            if (!parts[i].isEmpty()) arr[i] = Long.parseLong(parts[i]);
-        }
-        return arr;
-    }
-
-    private static double[] readDoubleArray(BufferedReader br) throws IOException {
-        int len = Integer.parseInt(readLineRequired(br));
-        String line = br.readLine();
-        if (len == 0) return new double[0];
-        String[] parts = line == null ? new String[0] : line.trim().split("\\\\s+");
-        double[] arr = new double[len];
-        for (int i = 0; i < len && i < parts.length; i++) {
-            if (!parts[i].isEmpty()) arr[i] = Double.parseDouble(parts[i]);
-        }
-        return arr;
-    }
-
-    private static String[] readStringArray(BufferedReader br) throws IOException {
-        int len = Integer.parseInt(readLineRequired(br));
-        String[] arr = new String[len];
-        for (int i = 0; i < len; i++) {
-            arr[i] = decodeB64(readLineRequired(br));
-        }
-        return arr;
-    }
-
-    private static int[][] readIntMatrix(BufferedReader br) throws IOException {
-        int rows = Integer.parseInt(readLineRequired(br));
-        int[][] matrix = new int[rows][];
-        for (int r = 0; r < rows; r++) {
-            matrix[r] = readIntArray(br);
-        }
-        return matrix;
-    }
-
-    private static String toJsonString(String s) {
-        if (s == null) return "null";
-        StringBuilder sb = new StringBuilder("\\"");
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '\\\\': sb.append("\\\\\\\\"); break;
-                case '"': sb.append("\\\\\\""); break;
-                case '\\n': sb.append("\\\\n"); break;
-                case '\\r': sb.append("\\\\r"); break;
-                case '\\t': sb.append("\\\\t"); break;
-                default: sb.append(c);
-            }
-        }
-        sb.append('"');
-        return sb.toString();
-    }
-
-    private static String toJsonIntArray(int[] arr) {
-        if (arr == null) return "null";
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < arr.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(arr[i]);
-        }
-        return sb.append("]").toString();
-    }
-
-    private static String toJsonLongArray(long[] arr) {
-        if (arr == null) return "null";
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < arr.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(arr[i]);
-        }
-        return sb.append("]").toString();
-    }
-
-    private static String toJsonDoubleArray(double[] arr) {
-        if (arr == null) return "null";
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < arr.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(arr[i]);
-        }
-        return sb.append("]").toString();
-    }
-
-    private static String toJsonStringArray(String[] arr) {
-        if (arr == null) return "null";
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < arr.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(toJsonString(arr[i]));
-        }
-        return sb.append("]").toString();
-    }
-
-    private static String toJsonIntMatrix(int[][] matrix) {
-        if (matrix == null) return "null";
-        StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < matrix.length; i++) {
-            if (i > 0) sb.append(",");
-            sb.append(toJsonIntArray(matrix[i]));
-        }
-        return sb.append("]").toString();
-    }
-
-    private static Object readJsonValue(BufferedReader br) throws IOException {
-        String rawJson = decodeB64(readLineRequired(br));
-        if (rawJson == null || rawJson.trim().isEmpty()) return null;
-        return new MiniJsonParser(rawJson).parseValue();
-    }
-
-    private static int __toInt(Object val) {
-        if (val == null) return 0;
-        if (val instanceof Number) return ((Number) val).intValue();
-        return Integer.parseInt(String.valueOf(val));
-    }
-
-    private static long __toLong(Object val) {
-        if (val == null) return 0L;
-        if (val instanceof Number) return ((Number) val).longValue();
-        return Long.parseLong(String.valueOf(val));
-    }
-
-    private static double __toDouble(Object val) {
-        if (val == null) return 0.0;
-        if (val instanceof Number) return ((Number) val).doubleValue();
-        return Double.parseDouble(String.valueOf(val));
-    }
-
-    private static float __toFloat(Object val) {
-        if (val == null) return 0.0f;
-        if (val instanceof Number) return ((Number) val).floatValue();
-        return Float.parseFloat(String.valueOf(val));
-    }
-
-    private static short __toShort(Object val) {
-        if (val == null) return (short) 0;
-        if (val instanceof Number) return ((Number) val).shortValue();
-        return Short.parseShort(String.valueOf(val));
-    }
-
-    private static byte __toByte(Object val) {
-        if (val == null) return (byte) 0;
-        if (val instanceof Number) return ((Number) val).byteValue();
-        return Byte.parseByte(String.valueOf(val));
-    }
-
-    private static boolean __toBool(Object val) {
-        if (val == null) return false;
-        if (val instanceof Boolean) return (Boolean) val;
-        return Boolean.parseBoolean(String.valueOf(val));
-    }
-
-    private static char __toChar(Object val) {
-        if (val == null) return '\\0';
-        if (val instanceof Character) return (Character) val;
-        if (val instanceof Number) return (char) ((Number) val).intValue();
-        String s = String.valueOf(val);
-        return s.isEmpty() ? '\\0' : s.charAt(0);
-    }
-
-    private static String toJsonSortedIntSet(Set<Integer> set) {
-        if (set == null) return "null";
-        List<Integer> sorted = new ArrayList<>(set);
-        sorted.sort(Comparator.nullsFirst(Integer::compareTo));
-        return toJsonAny(sorted);
-    }
-
-    private static String toJsonSortedStringSet(Set<String> set) {
-        if (set == null) return "null";
-        List<String> sorted = new ArrayList<>(set);
-        sorted.sort(Comparator.nullsFirst(String::compareTo));
-        return toJsonAny(sorted);
-    }
-
-    private static String toJsonAny(Object obj) {
-        if (obj == null) return "null";
-        if (obj instanceof Boolean || obj instanceof Number) return String.valueOf(obj);
-        if (obj instanceof Character) return toJsonString(String.valueOf(obj));
-        if (obj instanceof String) return toJsonString((String) obj);
-${hasListNode ? "        if (obj instanceof ListNode) return toJsonListNode((ListNode) obj);\n" : ""}${hasTreeNode ? "        if (obj instanceof TreeNode) return toJsonTreeNode((TreeNode) obj);\n" : ""}${hasGraphNode ? "        if (obj instanceof Node) return toJsonGraphNode((Node) obj);\n" : ""}        if (obj.getClass().isArray()) {
-            int len = java.lang.reflect.Array.getLength(obj);
-            StringBuilder sb = new StringBuilder("[");
-            for (int i = 0; i < len; i++) {
-                if (i > 0) sb.append(",");
-                sb.append(toJsonAny(java.lang.reflect.Array.get(obj, i)));
-            }
-            return sb.append("]").toString();
-        }
-        if (obj instanceof Collection) {
-            StringBuilder sb = new StringBuilder("[");
-            boolean first = true;
-            for (Object item : (Collection<?>) obj) {
-                if (!first) sb.append(",");
-                sb.append(toJsonAny(item));
-                first = false;
-            }
-            return sb.append("]").toString();
-        }
-        if (obj instanceof Map) {
-            Map<?, ?> rawMap = (Map<?, ?>) obj;
-            List<Map.Entry<?, ?>> entries = new ArrayList<>(rawMap.entrySet());
-            entries.sort((a, b) -> {
-                Object ka = a.getKey();
-                Object kb = b.getKey();
-                if (ka instanceof Integer && kb instanceof Integer) {
-                    return Integer.compare((Integer) ka, (Integer) kb);
-                }
-                return String.valueOf(ka).compareTo(String.valueOf(kb));
-            });
-            StringBuilder sb = new StringBuilder("{");
-            boolean first = true;
-            for (Map.Entry<?, ?> e : entries) {
-                if (!first) sb.append(",");
-                sb.append(toJsonString(String.valueOf(e.getKey()))).append(":").append(toJsonAny(e.getValue()));
-                first = false;
-            }
-            return sb.append("}").toString();
-        }
-        return toJsonString(String.valueOf(obj));
-    }
-
-    private static final class MiniJsonParser {
-        private final String s;
-        private int pos = 0;
-
-        MiniJsonParser(String s) {
-            this.s = s;
-        }
-
-        private void skipWs() {
-            while (pos < s.length() && Character.isWhitespace(s.charAt(pos))) pos++;
-        }
-
-        Object parseValue() {
-            skipWs();
-            if (pos >= s.length()) return null;
-            char c = s.charAt(pos);
-            if (c == '{') return parseObject();
-            if (c == '[') return parseArray();
-            if (c == '"') return parseString();
-            if (c == 't' && s.startsWith("true", pos)) { pos += 4; return Boolean.TRUE; }
-            if (c == 'f' && s.startsWith("false", pos)) { pos += 5; return Boolean.FALSE; }
-            if (c == 'n' && s.startsWith("null", pos)) { pos += 4; return null; }
-            return parseNumber();
-        }
-
-        private List<Object> parseArray() {
-            List<Object> list = new ArrayList<>();
-            pos++; // '['
-            skipWs();
-            if (pos < s.length() && s.charAt(pos) == ']') { pos++; return list; }
-            while (pos < s.length()) {
-                list.add(parseValue());
-                skipWs();
-                if (pos < s.length() && s.charAt(pos) == ',') { pos++; continue; }
-                if (pos < s.length() && s.charAt(pos) == ']') { pos++; break; }
-                break;
-            }
-            return list;
-        }
-
-        private Map<String, Object> parseObject() {
-            Map<String, Object> map = new LinkedHashMap<>();
-            pos++; // '{'
-            skipWs();
-            if (pos < s.length() && s.charAt(pos) == '}') { pos++; return map; }
-            while (pos < s.length()) {
-                skipWs();
-                String key = parseString();
-                skipWs();
-                if (pos < s.length() && s.charAt(pos) == ':') pos++;
-                Object val = parseValue();
-                map.put(key, val);
-                skipWs();
-                if (pos < s.length() && s.charAt(pos) == ',') { pos++; continue; }
-                if (pos < s.length() && s.charAt(pos) == '}') { pos++; break; }
-                break;
-            }
-            return map;
-        }
-
-        private String parseString() {
-            StringBuilder sb = new StringBuilder();
-            if (pos < s.length() && s.charAt(pos) == '"') pos++;
-            while (pos < s.length()) {
-                char c = s.charAt(pos++);
-                if (c == '"') break;
-                if (c == '\\\\' && pos < s.length()) {
-                    char esc = s.charAt(pos++);
-                    switch (esc) {
-                        case '"': sb.append('"'); break;
-                        case '\\\\': sb.append('\\\\'); break;
-                        case '/': sb.append('/'); break;
-                        case 'b': sb.append('\\b'); break;
-                        case 'f': sb.append('\\f'); break;
-                        case 'n': sb.append('\\n'); break;
-                        case 'r': sb.append('\\r'); break;
-                        case 't': sb.append('\\t'); break;
-                        case 'u':
-                            if (pos + 4 <= s.length()) {
-                                sb.append((char) Integer.parseInt(s.substring(pos, pos + 4), 16));
-                                pos += 4;
-                            }
-                            break;
-                        default: sb.append(esc);
-                    }
-                } else {
-                    sb.append(c);
-                }
-            }
-            return sb.toString();
-        }
-
-        private Number parseNumber() {
-            int start = pos;
-            if (pos < s.length() && s.charAt(pos) == '-') pos++;
-            while (pos < s.length() && Character.isDigit(s.charAt(pos))) pos++;
-            boolean isFloat = false;
-            if (pos < s.length() && s.charAt(pos) == '.') {
-                isFloat = true;
-                pos++;
-                while (pos < s.length() && Character.isDigit(s.charAt(pos))) pos++;
-            }
-            if (pos < s.length() && (s.charAt(pos) == 'e' || s.charAt(pos) == 'E')) {
-                isFloat = true;
-                pos++;
-                if (pos < s.length() && (s.charAt(pos) == '+' || s.charAt(pos) == '-')) pos++;
-                while (pos < s.length() && Character.isDigit(s.charAt(pos))) pos++;
-            }
-            String numStr = s.substring(start, pos);
-            if (isFloat) return Double.parseDouble(numStr);
-            return Long.parseLong(numStr);
-        }
-    }
-${listNodeMethods}${treeNodeMethods}${graphNodeMethods}${converterBuilder.getJavaMethodsText()}
+public class Main extends __SummaCodec {
+${listNodeMethods}${treeNodeMethods}${graphNodeMethods}${customNodeJsonBlock}${converterBuilder.getJavaMethodsText()}
 
     public static void main(String[] args) throws Exception {
         BufferedReader br = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -1254,6 +912,247 @@ export function formatValue(val) {
   return JSON.stringify(val);
 }
 
+const REF_OUTPUT_CACHE = new Map();
+const MAX_REF_CACHE = 500;
+const SESSION_REF_KEY = "sai_ref_output_cache_v1";
+const IN_FLIGHT_PRECOMPUTE = new Map(); // cacheKey -> Promise<number>
+
+function loadPersistedRefCache() {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    const raw = sessionStorage.getItem(SESSION_REF_KEY);
+    if (!raw) return;
+    const entries = JSON.parse(raw);
+    if (Array.isArray(entries)) {
+      entries.slice(-MAX_REF_CACHE).forEach(([k, v]) => {
+        if (k && v !== undefined && v !== null) REF_OUTPUT_CACHE.set(k, v);
+      });
+    }
+  } catch {
+    // Ignore storage read limits
+  }
+}
+loadPersistedRefCache();
+
+function persistRefCacheSoon() {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    const tail = Array.from(REF_OUTPUT_CACHE.entries()).slice(-300);
+    sessionStorage.setItem(SESSION_REF_KEY, JSON.stringify(tail));
+  } catch {
+    // Ignore quota exceeded
+  }
+}
+
+function makeRefCacheKey(methodSignature, referenceSolution, tcInput) {
+  const sigStr = JSON.stringify({
+    cls: methodSignature?.className || "Solution",
+    fn: methodSignature?.methodName || "",
+    ret: methodSignature?.returnType || "int",
+    params: methodSignature?.params || [],
+  });
+  const refHash = computeFilesHash([{ filename: "Ref.java", content: referenceSolution }], true);
+  return `${sigStr}::${refHash}::${JSON.stringify(tcInput ?? {})}`;
+}
+
+function rememberRefOutput(key, value) {
+  if (!key || value === undefined || value === null) return;
+  if (REF_OUTPUT_CACHE.has(key)) REF_OUTPUT_CACHE.delete(key);
+  REF_OUTPUT_CACHE.set(key, value);
+  if (REF_OUTPUT_CACHE.size > MAX_REF_CACHE) {
+    const oldest = REF_OUTPUT_CACHE.keys().next().value;
+    REF_OUTPUT_CACHE.delete(oldest);
+  }
+}
+
+function buildLeetCodeFilesOrError(code, methodSignature, totalCount) {
+  if (/\bpublic\s+class\s+Main\b/.test(code)) {
+    return {
+      errorResult: {
+        overallStatus: "Compilation Error",
+        mode: "solution",
+        compileResult: {
+          success: false,
+          diagnostics: [
+            {
+              file: "Solution.java",
+              line: 1,
+              severity: "error",
+              message:
+                "In LeetCode Solution mode, define 'class Solution' without 'public class Main' (or switch to Standard Main mode).",
+              details: [],
+            },
+          ],
+          rawOutput:
+            "Solution.java:1: error: In LeetCode Solution mode, define 'class Solution' without 'public class Main' (or switch to Standard Java Main mode).",
+          compileTimeMs: 0,
+        },
+        testResults: [],
+        passedCount: 0,
+        totalCount,
+        stdout: "",
+        stderr: "",
+        errorMessage:
+          "Define 'class Solution' in LeetCode mode, or switch to Standard Java (Main) mode.",
+        stackTrace: "",
+        totalDurationMs: 0,
+      },
+    };
+  }
+
+  let harnessCode;
+  try {
+    harnessCode = generateLeetCodeHarness(methodSignature);
+  } catch (err) {
+    return {
+      errorResult: {
+        overallStatus: "Runtime Error",
+        mode: "solution",
+        compileResult: { success: true, diagnostics: [], rawOutput: "", compileTimeMs: 0 },
+        testResults: [],
+        passedCount: 0,
+        totalCount,
+        stdout: "",
+        stderr: "",
+        errorMessage: err.message,
+        stackTrace: "",
+        totalDurationMs: 0,
+      },
+    };
+  }
+
+  const { useDsaHelpers, helperFiles } = buildDsaHelperFiles(methodSignature, code);
+  return {
+    useDsaHelpers,
+    files: [
+      ...helperFiles,
+      { filename: "Solution.java", content: code },
+      { filename: "Main.java", content: harnessCode },
+    ],
+  };
+}
+
+function gradeLeetCodeBatch(testCases, extractedBatch, execSummary, methodSignature, compileResult) {
+  const testResults = [];
+  let passedCount = 0;
+  let overallStatus = "Accepted (Local Practice)";
+  let firstError = "";
+  let firstStack = "";
+  let firstStdout = "";
+  const firstStderr = execSummary.stderr || "";
+
+  if (!execSummary.success) {
+    firstError = execSummary.errorMessage;
+    firstStack = execSummary.stackTrace;
+    if (execSummary.timedOut) overallStatus = "Time Limit Exceeded";
+    else if (execSummary.aborted) overallStatus = "Stopped";
+    else overallStatus = execSummary.status;
+  }
+
+  for (let i = 0; i < testCases.length; i++) {
+    const tc = testCases[i];
+    const entry = extractedBatch[i];
+    if (i === 0 && entry) {
+      firstStdout = entry.cleanStdout;
+    }
+
+    if (!entry) {
+      if (overallStatus === "Accepted (Local Practice)") {
+        overallStatus = execSummary.status || "Runtime Error";
+      }
+      testResults.push({
+        index: i + 1,
+        label: tc.label || `Test Case ${i + 1}`,
+        is_sample: tc.is_sample !== false,
+        passed: false,
+        status: execSummary.status || "Error",
+        inputDisplay: JSON.stringify(tc.input),
+        expectedDisplay: formatValue(tc.expected),
+        actualDisplay: "—",
+        actualValue: null,
+        stdout: "",
+        stderr: firstStderr,
+        errorMessage: execSummary.errorMessage || "Execution did not finish for this testcase.",
+        stackTrace: execSummary.stackTrace || "",
+        durationMs: Math.round((execSummary.durationMs || 0) / Math.max(1, testCases.length)),
+      });
+      continue;
+    }
+
+    if (entry.runtimeError) {
+      if (!firstError) firstError = entry.runtimeError;
+      if (overallStatus === "Accepted (Local Practice)") {
+        overallStatus = "Runtime Error";
+      }
+      testResults.push({
+        index: i + 1,
+        label: tc.label || `Test Case ${i + 1}`,
+        is_sample: tc.is_sample !== false,
+        passed: false,
+        status: "Runtime Error",
+        inputDisplay: JSON.stringify(tc.input),
+        expectedDisplay: formatValue(tc.expected),
+        actualDisplay: "—",
+        actualValue: null,
+        stdout: entry.cleanStdout,
+        stderr: firstStderr,
+        errorMessage: entry.runtimeError,
+        stackTrace: "",
+        durationMs: Math.round((execSummary.durationMs || 0) / Math.max(1, testCases.length)),
+      });
+      continue;
+    }
+
+    const passed =
+      entry.hasResult &&
+      compareOutputs(
+        entry.parsed,
+        tc.expected,
+        methodSignature.comparison || "exact",
+        methodSignature.returnType || ""
+      );
+
+    if (passed) {
+      passedCount++;
+    } else if (overallStatus === "Accepted (Local Practice)") {
+      overallStatus = "Wrong Answer";
+    }
+
+    testResults.push({
+      index: i + 1,
+      label: tc.label || `Test Case ${i + 1}`,
+      is_sample: tc.is_sample !== false,
+      passed,
+      status: passed ? "Passed" : "Failed",
+      inputDisplay: JSON.stringify(tc.input),
+      expectedDisplay: formatValue(tc.expected),
+      actualDisplay: entry.hasResult ? formatValue(entry.parsed) : "(no return value)",
+      actualValue: entry.hasResult ? entry.parsed : null,
+      stdout: entry.cleanStdout,
+      stderr: firstStderr,
+      errorMessage: passed
+        ? ""
+        : `Expected ${formatValue(tc.expected)}, got ${entry.hasResult ? formatValue(entry.parsed) : "nothing"}.`,
+      stackTrace: "",
+      durationMs: Math.round((execSummary.durationMs || 0) / Math.max(1, testCases.length)),
+    });
+  }
+
+  return {
+    overallStatus,
+    mode: "solution",
+    compileResult,
+    testResults,
+    passedCount,
+    totalCount: testCases.length,
+    stdout: firstStdout,
+    stderr: firstStderr,
+    errorMessage: firstError,
+    stackTrace: firstStack,
+    totalDurationMs: (compileResult.compileTimeMs || 0) + (execSummary.durationMs || 0),
+  };
+}
+
 /**
  * Run Java 17 code in Standard Mode (Main class) with optional custom stdin or test cases.
  */
@@ -1265,7 +1164,48 @@ export async function runStandardJava({
   timeoutMs = 8000,
   onStream = null,
 }) {
-  const compileResult = await compileJava([{ filename: "Main.java", content: code }]);
+  const files = [{ filename: "Main.java", content: code }];
+
+  if (useCustomStdinOnly || testCases.length === 0) {
+    const { compileResult, execResult } = await compileAndExecuteJava({
+      files,
+      useDsaHelpers: false,
+      mainClass: "Main",
+      stdin: customStdin,
+      timeoutMs: Math.max(timeoutMs, 20000),
+      onStream,
+    });
+    if (!compileResult.success) {
+      return {
+        overallStatus: "Compilation Error",
+        mode: "main",
+        compileResult,
+        testResults: [],
+        passedCount: 0,
+        totalCount: testCases.length,
+        stdout: "",
+        stderr: "",
+        errorMessage: compileResult.rawOutput,
+        stackTrace: "",
+        totalDurationMs: compileResult.compileTimeMs,
+      };
+    }
+    return {
+      overallStatus: execResult.success ? "Executed" : execResult.status,
+      mode: "main",
+      compileResult,
+      testResults: [],
+      passedCount: execResult.success ? 1 : 0,
+      totalCount: 0,
+      stdout: execResult.stdout,
+      stderr: execResult.stderr,
+      errorMessage: execResult.errorMessage,
+      stackTrace: execResult.stackTrace,
+      totalDurationMs: compileResult.compileTimeMs + execResult.durationMs,
+    };
+  }
+
+  const compileResult = await compileJava(files, { useDsaHelpers: false });
   if (!compileResult.success) {
     return {
       overallStatus: "Compilation Error",
@@ -1279,28 +1219,6 @@ export async function runStandardJava({
       errorMessage: compileResult.rawOutput,
       stackTrace: "",
       totalDurationMs: compileResult.compileTimeMs,
-    };
-  }
-
-  if (useCustomStdinOnly || testCases.length === 0) {
-    const exec = await executeJava({
-      mainClass: "Main",
-      stdin: customStdin,
-      timeoutMs,
-      onStream,
-    });
-    return {
-      overallStatus: exec.success ? "Executed" : exec.status,
-      mode: "main",
-      compileResult,
-      testResults: [],
-      passedCount: exec.success ? 1 : 0,
-      totalCount: 0,
-      stdout: exec.stdout,
-      stderr: exec.stderr,
-      errorMessage: exec.errorMessage,
-      stackTrace: exec.stackTrace,
-      totalDurationMs: compileResult.compileTimeMs + exec.durationMs,
     };
   }
 
@@ -1318,6 +1236,8 @@ export async function runStandardJava({
     const exec = await executeJava({
       mainClass: "Main",
       stdin: tc.stdin ?? "",
+      bundle: compileResult.bundle,
+      useDsaHelpers: false,
       timeoutMs,
     });
     totalExecMs += exec.durationMs;
@@ -1397,6 +1317,7 @@ export async function runStandardJava({
 
 /**
  * Run LeetCode-style class Solution against structured test cases.
+ * Uses cached bytecode, single-turn compile+execute, and multi-worker parallel sharding for large suites.
  */
 export async function runLeetCodeSolution({
   code,
@@ -1405,55 +1326,137 @@ export async function runLeetCodeSolution({
   timeoutMs = 8000,
   onProgress = null,
 }) {
-  if (/\bpublic\s+class\s+Main\b/.test(code)) {
-    return {
-      overallStatus: "Compilation Error",
-      mode: "solution",
-      compileResult: {
-        success: false,
-        diagnostics: [
-          {
-            file: "Solution.java",
-            line: 1,
-            severity: "error",
-            message:
-              "In LeetCode Solution mode, define 'class Solution' without 'public class Main' (or switch to Standard Main mode).",
-            details: [],
-          },
-        ],
-        rawOutput:
-          "Solution.java:1: error: In LeetCode Solution mode, define 'class Solution' without 'public class Main' (or switch to Standard Java Main mode).",
-        compileTimeMs: 0,
-      },
-      testResults: [],
-      passedCount: 0,
-      totalCount: testCases.length,
-      stdout: "",
-      stderr: "",
-      errorMessage:
-        "Define 'class Solution' in LeetCode mode, or switch to Standard Java (Main) mode.",
-      stackTrace: "",
-      totalDurationMs: 0,
-    };
+  const prep = buildLeetCodeFilesOrError(code, methodSignature, testCases.length);
+  if (prep.errorResult) {
+    return prep.errorResult;
   }
 
-  let harnessCode;
-  try {
-    harnessCode = generateLeetCodeHarness(methodSignature);
-  } catch (err) {
-    return {
-      overallStatus: "Runtime Error",
-      mode: "solution",
-      compileResult: { success: true, diagnostics: [], rawOutput: "", compileTimeMs: 0 },
-      testResults: [],
+  const { files, useDsaHelpers } = prep;
+  const buildHash = computeFilesHash(files, useDsaHelpers);
+  const hasCachedBuild = Boolean(getCachedCompileBundle(buildHash));
+
+  const idleWorkersCount = cheerpjRuntime.getIdleReadySlots().length;
+  const shouldShardParallel = testCases.length >= 16 && idleWorkersCount >= 2;
+
+  if (shouldShardParallel) {
+    onProgress?.({
+      phase: "compiling",
+      current: 0,
+      total: testCases.length,
       passedCount: 0,
-      totalCount: testCases.length,
-      stdout: "",
-      stderr: "",
-      errorMessage: err.message,
-      stackTrace: "",
-      totalDurationMs: 0,
-    };
+      message: hasCachedBuild
+        ? `Using cached bytecode for ${idleWorkersCount}-thread parallel run...`
+        : "Compiling Java once for multi-thread parallel execution...",
+    });
+
+    const compileResult = await compileJava(files, { useDsaHelpers });
+    if (!compileResult.success) {
+      return {
+        overallStatus: "Compilation Error",
+        mode: "solution",
+        compileResult,
+        testResults: [],
+        passedCount: 0,
+        totalCount: testCases.length,
+        stdout: "",
+        stderr: "",
+        errorMessage: compileResult.rawOutput,
+        stackTrace: "",
+        totalDurationMs: compileResult.compileTimeMs,
+      };
+    }
+
+    if (compileResult.bundle) {
+      const shardCount = Math.min(idleWorkersCount, 3, testCases.length);
+      const chunkSize = Math.ceil(testCases.length / shardCount);
+      const chunks = [];
+      for (let i = 0; i < testCases.length; i += chunkSize) {
+        chunks.push(testCases.slice(i, i + chunkSize));
+      }
+
+      onProgress?.({
+        phase: "running",
+        current: 1,
+        total: testCases.length,
+        passedCount: 0,
+        message: `Running ${testCases.length} testcases across ${chunks.length} parallel threads...`,
+      });
+
+      const params = methodSignature.params || [];
+      const stdinList = chunks.map((c) => encodeBatchHarnessInput(c, params));
+      const shardBuffers = chunks.map(() => "");
+      let seenCases = 0;
+
+      const shardExecs = await executeParallelBundleShards({
+        bundle: compileResult.bundle,
+        useDsaHelpers,
+        mainClass: "Main",
+        stdinList,
+        timeoutMs: Math.max(timeoutMs, 20000 + chunkSize * 500),
+        onShardStream: (shardIdx, stream, chunk) => {
+          if (stream !== "stdout" || !chunk) return;
+          shardBuffers[shardIdx] += chunk;
+          const lines = shardBuffers[shardIdx].split(/\r?\n/);
+          shardBuffers[shardIdx] = lines.pop() || "";
+          for (const line of lines) {
+            if (line.startsWith(BATCH_CASE_MARKER)) {
+              seenCases += 1;
+              onProgress?.({
+                phase: "running",
+                current: Math.min(testCases.length, seenCases + 1),
+                total: testCases.length,
+                passedCount: 0,
+                message: `Parallel execution: ${seenCases} / ${testCases.length} testcase(s)...`,
+              });
+            }
+          }
+        },
+      });
+
+      const combinedExtracted = [];
+      let allSuccess = true;
+      let combinedStderr = "";
+      let firstErr = "";
+      let firstStack = "";
+      let maxDuration = 0;
+      let anyTimedOut = false;
+      let anyAborted = false;
+      let fallbackStatus = "Success";
+
+      shardExecs.forEach((ex, idx) => {
+        const sub = extractBatchHarnessResults(ex.stdout, chunks[idx].length);
+        combinedExtracted.push(...sub);
+        maxDuration = Math.max(maxDuration, ex.durationMs || 0);
+        if (ex.stderr) combinedStderr += (combinedStderr ? "\n" : "") + ex.stderr;
+        if (!ex.success) {
+          allSuccess = false;
+          if (!firstErr) {
+            firstErr = ex.errorMessage;
+            firstStack = ex.stackTrace;
+            fallbackStatus = ex.status;
+          }
+          if (ex.timedOut) anyTimedOut = true;
+          if (ex.aborted) anyAborted = true;
+        }
+      });
+
+      return gradeLeetCodeBatch(
+        testCases,
+        combinedExtracted,
+        {
+          success: allSuccess,
+          status: fallbackStatus,
+          timedOut: anyTimedOut,
+          aborted: anyAborted,
+          errorMessage: firstErr,
+          stackTrace: firstStack,
+          stderr: combinedStderr,
+          durationMs: maxDuration,
+        },
+        methodSignature,
+        compileResult
+      );
+    }
   }
 
   onProgress?.({
@@ -1461,18 +1464,57 @@ export async function runLeetCodeSolution({
     current: 0,
     total: testCases.length,
     passedCount: 0,
-    message: "Compiling Java source...",
+    message: hasCachedBuild
+      ? "Running cached Java bytecode..."
+      : "Compiling & running Java source in memory...",
   });
 
-  const helperFiles = buildDsaHelperFiles(methodSignature, code);
-  const compileResult = await compileJava([
-    ...helperFiles,
-    { filename: "Solution.java", content: code },
-    { filename: "Main.java", content: harnessCode },
-  ]);
+  let streamBuffer = "";
+  let seenCases = 0;
+  let announcedRunning = hasCachedBuild;
+  const batchStdin = encodeBatchHarnessInput(testCases, methodSignature.params || []);
+  const batchTimeoutMs = Math.max(
+    timeoutMs,
+    (hasCachedBuild ? 20000 : 45000) + testCases.length * 450
+  );
+
+  const { compileResult, execResult } = await compileAndExecuteJava({
+    files,
+    useDsaHelpers,
+    mainClass: "Main",
+    stdin: batchStdin,
+    timeoutMs: batchTimeoutMs,
+    onStream: (stream, chunk) => {
+      if (stream !== "stdout" || !chunk) return;
+      if (!announcedRunning) {
+        announcedRunning = true;
+        onProgress?.({
+          phase: "running",
+          current: 1,
+          total: testCases.length,
+          passedCount: 0,
+          message: `Executing ${testCases.length} testcase(s)...`,
+        });
+      }
+      streamBuffer += chunk;
+      const lines = streamBuffer.split(/\r?\n/);
+      streamBuffer = lines.pop() || "";
+      for (const line of lines) {
+        if (line.startsWith(BATCH_CASE_MARKER)) {
+          seenCases += 1;
+          onProgress?.({
+            phase: "running",
+            current: Math.min(testCases.length, seenCases + 1),
+            total: testCases.length,
+            passedCount: 0,
+            message: `Executed ${seenCases} of ${testCases.length} testcase(s)...`,
+          });
+        }
+      }
+    },
+  });
 
   if (!compileResult.success) {
-    // Filter out internal Main.java lines if Solution.java failed, while keeping helpful messages
     return {
       overallStatus: "Compilation Error",
       mode: "solution",
@@ -1488,168 +1530,100 @@ export async function runLeetCodeSolution({
     };
   }
 
-  const testResults = [];
-  let passedCount = 0;
-  let overallStatus = "Accepted (Local Practice)";
-  let firstError = "";
-  let firstStack = "";
-  let firstStdout = "";
-  let firstStderr = "";
-
-  onProgress?.({
-    phase: "running",
-    current: testCases.length > 0 ? 1 : 0,
-    total: testCases.length,
-    passedCount: 0,
-    message: `Executing ${testCases.length} testcase(s) in single JVM batch...`,
-  });
-
-  let streamBuffer = "";
-  let seenCases = 0;
-  const batchStdin = encodeBatchHarnessInput(testCases, methodSignature.params || []);
-  const batchTimeoutMs = Math.max(timeoutMs, 15000 + testCases.length * 400);
-
-  const exec = await executeJava({
-    mainClass: "Main",
-    stdin: batchStdin,
-    timeoutMs: batchTimeoutMs,
-    onStream: (stream, chunk) => {
-      if (stream !== "stdout" || !chunk) return;
-      streamBuffer += chunk;
-      const lines = streamBuffer.split(/\r?\n/);
-      streamBuffer = lines.pop() || "";
-      for (const line of lines) {
-        if (line.startsWith(BATCH_CASE_MARKER)) {
-          seenCases += 1;
-          onProgress?.({
-            phase: "running",
-            current: Math.min(testCases.length, seenCases + 1),
-            total: testCases.length,
-            passedCount,
-            message: `Executed ${seenCases} of ${testCases.length} testcase(s)...`,
-          });
-        }
-      }
-    },
-  });
-
-  const extractedBatch = extractBatchHarnessResults(exec.stdout, testCases.length);
-  firstStderr = exec.stderr;
-  if (!exec.success) {
-    firstError = exec.errorMessage;
-    firstStack = exec.stackTrace;
-    if (exec.timedOut) overallStatus = "Time Limit Exceeded";
-    else if (exec.aborted) overallStatus = "Stopped";
-    else overallStatus = exec.status;
-  }
-
-  for (let i = 0; i < testCases.length; i++) {
-    const tc = testCases[i];
-    const entry = extractedBatch[i];
-    if (i === 0 && entry) {
-      firstStdout = entry.cleanStdout;
-    }
-
-    if (!entry) {
-      if (overallStatus === "Accepted (Local Practice)") {
-        overallStatus = exec.status || "Runtime Error";
-      }
-      testResults.push({
-        index: i + 1,
-        label: tc.label || `Test Case ${i + 1}`,
-        is_sample: tc.is_sample !== false,
-        passed: false,
-        status: exec.status || "Error",
-        inputDisplay: JSON.stringify(tc.input),
-        expectedDisplay: formatValue(tc.expected),
-        actualDisplay: "—",
-        actualValue: null,
-        stdout: "",
-        stderr: exec.stderr,
-        errorMessage: exec.errorMessage || "Execution did not finish for this testcase.",
-        stackTrace: exec.stackTrace,
-        durationMs: Math.round((exec.durationMs || 0) / Math.max(1, testCases.length)),
-      });
-      continue;
-    }
-
-    if (entry.runtimeError) {
-      if (!firstError) firstError = entry.runtimeError;
-      if (overallStatus === "Accepted (Local Practice)") {
-        overallStatus = "Runtime Error";
-      }
-      testResults.push({
-        index: i + 1,
-        label: tc.label || `Test Case ${i + 1}`,
-        is_sample: tc.is_sample !== false,
-        passed: false,
-        status: "Runtime Error",
-        inputDisplay: JSON.stringify(tc.input),
-        expectedDisplay: formatValue(tc.expected),
-        actualDisplay: "—",
-        actualValue: null,
-        stdout: entry.cleanStdout,
-        stderr: exec.stderr,
-        errorMessage: entry.runtimeError,
-        stackTrace: "",
-        durationMs: Math.round((exec.durationMs || 0) / Math.max(1, testCases.length)),
-      });
-      continue;
-    }
-
-    const passed =
-      entry.hasResult &&
-      compareOutputs(
-        entry.parsed,
-        tc.expected,
-        methodSignature.comparison || "exact",
-        methodSignature.returnType || ""
-      );
-
-    if (passed) {
-      passedCount++;
-    } else if (overallStatus === "Accepted (Local Practice)") {
-      overallStatus = "Wrong Answer";
-    }
-
-    testResults.push({
-      index: i + 1,
-      label: tc.label || `Test Case ${i + 1}`,
-      is_sample: tc.is_sample !== false,
-      passed,
-      status: passed ? "Passed" : "Failed",
-      inputDisplay: JSON.stringify(tc.input),
-      expectedDisplay: formatValue(tc.expected),
-      actualDisplay: entry.hasResult ? formatValue(entry.parsed) : "(no return value)",
-      actualValue: entry.hasResult ? entry.parsed : null,
-      stdout: entry.cleanStdout,
-      stderr: exec.stderr,
-      errorMessage: passed
-        ? ""
-        : `Expected ${formatValue(tc.expected)}, got ${entry.hasResult ? formatValue(entry.parsed) : "nothing"}.`,
-      stackTrace: "",
-      durationMs: Math.round((exec.durationMs || 0) / Math.max(1, testCases.length)),
-    });
-  }
-
-  return {
-    overallStatus,
-    mode: "solution",
-    compileResult,
-    testResults,
-    passedCount,
-    totalCount: testCases.length,
-    stdout: firstStdout,
-    stderr: firstStderr,
-    errorMessage: firstError,
-    stackTrace: firstStack,
-    totalDurationMs: compileResult.compileTimeMs + (exec.durationMs || 0),
-  };
+  const extractedBatch = extractBatchHarnessResults(execResult.stdout, testCases.length);
+  return gradeLeetCodeBatch(testCases, extractedBatch, execResult, methodSignature, compileResult);
 }
 
 /**
- * Resolve any testcases missing an expected output (e.g. hidden testcases or custom inputs)
- * using the reference Java solution on the client, then execute and grade the student's code.
+ * Precompute missing hidden testcase expected outputs right after JVM loads
+ * (prefers spare background worker, or Worker 0 while idle), persisting in REF_OUTPUT_CACHE
+ * + sessionStorage and coalescing in-flight promises so Submit never recompiles Reference.
+ */
+export async function precomputeReferenceOutputs({
+  referenceSolution,
+  methodSignature,
+  testCases = [],
+  timeoutMs = 20000,
+}) {
+  if (!referenceSolution?.trim() || (methodSignature?.returnType || "int") === "void") {
+    return 0;
+  }
+  if (!cheerpjRuntime.isReady()) return 0;
+
+  const missingIndices = [];
+  const missingCases = [];
+  const pendingToAwait = new Set();
+
+  testCases.forEach((tc, idx) => {
+    const isEmpty = tc.expected === null || tc.expected === undefined || tc.expected === "";
+    if (!isEmpty) return;
+    const key = makeRefCacheKey(methodSignature, referenceSolution, tc.input);
+    if (REF_OUTPUT_CACHE.has(key)) return;
+    const existingPromise = IN_FLIGHT_PRECOMPUTE.get(key);
+    if (existingPromise) {
+      pendingToAwait.add(existingPromise);
+    } else {
+      missingIndices.push({ idx, key });
+      missingCases.push(tc);
+    }
+  });
+
+  if (missingCases.length === 0) {
+    if (pendingToAwait.size > 0) {
+      await Promise.all(Array.from(pendingToAwait));
+    }
+    return 0;
+  }
+
+  const prep = buildLeetCodeFilesOrError(referenceSolution, methodSignature, missingCases.length);
+  if (prep.errorResult) return 0;
+
+  const runPromise = (async () => {
+    const batchStdin = encodeBatchHarnessInput(missingCases, methodSignature.params || []);
+    const built = buildCompileOrBundlePayload({
+      files: prep.files,
+      useDsaHelpers: prep.useDsaHelpers,
+      mainClass: "Main",
+      stdin: batchStdin,
+    });
+
+    const msg = await cheerpjRuntime.runBackgroundSpareJob(built.payload, {
+      timeoutMs: Math.max(timeoutMs, (built.payload.type === "execute-bundle" ? 20000 : 45000) + missingCases.length * 450),
+    });
+    if (!msg) return 0;
+
+    const { compileResult, execResult } = parseWorkerRunMessage(
+      msg,
+      built.buildHash,
+      built.useDsaHelpers
+    );
+    if (!compileResult.success || !execResult) return 0;
+
+    const extracted = extractBatchHarnessResults(execResult.stdout, missingCases.length);
+    let stored = 0;
+    extracted.forEach((entry, rIdx) => {
+      if (entry?.hasResult && entry.parsed !== undefined && entry.parsed !== null) {
+        rememberRefOutput(missingIndices[rIdx].key, entry.parsed);
+        stored += 1;
+      }
+    });
+    if (stored > 0) persistRefCacheSoon();
+    return stored;
+  })().finally(() => {
+    missingIndices.forEach((m) => IN_FLIGHT_PRECOMPUTE.delete(m.key));
+  });
+
+  missingIndices.forEach((m) => IN_FLIGHT_PRECOMPUTE.set(m.key, runPromise));
+  if (pendingToAwait.size > 0) {
+    await Promise.all([runPromise, ...pendingToAwait]);
+    return 0;
+  }
+  return runPromise;
+}
+
+/**
+ * Resolve any testcases missing an expected output (using cache, coalesced background precompute,
+ * or parallel Dual-Worker execution for uncached/custom inputs) and grade Student code.
  */
 export async function runLeetCodeAgainstReference({
   code,
@@ -1660,46 +1634,243 @@ export async function runLeetCodeAgainstReference({
   onProgress = null,
 }) {
   const returnType = methodSignature?.returnType || "int";
-  const needsRefIndices = [];
-  const needsRefCases = [];
+  const resolvedCases = testCases.map((tc) => ({ ...tc }));
+  const pendingPrecomputes = new Map(); // promise -> list of { idx, cacheKey }
 
-  if (returnType !== "void") {
-    testCases.forEach((tc, idx) => {
+  if (returnType !== "void" && referenceSolution && referenceSolution.trim()) {
+    resolvedCases.forEach((tc, idx) => {
       if (tc.expected === null || tc.expected === undefined || tc.expected === "") {
-        needsRefIndices.push(idx);
-        needsRefCases.push(tc);
+        const cacheKey = makeRefCacheKey(methodSignature, referenceSolution, tc.input);
+        if (REF_OUTPUT_CACHE.has(cacheKey)) {
+          resolvedCases[idx] = { ...tc, expected: REF_OUTPUT_CACHE.get(cacheKey) };
+        } else if (IN_FLIGHT_PRECOMPUTE.has(cacheKey)) {
+          const p = IN_FLIGHT_PRECOMPUTE.get(cacheKey);
+          if (!pendingPrecomputes.has(p)) pendingPrecomputes.set(p, []);
+          pendingPrecomputes.get(p).push({ idx, cacheKey });
+        }
       }
     });
   }
 
-  let resolvedCases = testCases.map((tc) => ({ ...tc }));
-  if (needsRefCases.length > 0 && referenceSolution && referenceSolution.trim()) {
-    onProgress?.({
-      phase: "preparing",
-      current: 0,
-      total: testCases.length,
-      passedCount: 0,
-      message: `Preparing ${needsRefCases.length} testcase output(s)...`,
+  // If background precompute is currently finishing for any needed hidden cases,
+  // run Student code right now while awaiting the in-flight precompute!
+  if (pendingPrecomputes.size > 0) {
+    const pendingPromises = Array.from(pendingPrecomputes.keys());
+    const remainingWithoutPrecompute = resolvedCases.filter((tc, idx) => {
+      if (tc.expected !== null && tc.expected !== undefined && tc.expected !== "") return false;
+      const cacheKey = makeRefCacheKey(methodSignature, referenceSolution, tc.input);
+      return !IN_FLIGHT_PRECOMPUTE.has(cacheKey);
     });
-    const refResult = await runLeetCodeSolution({
-      code: referenceSolution,
-      methodSignature,
-      testCases: needsRefCases,
-      timeoutMs,
-      onProgress: (prog) => {
-        onProgress?.({
-          phase: "preparing",
-          current: prog.current,
-          total: needsRefCases.length,
+
+    if (remainingWithoutPrecompute.length === 0 && cheerpjRuntime.getIdleReadySlots().length >= 1) {
+      // Wait cleanly if needed, OR run student code concurrently on free slot & grade once both finish
+      const stuPrep = buildLeetCodeFilesOrError(code, methodSignature, resolvedCases.length);
+      if (stuPrep.errorResult) return stuPrep.errorResult;
+
+      onProgress?.({
+        phase: "compiling",
+        current: 0,
+        total: resolvedCases.length,
+        passedCount: 0,
+        message: "Compiling & running your code while hidden cache finishes...",
+      });
+
+      const stuBuilt = buildCompileOrBundlePayload({
+        files: stuPrep.files,
+        useDsaHelpers: stuPrep.useDsaHelpers,
+        mainClass: "Main",
+        stdin: encodeBatchHarnessInput(resolvedCases, methodSignature.params || []),
+      });
+
+      const [stuMsg] = await Promise.all([
+        cheerpjRuntime.runJob(stuBuilt.payload, {
+          timeoutMs: Math.max(
+            timeoutMs,
+            (stuBuilt.isCached ? 20000 : 45000) + resolvedCases.length * 450
+          ),
+        }),
+        ...pendingPromises,
+      ]);
+
+      const stuParsed = parseWorkerRunMessage(stuMsg, stuBuilt.buildHash, stuBuilt.useDsaHelpers);
+      if (!stuParsed.compileResult.success) {
+        return {
+          overallStatus: "Compilation Error",
+          mode: "solution",
+          compileResult: stuParsed.compileResult,
+          testResults: [],
           passedCount: 0,
-          message:
-            prog.phase === "compiling"
-              ? "Preparing testcase evaluator..."
-              : `Evaluating expected output ${prog.current}/${needsRefCases.length}...`,
-        });
-      },
+          totalCount: resolvedCases.length,
+          stdout: "",
+          stderr: "",
+          errorMessage: stuParsed.compileResult.rawOutput,
+          stackTrace: "",
+          totalDurationMs: stuParsed.compileResult.compileTimeMs,
+        };
+      }
+
+      resolvedCases.forEach((tc, idx) => {
+        if (tc.expected === null || tc.expected === undefined || tc.expected === "") {
+          const k = makeRefCacheKey(methodSignature, referenceSolution, tc.input);
+          if (REF_OUTPUT_CACHE.has(k)) {
+            resolvedCases[idx] = { ...tc, expected: REF_OUTPUT_CACHE.get(k) };
+          }
+        }
+      });
+
+      if (resolvedCases.every((tc) => tc.expected !== null && tc.expected !== undefined && tc.expected !== "")) {
+        const stuExtracted = extractBatchHarnessResults(stuParsed.execResult.stdout, resolvedCases.length);
+        return gradeLeetCodeBatch(
+          resolvedCases,
+          stuExtracted,
+          stuParsed.execResult,
+          methodSignature,
+          stuParsed.compileResult
+        );
+      }
+    } else {
+      await Promise.all(pendingPromises);
+      resolvedCases.forEach((tc, idx) => {
+        if (tc.expected === null || tc.expected === undefined || tc.expected === "") {
+          const k = makeRefCacheKey(methodSignature, referenceSolution, tc.input);
+          if (REF_OUTPUT_CACHE.has(k)) {
+            resolvedCases[idx] = { ...tc, expected: REF_OUTPUT_CACHE.get(k) };
+          }
+        }
+      });
+    }
+  }
+
+  const needsRefIndices = [];
+  const needsRefCases = [];
+
+  if (returnType !== "void" && referenceSolution && referenceSolution.trim()) {
+    resolvedCases.forEach((tc, idx) => {
+      if (tc.expected === null || tc.expected === undefined || tc.expected === "") {
+        const cacheKey = makeRefCacheKey(methodSignature, referenceSolution, tc.input);
+        if (REF_OUTPUT_CACHE.has(cacheKey)) {
+          resolvedCases[idx] = { ...tc, expected: REF_OUTPUT_CACHE.get(cacheKey) };
+        } else {
+          needsRefIndices.push({ idx, cacheKey });
+          needsRefCases.push(tc);
+        }
+      }
     });
-    if (refResult.compileResult && !refResult.compileResult.success) {
+  }
+
+  // Fast Path 1: All expected values already known or cached! Run Student code with parallel sharding if large.
+  if (needsRefCases.length === 0 || !referenceSolution || !referenceSolution.trim()) {
+    return runLeetCodeSolution({
+      code,
+      methodSignature,
+      testCases: resolvedCases,
+      timeoutMs,
+      onProgress,
+    });
+  }
+
+  // Fast Path 2: Dual-Worker True Parallel Execution (Student + Reference simultaneously!)
+  const idleSlots = cheerpjRuntime.getIdleReadySlots();
+  if (idleSlots.length >= 2) {
+    const stuPrep = buildLeetCodeFilesOrError(code, methodSignature, resolvedCases.length);
+    if (stuPrep.errorResult) {
+      return stuPrep.errorResult;
+    }
+    const refPrep = buildLeetCodeFilesOrError(
+      referenceSolution,
+      methodSignature,
+      needsRefCases.length
+    );
+    if (refPrep.errorResult) {
+      return runLeetCodeSolution({
+        code,
+        methodSignature,
+        testCases: resolvedCases,
+        timeoutMs,
+        onProgress,
+      });
+    }
+
+    onProgress?.({
+      phase: "compiling",
+      current: 0,
+      total: resolvedCases.length,
+      passedCount: 0,
+      message: `Parallel evaluation: compiling & running Student + Reference on 2 threads...`,
+    });
+
+    const params = methodSignature.params || [];
+    const stuStdin = encodeBatchHarnessInput(resolvedCases, params);
+    const refStdin = encodeBatchHarnessInput(needsRefCases, params);
+
+    const stuBuilt = buildCompileOrBundlePayload({
+      files: stuPrep.files,
+      useDsaHelpers: stuPrep.useDsaHelpers,
+      mainClass: "Main",
+      stdin: stuStdin,
+    });
+    const refBuilt = buildCompileOrBundlePayload({
+      files: refPrep.files,
+      useDsaHelpers: refPrep.useDsaHelpers,
+      mainClass: "Main",
+      stdin: refStdin,
+    });
+
+    let streamBuffer = "";
+    let seenCases = 0;
+
+    const parallelTimeout = Math.max(timeoutMs, 20000 + resolvedCases.length * 400);
+    const [stuMsg, refMsg] = await cheerpjRuntime.runParallelJobs(
+      [
+        {
+          payload: stuBuilt.payload,
+          timeoutMs: parallelTimeout,
+          onStream: (stream, chunk) => {
+            if (stream !== "stdout" || !chunk) return;
+            streamBuffer += chunk;
+            const lines = streamBuffer.split(/\r?\n/);
+            streamBuffer = lines.pop() || "";
+            for (const line of lines) {
+              if (line.startsWith(BATCH_CASE_MARKER)) {
+                seenCases += 1;
+                onProgress?.({
+                  phase: "running",
+                  current: Math.min(resolvedCases.length, seenCases + 1),
+                  total: resolvedCases.length,
+                  passedCount: 0,
+                  message: `Parallel run: ${seenCases} / ${resolvedCases.length} testcase(s)...`,
+                });
+              }
+            }
+          },
+        },
+        {
+          payload: refBuilt.payload,
+          timeoutMs: Math.max(timeoutMs, 20000 + needsRefCases.length * 400),
+        },
+      ],
+      { timeoutMs: parallelTimeout }
+    );
+
+    const stuParsed = parseWorkerRunMessage(stuMsg, stuBuilt.buildHash, stuBuilt.useDsaHelpers);
+    if (!stuParsed.compileResult.success) {
+      return {
+        overallStatus: "Compilation Error",
+        mode: "solution",
+        compileResult: stuParsed.compileResult,
+        testResults: [],
+        passedCount: 0,
+        totalCount: resolvedCases.length,
+        stdout: "",
+        stderr: "",
+        errorMessage: stuParsed.compileResult.rawOutput,
+        stackTrace: "",
+        totalDurationMs: stuParsed.compileResult.compileTimeMs,
+      };
+    }
+
+    const refParsed = parseWorkerRunMessage(refMsg, refBuilt.buildHash, refBuilt.useDsaHelpers);
+    if (!refParsed.compileResult.success) {
       return {
         overallStatus: "Reference Error",
         mode: "solution",
@@ -1711,25 +1882,102 @@ export async function runLeetCodeAgainstReference({
         },
         testResults: [],
         passedCount: 0,
-        totalCount: testCases.length,
+        totalCount: resolvedCases.length,
         stdout: "",
         stderr: "",
         errorMessage: "Reference solution failed to compile on custom/hidden inputs.",
         stackTrace: "",
-        totalDurationMs: refResult.totalDurationMs || 0,
+        totalDurationMs: refParsed.compileResult.compileTimeMs || 0,
       };
     }
 
-    (refResult.testResults || []).forEach((refItem, rIdx) => {
-      const origIdx = needsRefIndices[rIdx];
-      if (refItem.actualValue !== null && refItem.actualValue !== undefined) {
-        resolvedCases[origIdx] = {
-          ...resolvedCases[origIdx],
-          expected: refItem.actualValue,
+    const refExtracted = extractBatchHarnessResults(
+      refParsed.execResult.stdout,
+      needsRefCases.length
+    );
+    refExtracted.forEach((entry, rIdx) => {
+      const target = needsRefIndices[rIdx];
+      if (entry?.hasResult && entry.parsed !== undefined && entry.parsed !== null) {
+        rememberRefOutput(target.cacheKey, entry.parsed);
+        resolvedCases[target.idx] = {
+          ...resolvedCases[target.idx],
+          expected: entry.parsed,
         };
       }
     });
+    persistRefCacheSoon();
+
+    const stuExtracted = extractBatchHarnessResults(
+      stuParsed.execResult.stdout,
+      resolvedCases.length
+    );
+    return gradeLeetCodeBatch(
+      resolvedCases,
+      stuExtracted,
+      stuParsed.execResult,
+      methodSignature,
+      stuParsed.compileResult
+    );
   }
+
+  // Fallback Path (1 worker ready): Compute missing reference outputs (and cache them), then run Student
+  onProgress?.({
+    phase: "preparing",
+    current: 0,
+    total: resolvedCases.length,
+    passedCount: 0,
+    message: `Preparing ${needsRefCases.length} testcase output(s)...`,
+  });
+  const refResult = await runLeetCodeSolution({
+    code: referenceSolution,
+    methodSignature,
+    testCases: needsRefCases,
+    timeoutMs,
+    onProgress: (prog) => {
+      onProgress?.({
+        phase: "preparing",
+        current: prog.current,
+        total: needsRefCases.length,
+        passedCount: 0,
+        message:
+          prog.phase === "compiling"
+            ? "Preparing testcase evaluator..."
+            : `Evaluating expected output ${prog.current}/${needsRefCases.length}...`,
+      });
+    },
+  });
+  if (refResult.compileResult && !refResult.compileResult.success) {
+    return {
+      overallStatus: "Reference Error",
+      mode: "solution",
+      compileResult: {
+        success: false,
+        diagnostics: [],
+        rawOutput: "Reference solution failed to compile for dynamic testcase evaluation.",
+        compileTimeMs: 0,
+      },
+      testResults: [],
+      passedCount: 0,
+      totalCount: resolvedCases.length,
+      stdout: "",
+      stderr: "",
+      errorMessage: "Reference solution failed to compile on custom/hidden inputs.",
+      stackTrace: "",
+      totalDurationMs: refResult.totalDurationMs || 0,
+    };
+  }
+
+  (refResult.testResults || []).forEach((refItem, rIdx) => {
+    const target = needsRefIndices[rIdx];
+    if (refItem.actualValue !== null && refItem.actualValue !== undefined) {
+      rememberRefOutput(target.cacheKey, refItem.actualValue);
+      resolvedCases[target.idx] = {
+        ...resolvedCases[target.idx],
+        expected: refItem.actualValue,
+      };
+    }
+  });
+  persistRefCacheSoon();
 
   return runLeetCodeSolution({
     code,

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 
 const BUTTON_VARIANTS = {
@@ -144,7 +145,7 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = "max-w-lg", c
 
   if (!open) return null;
 
-  return (
+  const modalNode = (
     <div
       className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-sky-950/30 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
@@ -174,6 +175,8 @@ export function Modal({ open, onClose, title, subtitle, maxWidth = "max-w-lg", c
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }
 
 export function EmptyState({ icon: Icon, title, description, action }) {

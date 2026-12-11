@@ -327,6 +327,14 @@ export const studentApi = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  getLeaderboard: ({ search = "", sort_by = "rank" } = {}) => {
+    const qs = new URLSearchParams();
+    if (search) qs.set("search", search);
+    if (sort_by) qs.set("sort_by", sort_by);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request(`/api/student/leaderboard${suffix}`);
+  },
+  getPeerProfile: (studentId) => request(`/api/student/leaderboard/${studentId}/profile`),
 };
 
 let _predefinedDbListPromise = null;
@@ -356,4 +364,90 @@ export const sqlApi = {
     }
     return _predefinedDbDetailPromises.get(cleanKey);
   },
+};
+
+export const coursesAdminApi = {
+  downloadBlocksTemplate: () =>
+    downloadFile(
+      "/api/admin/courses/templates/content-blocks.docx",
+      "quizportal_content_blocks_template.docx"
+    ),
+  parseBlocksDoc: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request("/api/admin/courses/parse-blocks-doc", {
+      method: "POST",
+      body: fd,
+    });
+  },
+  listCourses: () => request("/api/admin/courses"),
+  getCourse: (courseId) => request(`/api/admin/courses/${courseId}`),
+  createCourse: (payload) =>
+    request("/api/admin/courses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateCourse: (courseId, payload) =>
+    request(`/api/admin/courses/${courseId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  reorderCourse: (courseId, payload) =>
+    request(`/api/admin/courses/${courseId}/reorder`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteCourse: (courseId) =>
+    request(`/api/admin/courses/${courseId}`, {
+      method: "DELETE",
+    }),
+  createTopic: (courseId, payload) =>
+    request(`/api/admin/courses/${courseId}/topics`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateTopic: (topicId, payload) =>
+    request(`/api/admin/courses/topics/${topicId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteTopic: (topicId) =>
+    request(`/api/admin/courses/topics/${topicId}`, {
+      method: "DELETE",
+    }),
+  createSubtopic: (topicId, payload) =>
+    request(`/api/admin/courses/topics/${topicId}/subtopics`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateSubtopic: (subtopicId, payload) =>
+    request(`/api/admin/courses/subtopics/${subtopicId}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteSubtopic: (subtopicId) =>
+    request(`/api/admin/courses/subtopics/${subtopicId}`, {
+      method: "DELETE",
+    }),
+};
+
+export const coursesStudentApi = {
+  listCourses: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.category && params.category !== "All") qs.set("category", params.category);
+    if (params.search) qs.set("search", params.search);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request(`/api/student/courses${suffix}`);
+  },
+  getCourse: (courseId) => request(`/api/student/courses/${courseId}`),
+  toggleUnitProgress: (courseId, payload) =>
+    request(`/api/student/courses/${courseId}/progress`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  toggleCourseCompletion: (courseId, is_completed) =>
+    request(`/api/student/courses/${courseId}/complete`, {
+      method: "POST",
+      body: JSON.stringify({ is_completed }),
+    }),
 };

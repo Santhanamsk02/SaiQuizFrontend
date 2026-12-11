@@ -26,7 +26,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { useCheerpJ } from "../../hooks/useCheerpJ";
-import { runLeetCodeAgainstReference } from "../../engine/testRunner";
+import {
+  precomputeReferenceOutputs,
+  runLeetCodeAgainstReference,
+} from "../../engine/testRunner";
 import {
   formatTypedValueForInput,
   getPlaceholderForJavaType,
@@ -94,10 +97,13 @@ export default function CodingExamWorkspace({
   onSubmissionComplete,
   practiceMode = false,
 }) {
-  const payload = question.payload || {};
-  const methodDef = payload.method_definition || {};
+  const payload = useMemo(() => question.payload || {}, [question.payload]);
+  const methodDef = useMemo(() => payload.method_definition || {}, [payload.method_definition]);
   const starterCode = methodDef.starter_code || "class Solution {\n}\n";
-  const allTestCases = Array.isArray(payload.test_cases) ? payload.test_cases : [];
+  const allTestCases = useMemo(
+    () => (Array.isArray(payload.test_cases) ? payload.test_cases : []),
+    [payload.test_cases]
+  );
   const sampleTestCases = useMemo(() => {
     const samples = allTestCases.filter((tc) => tc.is_sample);
     return samples.length > 0 ? samples : allTestCases.slice(0, 2);
@@ -152,6 +158,18 @@ export default function CodingExamWorkspace({
   }, [runningMode]);
 
   useEffect(() => () => onExecStateRef.current?.(false), []);
+
+  // Pre-compute missing hidden testcase expected outputs IMMEDIATELY when JVM is ready
+  // so Submit only compiles & runs student code (custom inputs still compute live against reference).
+  useEffect(() => {
+    if (!isReady || !payload.reference_solution?.trim()) return;
+    precomputeReferenceOutputs({
+      referenceSolution: payload.reference_solution,
+      methodSignature: methodDef,
+      testCases: allTestCases,
+      timeoutMs: 45000,
+    }).catch(() => {});
+  }, [question.id, isReady, payload.reference_solution, methodDef, allTestCases]);
 
   const handleConfettiDone = useCallback(() => setConfettiActive(false), []);
 
@@ -593,8 +611,8 @@ export default function CodingExamWorkspace({
             </div>
             <p className="text-[11px] font-medium text-slate-500">
               {practiceMode
-                ? "Java 17 Sandbox • Pass all testcases to mark this problem Solved"
-                : `Java 17 Sandbox • Marks: ${question.marks} (scaled by passed testcases)`}
+                ? `Java 17 Sandbox${runtime.readyWorkers > 1 ? ` (${runtime.readyWorkers}x Parallel)` : ""} • Pass all testcases to mark this problem Solved`
+                : `Java 17 Sandbox${runtime.readyWorkers > 1 ? ` (${runtime.readyWorkers}x Parallel)` : ""} • Marks: ${question.marks} (scaled by passed testcases)`}
             </p>
           </div>
         </div>
