@@ -341,6 +341,8 @@ export const studentApi = {
     return request(`/api/student/leaderboard${suffix}`);
   },
   getPeerProfile: (studentId) => request(`/api/student/leaderboard/${studentId}/profile`),
+  getPeerSubmissionDetail: (studentId, bankItemId) =>
+    request(`/api/student/leaderboard/${studentId}/submissions/${bankItemId}`),
 };
 
 let _predefinedDbListPromise = null;

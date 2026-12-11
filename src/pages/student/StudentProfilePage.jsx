@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -7,6 +8,10 @@ import {
   CheckCircle2,
   Clock,
   Code2,
+  Database,
+  ExternalLink,
+  Eye,
+  FileText,
   Flame,
   GraduationCap,
   KeyRound,
@@ -21,6 +26,7 @@ import { studentApi } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import PortalLayout from "../../components/layout/PortalLayout";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
+import { SyntaxCodeViewer } from "../../components/lms/RichTextToolbar";
 import { formatDateTime } from "../../utils/formatters";
 import { useToast } from "../../components/ui/ToastContext";
 
@@ -45,6 +51,22 @@ function getHeatmapColor(count) {
   return "bg-teal-600 border-teal-700";
 }
 
+function formatHeatmapDate(isoDate) {
+  if (!isoDate) return "";
+  try {
+    const dt = new Date(`${isoDate}T00:00:00Z`);
+    return dt.toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  } catch {
+    return isoDate;
+  }
+}
+
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function StudentProfilePage() {
@@ -54,6 +76,14 @@ export default function StudentProfilePage() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
   const [activityTab, setActivityTab] = useState("solved"); // "solved" | "attempted" | "quizzes"
+  const [hoveredDay, setHoveredDay] = useState(null); // { date, count, left, top }
+  const [selectedDay, setSelectedDay] = useState(null); // { date, count }
+
+  // Submission & Question Preview Modal state (peer & self code viewer)
+  const [submissionModalOpen, setSubmissionModalOpen] = useState(false);
+  const [submissionLoading, setSubmissionLoading] = useState(false);
+  const [submissionDetail, setSubmissionDetail] = useState(null);
+  const [submissionTab, setSubmissionTab] = useState("code"); // "code" | "question"
 
   const isOwnProfile = !studentId || Number(studentId) === Number(user?.id);
 
@@ -92,6 +122,52 @@ export default function StudentProfilePage() {
       active = false;
     };
   }, [addToast, isOwnProfile, studentId]);
+
+  useEffect(() => {
+    setHoveredDay(null);
+    setSelectedDay(null);
+  }, [studentId]);
+
+  useEffect(() => {
+    if (!hoveredDay) return undefined;
+    const clearHover = () => setHoveredDay(null);
+    window.addEventListener("scroll", clearHover, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", clearHover, { capture: true });
+  }, [hoveredDay]);
+
+  const showDayTooltip = (day, targetEl) => {
+    if (!day || !targetEl) return;
+    const rect = targetEl.getBoundingClientRect();
+    const clampedLeft = Math.min(
+      Math.max(96, rect.left + rect.width / 2),
+      typeof window !== "undefined" ? window.innerWidth - 115 : 600
+    );
+    const placeBelow = rect.top < 70;
+    setHoveredDay({
+      date: day.date,
+      count: day.count || 0,
+      left: clampedLeft,
+      top: placeBelow ? rect.bottom + 8 : rect.top - 8,
+      placeBelow,
+    });
+  };
+
+  const openSubmissionModal = async (targetSid, item) => {
+    if (!targetSid || !item?.id) return;
+    setSubmissionModalOpen(true);
+    setSubmissionLoading(true);
+    setSubmissionDetail(null);
+    setSubmissionTab("code");
+    try {
+      const detail = await studentApi.getPeerSubmissionDetail(targetSid, item.id);
+      setSubmissionDetail(detail);
+    } catch (err) {
+      addToast(err.message || "Unable to load submitted solution details.", "error");
+      setSubmissionModalOpen(false);
+    } finally {
+      setSubmissionLoading(false);
+    }
+  };
 
   const openEditModal = () => {
     if (!profile?.student) return;
@@ -592,12 +668,27 @@ export default function StudentProfilePage() {
                         <div key={wIdx} className="flex flex-col gap-[2px] sm:gap-[3px]">
                           {week.map((day, dIdx) =>
                             day ? (
-                              <div
+                              <button
                                 key={day.date}
-                                title={`${day.date}: ${day.count} activity${day.count === 1 ? "" : " items"}`}
-                                className={`aspect-square w-full rounded-[2px] border transition-transform hover:scale-125 sm:rounded-[3px] ${getHeatmapColor(
+                                type="button"
+                                aria-label={`${formatHeatmapDate(day.date)}: ${day.count} activity${
+                                  day.count === 1 ? "" : " items"
+                                }`}
+                                onMouseEnter={(e) => showDayTooltip(day, e.currentTarget)}
+                                onMouseLeave={() => setHoveredDay(null)}
+                                onFocus={(e) => showDayTooltip(day, e.currentTarget)}
+                                onBlur={() => setHoveredDay(null)}
+                                onClick={(e) => {
+                                  setSelectedDay({ date: day.date, count: day.count || 0 });
+                                  showDayTooltip(day, e.currentTarget);
+                                }}
+                                className={`aspect-square w-full cursor-pointer rounded-[2px] border transition-transform hover:scale-125 focus:scale-125 focus:outline-none focus:ring-2 focus:ring-sky-500 sm:rounded-[3px] ${getHeatmapColor(
                                   day.count
-                                )}`}
+                                )} ${
+                                  (hoveredDay?.date || selectedDay?.date) === day.date
+                                    ? "ring-2 ring-sky-600 ring-offset-1"
+                                    : ""
+                                }`}
                               />
                             ) : (
                               <div
@@ -618,8 +709,47 @@ export default function StudentProfilePage() {
               </div>
             </div>
 
-            <div className="mt-2 flex items-center justify-between gap-2 border-t border-sky-100/70 pt-2.5 text-[11px] text-slate-500">
-              <span>Hover any day square to inspect exact date &amp; count</span>
+            {hoveredDay &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <div
+                  role="tooltip"
+                  style={{
+                    left: `${hoveredDay.left}px`,
+                    top: `${hoveredDay.top}px`,
+                    transform: hoveredDay.placeBelow
+                      ? "translate(-50%, 0)"
+                      : "translate(-50%, -100%)",
+                  }}
+                  className="pointer-events-none fixed z-50 whitespace-nowrap rounded-xl border border-slate-700/80 bg-slate-900/95 px-3 py-1.5 text-center text-xs text-white shadow-lg backdrop-blur-xs"
+                >
+                  <p className="font-bold text-white">{formatHeatmapDate(hoveredDay.date)}</p>
+                  <p className="text-[11px] font-semibold text-emerald-300">
+                    {hoveredDay.count === 0
+                      ? "No activities recorded"
+                      : `${hoveredDay.count} ${hoveredDay.count === 1 ? "activity" : "activities"}`}
+                  </p>
+                </div>,
+                document.body
+              )}
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-sky-100/70 pt-2.5 text-[11px] text-slate-500">
+              <div className="min-w-0">
+                {hoveredDay || selectedDay ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1 font-semibold text-sky-900">
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    <span>
+                      {formatHeatmapDate((hoveredDay || selectedDay).date)}:{" "}
+                      <strong className="font-mono text-emerald-700">
+                        {(hoveredDay || selectedDay).count}
+                      </strong>{" "}
+                      {(hoveredDay || selectedDay).count === 1 ? "activity" : "activities"}
+                    </span>
+                  </span>
+                ) : (
+                  <span>Hover or tap any day square to inspect exact date &amp; count</span>
+                )}
+              </div>
               <div className="flex items-center gap-1.5">
                 <span>Less</span>
                 {[0, 1, 2, 4, 7].map((lvl) => (
@@ -668,40 +798,85 @@ export default function StudentProfilePage() {
               <div className="divide-y divide-slate-100">
                 {(profile.recent_solved || []).length === 0 ? (
                   <div className="p-8 text-center text-xs text-slate-500">
-                    Solve your first coding problem in the Practice Arena to see your recent accepted submissions here.
+                    {isOwnProfile
+                      ? "Solve your first coding problem in the Practice Arena to see your recent accepted submissions here."
+                      : `${student?.name || "This student"} has not completed a coding or SQL problem yet.`}
                   </div>
                 ) : (
-                  profile.recent_solved.map((item) => (
-                    <Link
-                      key={item.id}
-                      to={
-                        item.question_type === "sql"
-                          ? `/student/sql-practice/${item.id}`
-                          : `/student/practice/${item.id}`
-                      }
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-sky-50/50"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {item.title}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {item.topic} • {item.best_passed_count}/{item.total_count} passed
-                          </p>
+                  profile.recent_solved.map((item) =>
+                    !isOwnProfile ? (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openSubmissionModal(student?.id, item)}
+                        className="flex w-full flex-col gap-2.5 px-4 py-3.5 text-left transition-colors hover:bg-sky-50/60 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.topic} • {item.best_passed_count}/{item.total_count} passed
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:gap-2.5">
+                          <Badge variant={difficultyVariant(item.difficulty)}>
+                            {item.difficulty}
+                          </Badge>
+                          <span className="font-mono text-xs text-slate-500">
+                            {formatShortDuration(item.best_elapsed_seconds)}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">
+                            <Eye className="h-3.5 w-3.5 text-sky-600" />
+                            View Code &amp; Question
+                          </span>
+                        </div>
+                      </button>
+                    ) : (
+                      <div
+                        key={item.id}
+                        className="flex flex-col gap-2.5 px-4 py-3.5 transition-colors hover:bg-sky-50/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5"
+                      >
+                        <Link
+                          to={
+                            item.question_type === "sql"
+                              ? `/student/sql-practice/${item.id}`
+                              : `/student/practice/${item.id}`
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-3"
+                        >
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900 hover:text-sky-700">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.topic} • {item.best_passed_count}/{item.total_count} passed
+                            </p>
+                          </div>
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:gap-2.5">
+                          <Badge variant={difficultyVariant(item.difficulty)}>
+                            {item.difficulty}
+                          </Badge>
+                          <span className="font-mono text-xs text-slate-500">
+                            {formatShortDuration(item.best_elapsed_seconds)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openSubmissionModal(student?.id, item)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-sky-600" />
+                            View Code
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <Badge variant={difficultyVariant(item.difficulty)}>
-                          {item.difficulty}
-                        </Badge>
-                        <span className="font-mono text-xs text-slate-500">
-                          {formatShortDuration(item.best_elapsed_seconds)}
-                        </span>
-                      </div>
-                    </Link>
-                  ))
+                    )
+                  )
                 )}
               </div>
             )}
@@ -713,37 +888,84 @@ export default function StudentProfilePage() {
                     No unfinished coding attempts right now.
                   </div>
                 ) : (
-                  profile.recent_attempted.map((item) => (
-                    <Link
-                      key={item.id}
-                      to={
-                        item.question_type === "sql"
-                          ? `/student/sql-practice/${item.id}`
-                          : `/student/practice/${item.id}`
-                      }
-                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-sky-50/50"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Clock className="h-4 w-4 shrink-0 text-amber-600" />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {item.title}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {item.topic} • Best: {item.best_passed_count}/{item.total_count} passed
-                          </p>
+                  profile.recent_attempted.map((item) =>
+                    !isOwnProfile ? (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => openSubmissionModal(student?.id, item)}
+                        className="flex w-full flex-col gap-2.5 px-4 py-3.5 text-left transition-colors hover:bg-sky-50/60 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.topic} • Best: {item.best_passed_count}/{item.total_count} passed
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:gap-2.5">
+                          <Badge variant={difficultyVariant(item.difficulty)}>
+                            {item.difficulty}
+                          </Badge>
+                          <span className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800">
+                            <Eye className="h-3.5 w-3.5 text-sky-600" />
+                            View Attempt
+                          </span>
+                        </div>
+                      </button>
+                    ) : (
+                      <div
+                        key={item.id}
+                        className="flex flex-col gap-2.5 px-4 py-3.5 transition-colors hover:bg-sky-50/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5"
+                      >
+                        <Link
+                          to={
+                            item.question_type === "sql"
+                              ? `/student/sql-practice/${item.id}`
+                              : `/student/practice/${item.id}`
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-3"
+                        >
+                          <Clock className="h-4 w-4 shrink-0 text-amber-600" />
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900 hover:text-sky-700">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {item.topic} • Best: {item.best_passed_count}/{item.total_count} passed
+                            </p>
+                          </div>
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:gap-2.5">
+                          <Badge variant={difficultyVariant(item.difficulty)}>
+                            {item.difficulty}
+                          </Badge>
+                          <button
+                            type="button"
+                            onClick={() => openSubmissionModal(student?.id, item)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                          >
+                            <Eye className="h-3.5 w-3.5 text-sky-600" />
+                            View Code
+                          </button>
+                          <Link
+                            to={
+                              item.question_type === "sql"
+                                ? `/student/sql-practice/${item.id}`
+                                : `/student/practice/${item.id}`
+                            }
+                            className="rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900 hover:bg-amber-200"
+                          >
+                            Continue
+                          </Link>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2.5">
-                        <Badge variant={difficultyVariant(item.difficulty)}>
-                          {item.difficulty}
-                        </Badge>
-                        <span className="rounded-lg bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
-                          Continue
-                        </span>
-                      </div>
-                    </Link>
-                  ))
+                    )
+                  )
                 )}
               </div>
             )}
@@ -935,6 +1157,176 @@ export default function StudentProfilePage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Submitted Code & Question Inspection Modal */}
+      <Modal
+        open={submissionModalOpen}
+        onClose={() => setSubmissionModalOpen(false)}
+        title={submissionDetail ? submissionDetail.title : "Loading Submission..."}
+        subtitle={
+          submissionDetail
+            ? `${submissionDetail.student_name}'s ${
+                submissionDetail.question_type === "sql" ? "SQL" : "Java"
+              } submission • ${submissionDetail.best_passed_count}/${
+                submissionDetail.total_count
+              } passed`
+            : "Fetching problem statement and submitted code..."
+        }
+        maxWidth="max-w-4xl"
+      >
+        {submissionLoading ? (
+          <div className="py-10">
+            <Spinner label="Loading submitted code & question..." />
+          </div>
+        ) : submissionDetail ? (
+          <div className="space-y-4">
+            {/* Status & Problem Metadata Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-sky-50/60 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={submissionDetail.status === "solved" ? "success" : "warning"}>
+                  {submissionDetail.status === "solved" ? "Solved" : "Attempted"}
+                </Badge>
+                <Badge variant={difficultyVariant(submissionDetail.difficulty)}>
+                  {submissionDetail.difficulty}
+                </Badge>
+                <Badge variant="info">{submissionDetail.topic}</Badge>
+                {submissionDetail.database_name && (
+                  <Badge variant="violet">
+                    <Database className="mr-1 inline h-3 w-3" />
+                    {submissionDetail.database_name}
+                  </Badge>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-semibold text-slate-600">
+                <span>
+                  Best: {submissionDetail.best_passed_count}/{submissionDetail.total_count}
+                </span>
+                {submissionDetail.best_elapsed_seconds != null && (
+                  <span>• {formatShortDuration(submissionDetail.best_elapsed_seconds)}</span>
+                )}
+                <span>• {submissionDetail.attempts_count} run(s)</span>
+              </div>
+            </div>
+
+            {/* Section Toggle Tabs */}
+            <div className="inline-flex w-full rounded-xl border border-sky-200 bg-sky-50/70 p-1 sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setSubmissionTab("code")}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all sm:flex-initial ${
+                  submissionTab === "code"
+                    ? "bg-white text-sky-800 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5" />
+                <span>{isOwnProfile ? "Your Submitted Code" : `${submissionDetail.student_name}'s Code`}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubmissionTab("question")}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all sm:flex-initial ${
+                  submissionTab === "question"
+                    ? "bg-white text-sky-800 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>Problem &amp; Examples</span>
+              </button>
+            </div>
+
+            {submissionTab === "code" ? (
+              submissionDetail.code ? (
+                <SyntaxCodeViewer
+                  code={submissionDetail.code}
+                  language={submissionDetail.language}
+                  filename={submissionDetail.language === "sql" ? "query.sql" : "Solution.java"}
+                />
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                  No saved code was recorded for this submission yet.
+                </div>
+              )
+            ) : (
+              <div className="space-y-4">
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Question Description
+                  </p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+                    {submissionDetail.description || submissionDetail.prompt}
+                  </p>
+                </div>
+
+                {(submissionDetail.example_testcases || []).length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Sample Examples
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {submissionDetail.example_testcases.map((ex, idx) => (
+                        <div
+                          key={idx}
+                          className="space-y-1.5 rounded-xl border border-sky-100 bg-sky-50/40 p-3 font-mono text-xs"
+                        >
+                          {ex.input !== undefined && (
+                            <div className="break-words text-slate-700">
+                              <strong className="text-slate-900">Input:</strong> {ex.input}
+                            </div>
+                          )}
+                          {ex.output !== undefined && (
+                            <div className="break-words text-emerald-800">
+                              <strong>Output:</strong> {ex.output}
+                            </div>
+                          )}
+                          {ex.explanation && (
+                            <div className="font-sans text-[11px] text-slate-600">
+                              {ex.explanation}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {(submissionDetail.constraints || []).length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Constraints
+                    </p>
+                    <ul className="space-y-1 font-mono text-xs text-slate-700">
+                      {submissionDetail.constraints.map((c, idx) => (
+                        <li key={idx} className="break-words">• {c}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+              <Button variant="secondary" size="sm" onClick={() => setSubmissionModalOpen(false)}>
+                Close
+              </Button>
+              <Link
+                to={
+                  submissionDetail.question_type === "sql"
+                    ? `/student/sql-practice/${submissionDetail.bank_item_id}`
+                    : `/student/practice/${submissionDetail.bank_item_id}`
+                }
+                onClick={() => setSubmissionModalOpen(false)}
+              >
+                <Button variant="primary" size="sm">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>{isOwnProfile ? "Open in Editor" : "Solve in Practice Arena"}</span>
+                </Button>
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </PortalLayout>
   );
