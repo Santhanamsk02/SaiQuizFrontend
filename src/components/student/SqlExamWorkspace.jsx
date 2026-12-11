@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Code2,
   Database,
   FileText,
   GitBranch,
@@ -659,16 +660,20 @@ export default function SqlExamWorkspace({
       : 15;
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-2.5 sm:space-y-3">
       {/* Unified Studio Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200/80 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-sm">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-white/95 px-2.5 py-1.5 shadow-2xs backdrop-blur-sm sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-2.5">
+        <div
+          className={`${
+            practiceMode ? "hidden lg:flex" : "flex"
+          } min-w-0 flex-wrap items-center gap-3`}
+        >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/20">
             <Database className="h-4.5 w-4.5" />
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-[15px]">
+          <div className="min-w-0 flex-1">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:w-auto lg:justify-end">
+              <span className="max-w-full break-words text-sm font-bold tracking-tight text-slate-900 sm:truncate sm:text-[15px]">
                 {payload.title || question.prompt}
               </span>
               <Badge variant={difficultyVariant(payload.difficulty)}>
@@ -723,7 +728,7 @@ export default function SqlExamWorkspace({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:w-auto lg:justify-end">
           {/* Font Size Sync Control */}
           <div
             className="inline-flex items-center gap-1 rounded-xl border border-sky-200/80 bg-sky-50/70 px-1.5 py-1"
@@ -761,12 +766,11 @@ export default function SqlExamWorkspace({
 
           {submissionSummary ? (
             <Badge variant={submissionSummary.passed === submissionSummary.total ? "success" : "warning"}>
-              {practiceMode ? "Best" : "Submitted"}: {submissionSummary.passed} /{" "}
-              {submissionSummary.total} Passed
+              {submissionSummary.passed}/{submissionSummary.total} Passed
             </Badge>
           ) : (
             <Badge variant="neutral">
-              {sampleTestCases.length} Sample • {allTestCases.length} Total
+              {sampleTestCases.length} Sample • {allTestCases.length} <span className="hidden sm:inline">Total</span><span className="sm:hidden">{allTestCases.length === 1 ? "Case" : "Cases"}</span>
             </Badge>
           )}
         </div>
@@ -788,31 +792,40 @@ export default function SqlExamWorkspace({
         </div>
       )}
 
-      {/* Mobile / Tablet Pane Switcher */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 p-1 lg:hidden">
+      {/* Sticky Mobile / Tablet Segmented Pane Switcher */}
+      <div className="sticky top-0 z-20 grid grid-cols-3 gap-1 rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/95 via-blue-50/90 to-sky-50/95 p-1 shadow-xs backdrop-blur-md lg:hidden">
         {[
-          { id: "problem", label: "Problem & Schema" },
-          { id: "editor", label: "SQL Editor" },
+          { id: "problem", label: "Problem & Schema", shortLabel: "Schema", Icon: Database },
+          { id: "editor", label: "SQL Editor", shortLabel: "Editor", Icon: Code2 },
           {
             id: "results",
             label: submissionSummary
-              ? `Result (${submissionSummary.passed}/${submissionSummary.total})`
-              : `Datasets (${sampleTestCases.length})`,
+              ? `Result ${submissionSummary.passed}/${submissionSummary.total}`
+              : `Cases (${sampleTestCases.length})`,
+            shortLabel: submissionSummary
+              ? `Result ${submissionSummary.passed}/${submissionSummary.total}`
+              : `Cases (${sampleTestCases.length})`,
+            Icon: Table2,
           },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setMobilePane(tab.id)}
-            className={`rounded-lg px-2 py-2 text-xs font-semibold transition-all ${
-              mobilePane === tab.id
-                ? "bg-white text-sky-700 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+        ].map((tab) => {
+          const TabIcon = tab.Icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobilePane(tab.id)}
+              className={`inline-flex items-center justify-center gap-1.5 truncate rounded-xl px-2 py-2 text-[11px] font-bold leading-tight transition-all sm:text-xs ${
+                mobilePane === tab.id
+                  ? "bg-white text-sky-700 shadow-sm ring-1 ring-sky-200/80"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <TabIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate sm:hidden">{tab.shortLabel}</span>
+              <span className="hidden truncate sm:inline">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Resizable Full-Height SQL Studio */}
@@ -834,8 +847,8 @@ export default function SqlExamWorkspace({
           } min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-200/80 bg-white shadow-sm`}
         >
           {/* Left Studio Tab Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-sky-50/90 via-white to-blue-50/40 px-3 py-2">
-            <div className="flex items-center gap-1 rounded-xl border border-sky-200/70 bg-sky-50/60 p-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-sky-50/90 via-white to-blue-50/40 px-2.5 py-2 sm:px-3">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-sky-200/70 bg-sky-50/60 p-0.5">
               {[
                 { id: "problem", label: "Problem", icon: FileText },
                 { id: "diagram", label: "ER Diagram", icon: GitBranch },
@@ -853,7 +866,7 @@ export default function SqlExamWorkspace({
                     key={t.id}
                     type="button"
                     onClick={() => setLeftTab(t.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all sm:gap-1.5 sm:px-2.5 sm:text-xs ${
                       active
                         ? "bg-white text-sky-700 shadow-xs ring-1 ring-sky-200/80"
                         : "text-slate-600 hover:text-slate-900"
@@ -878,18 +891,19 @@ export default function SqlExamWorkspace({
 
           <div
             className={`flex-1 ${
-              leftTab === "diagram" ? "flex flex-col overflow-hidden p-3" : "overflow-y-auto px-4 py-4"
+              leftTab === "diagram" ? "flex min-h-[340px] flex-col overflow-hidden p-2.5 sm:p-3 lg:min-h-0" : "overflow-y-auto p-3.5 sm:p-4"
             }`}
           >
             {leftTab === "diagram" ? (
-              <div className="flex h-full flex-col">
+              <div className="flex h-full min-h-[320px] flex-col lg:min-h-0">
                 {inspection?.tables?.length > 0 || effectiveBaseSchemaSql ? (
                   <InteractiveSchemaVisualizer
                     inspection={inspection}
                     schemaSql={effectiveBaseSchemaSql}
                     rowCountsByTable={predefinedDb?.table_row_counts}
                     title={effectiveSchemaTitle}
-                    fillHeight
+                    fillHeight={isDesktop}
+                    initialHeight={isDesktop ? undefined : 320}
                     fontSize={fontSizePx}
                   />
                 ) : (
@@ -1128,9 +1142,9 @@ export default function SqlExamWorkspace({
             } flex-col overflow-hidden rounded-2xl border border-sky-200/80 bg-white shadow-sm`}
           >
             {/* Streamlined Single-Row Editor Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-white via-sky-50/40 to-white px-3 py-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1 font-mono text-xs font-bold text-sky-900">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-sky-100 bg-gradient-to-r from-sky-50/80 via-white to-blue-50/60 px-2.5 py-2 sm:gap-2 sm:px-3">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-2 py-1 font-mono text-[11px] font-bold text-sky-900 shadow-2xs sm:px-2.5 sm:text-xs">
                   <span
                     className={`h-2 w-2 rounded-full ${
                       isReady ? "bg-emerald-500" : "animate-pulse bg-amber-500"
@@ -1140,14 +1154,14 @@ export default function SqlExamWorkspace({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   onClick={handleFormatSql}
                   disabled={isBusy}
                   title="Format SQL"
                   aria-label="Format SQL"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800 disabled:opacity-40"
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800 disabled:opacity-40"
                 >
                   <Wand2 className="h-3.5 w-3.5 text-sky-600" />
                   <span className="hidden xl:inline">Format</span>
@@ -1158,7 +1172,7 @@ export default function SqlExamWorkspace({
                   disabled={isBusy}
                   title="Reset query to starter template"
                   aria-label="Reset SQL query"
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800 disabled:opacity-40"
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200/90 bg-white px-2 text-xs font-semibold text-slate-600 transition-colors hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800 disabled:opacity-40"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden xl:inline">Reset</span>
@@ -1178,7 +1192,9 @@ export default function SqlExamWorkspace({
                       size="sm"
                       disabled={!isReady}
                       onClick={handleRunScratch}
+                      aria-label="Preview query output"
                       title="Preview your SQL output on the active sample database"
+                      className="px-2 sm:px-3"
                     >
                       <Terminal className="h-3.5 w-3.5 text-sky-700" />
                       <span className="hidden sm:inline">Preview</span>
@@ -1190,9 +1206,10 @@ export default function SqlExamWorkspace({
                       loading={runningMode === "sample"}
                       onClick={() => executeTests("sample")}
                       title="Run Sample Datasets (Ctrl + ')"
+                      className="px-2.5 sm:px-3"
                     >
                       <Play className="h-3.5 w-3.5 text-sky-600" />
-                      <span>Run Sample</span>
+                      <span>Run<span className="hidden sm:inline"> Sample</span></span>
                       <kbd className="hidden rounded border border-sky-200 bg-sky-50 px-1 py-0.5 font-mono text-[10px] font-semibold text-sky-700 2xl:inline-flex">
                         Ctrl+'
                       </kbd>
@@ -1204,6 +1221,7 @@ export default function SqlExamWorkspace({
                       loading={runningMode === "all"}
                       onClick={() => executeTests("all")}
                       title="Submit & Match All Datasets (Ctrl + Enter)"
+                      className="px-2.5 sm:px-3"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       <span>Submit</span>
@@ -1218,7 +1236,7 @@ export default function SqlExamWorkspace({
 
             <div
               data-coding-editor-area="true"
-              className="h-[320px] w-full sm:h-[380px] lg:h-auto lg:flex-1 lg:min-h-0"
+              className="h-[min(54dvh,380px)] min-h-[240px] w-full min-w-0 max-w-full overflow-hidden sm:h-[380px] lg:h-auto lg:flex-1 lg:min-h-0"
             >
               <Editor
                 height="100%"
@@ -1236,11 +1254,18 @@ export default function SqlExamWorkspace({
                   readOnly: false,
                   fontSize: fontSizePx,
                   lineHeight: Math.round(fontSizePx * 1.5),
+                  wordWrap: isDesktop ? "off" : "on",
+                  wrappingIndent: "same",
                   minimap: { enabled: false },
+                  glyphMargin: false,
+                  folding: isDesktop,
+                  lineNumbersMinChars: isDesktop ? 4 : 2,
+                  lineDecorationsWidth: isDesktop ? 10 : 4,
+                  overviewRulerLanes: isDesktop ? 2 : 0,
                   scrollBeyondLastLine: false,
                   automaticLayout: true,
                   tabSize: 2,
-                  padding: { top: 12, bottom: 12 },
+                  padding: { top: 10, bottom: 10 },
                   smoothScrolling: true,
                   fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
                 }}
@@ -1679,7 +1704,20 @@ export default function SqlExamWorkspace({
               </div>
             )}
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              {!verdictModal.isAccepted && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setConfettiActive(false);
+                    setVerdictModal(null);
+                    setConsoleTab("cases");
+                    if (!isDesktop) setMobilePane("results");
+                  }}
+                >
+                  Inspect Output
+                </Button>
+              )}
               <Button
                 onClick={() => {
                   setConfettiActive(false);

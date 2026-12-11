@@ -119,7 +119,7 @@ export default function BlockForm({ block, onChange }) {
             value={data.src || ""}
             onChange={(e) => setData({ src: e.target.value })}
             placeholder="Paste image URL or upload an image file..."
-            className="min-w-[220px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-sky-500 focus:outline-none"
+            className="min-w-0 w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-sky-500 focus:outline-none sm:w-auto sm:min-w-[200px]"
           />
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100">
             <Upload className="h-3.5 w-3.5" />
@@ -238,7 +238,7 @@ export default function BlockForm({ block, onChange }) {
             value={data.title || ""}
             onChange={(e) => setData({ title: e.target.value })}
             placeholder="Table Title (optional)"
-            className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold focus:border-sky-500 focus:outline-none"
+            className="min-w-0 w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold focus:border-sky-500 focus:outline-none sm:w-auto sm:min-w-[180px]"
           />
           <div className="flex gap-1.5">
             <Button variant="secondary" size="sm" onClick={addColumn}>
@@ -334,7 +334,7 @@ export default function BlockForm({ block, onChange }) {
             value={data.title || ""}
             onChange={(e) => setData({ title: e.target.value })}
             placeholder="Accordion Section Heading (optional)"
-            className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
+            className="min-w-0 w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold sm:w-auto sm:min-w-[180px]"
           />
           <Button
             variant="secondary"
@@ -431,7 +431,7 @@ export default function BlockForm({ block, onChange }) {
             value={data.question || ""}
             onChange={(e) => setData({ question: e.target.value })}
             placeholder="Interview question..."
-            className="min-w-[220px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900"
+            className="min-w-0 w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 sm:w-auto sm:min-w-[200px]"
           />
           <select
             value={data.difficulty || "Medium"}
@@ -933,7 +933,7 @@ export default function BlockForm({ block, onChange }) {
             value={data.title || ""}
             onChange={(e) => setData({ title: e.target.value })}
             placeholder="Section Title (e.g. References & Further Reading)"
-            className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold"
+            className="min-w-0 w-full flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold sm:w-auto sm:min-w-[180px]"
           />
           <Button
             variant="secondary"
@@ -962,7 +962,7 @@ export default function BlockForm({ block, onChange }) {
                     })
                   }
                   placeholder="Resource Title (e.g. MDN Array Documentation)"
-                  className="min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold"
+                  className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold sm:w-auto sm:min-w-[180px]"
                 />
                 <input
                   type="text"
@@ -973,7 +973,7 @@ export default function BlockForm({ block, onChange }) {
                     })
                   }
                   placeholder="Source (e.g. MDN / Oracle Docs)"
-                  className="w-40 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:w-40"
                 />
                 {items.length > 1 && (
                   <button

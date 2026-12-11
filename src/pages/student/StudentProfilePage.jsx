@@ -245,23 +245,18 @@ export default function StudentProfilePage() {
           : `Inspecting peer coding mastery, streak activity, and problem solving history (Rank #${rank}).`
       }
       actions={
-        <div className="flex flex-wrap gap-2">
-          {!isOwnProfile ? (
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {!isOwnProfile && (
             <Link to="/student/leaderboard">
               <Button variant="secondary" size="sm">
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to Leaderboard
               </Button>
             </Link>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={openEditModal}>
-              <Pencil className="h-3.5 w-3.5" />
-              Edit Profile
-            </Button>
           )}
           <Link to="/student/leaderboard">
             <Button variant={isOwnProfile ? "secondary" : "primary"} size="sm">
-              <Trophy className="h-4 w-4 text-amber-500" />
+              <Trophy className="h-3.5 w-3.5 text-amber-500 sm:h-4 sm:w-4" />
               Leaderboard
             </Button>
           </Link>
@@ -269,11 +264,12 @@ export default function StudentProfilePage() {
             <>
               <Link to="/student/practice">
                 <Button variant="primary" size="sm">
-                  <Code2 className="h-4 w-4" />
-                  Practice Arena
+                  <Code2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  <span className="sm:hidden">Arena</span>
+                  <span className="hidden sm:inline">Practice Arena</span>
                 </Button>
               </Link>
-              <Link to="/student/results">
+              <Link to="/student/results" className="hidden sm:inline-flex">
                 <Button variant="secondary" size="sm">
                   <BarChart3 className="h-4 w-4" />
                   Quiz Analysis
@@ -639,8 +635,8 @@ export default function StudentProfilePage() {
 
           {/* Tabbed Recent Submissions / Activity */}
           <Card className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-sky-50/50 px-5 py-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-sky-50/50 px-3.5 py-2.5 sm:px-5 sm:py-3">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto pb-0.5 sm:gap-1.5 sm:pb-0">
                 {[
                   { id: "solved", label: `Recent Solved (${profile.recent_solved?.length || 0})` },
                   { id: "attempted", label: `In Progress (${profile.recent_attempted?.length || 0})` },
@@ -650,7 +646,7 @@ export default function StudentProfilePage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActivityTab(tab.id)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                    className={`shrink-0 rounded-xl px-2.5 py-1.5 text-xs font-bold transition-all sm:px-3 ${
                       activityTab === tab.id
                         ? "border border-sky-200 bg-white text-sky-800 shadow-xs"
                         : "text-slate-600 hover:bg-white/70 hover:text-slate-900"

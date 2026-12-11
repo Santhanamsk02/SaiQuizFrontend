@@ -477,7 +477,7 @@ export default function QuestionEditorFields({
                     })
                   }
                   aria-label={`Mark option ${optIdx + 1} as correct`}
-                  className="ml-1 h-4 w-4 text-emerald-600 focus:ring-emerald-500"
+                  className="ml-1 h-4 w-4 shrink-0 text-emerald-600 focus:ring-emerald-500"
                 />
                 <span
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold ${
@@ -497,7 +497,7 @@ export default function QuestionEditorFields({
                     onChange({ payload: { ...payload, options: nextOpts } });
                   }}
                   placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                  className="flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-medium text-slate-900 focus:border-sky-300 focus:bg-white focus:outline-none"
+                  className="min-w-0 w-full flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 text-sm font-medium text-slate-900 focus:border-sky-300 focus:bg-white focus:outline-none"
                 />
                 {payload.options.length > 2 && (
                   <button
@@ -513,7 +513,7 @@ export default function QuestionEditorFields({
                       });
                     }}
                     aria-label="Remove option"
-                    className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -547,7 +547,7 @@ export default function QuestionEditorFields({
           </div>
           <div className="space-y-2">
             {payload.accepted_answers.map((ans, ansIdx) => (
-              <div key={ansIdx} className="flex items-center gap-2">
+              <div key={ansIdx} className="flex min-w-0 items-center gap-2">
                 <input
                   type="text"
                   value={ans}
@@ -557,7 +557,7 @@ export default function QuestionEditorFields({
                     onChange({ payload: { ...payload, accepted_answers: next } });
                   }}
                   placeholder={`Accepted answer ${ansIdx + 1}`}
-                  className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
+                  className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
                 />
                 {payload.accepted_answers.length > 1 && (
                   <button
@@ -573,7 +573,7 @@ export default function QuestionEditorFields({
                       })
                     }
                     aria-label="Remove variant"
-                    className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="shrink-0 rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -631,10 +631,10 @@ export default function QuestionEditorFields({
                   onChange({ payload: { ...payload, pairs: next } });
                 }}
                 placeholder={`Left item ${pIdx + 1}`}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
+                className="min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
               />
               <span className="hidden text-slate-400 sm:inline">→</span>
-              <div className="flex items-center gap-2 sm:contents">
+              <div className="flex min-w-0 items-center gap-2 sm:contents">
                 <input
                   type="text"
                   value={pair.right}
@@ -644,7 +644,7 @@ export default function QuestionEditorFields({
                     onChange({ payload: { ...payload, pairs: next } });
                   }}
                   placeholder={`Matching right ${pIdx + 1}`}
-                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
+                  className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
                 />
                 {payload.pairs.length > 2 ? (
                   <button
@@ -655,7 +655,7 @@ export default function QuestionEditorFields({
                       })
                     }
                     aria-label="Remove pair"
-                    className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -29,6 +29,8 @@ class CheerpJRuntimeManager {
     this.jobCounter = 0;
     this.listeners = new Set();
     this._warmingSpares = false;
+    this._waitQueue = [];
+    this._acquireLock = Promise.resolve();
   }
 
   _ensureSlot(index) {
@@ -51,7 +53,7 @@ class CheerpJRuntimeManager {
 
   getIdleReadySlots({ preferSpare = false } = {}) {
     const readyIdle = this.slots.filter(
-      (s) => s && s.status === "ready" && s.worker && !s.activeJob
+      (s) => s && s.status === "ready" && s.worker && !s.activeJob && !s._reserved
     );
     if (preferSpare) {
       return [...readyIdle].sort((a, b) => b.index - a.index);
@@ -330,6 +332,7 @@ class CheerpJRuntimeManager {
   }
 
   _dispatchOnSlot(slot, payload, { timeoutMs = 10000, onStream = null, background = false } = {}) {
+    slot._reserved = false;
     const jobId = `job-s${slot.index}-${++this.jobCounter}`;
     const startedAt = performance.now();
 
@@ -390,51 +393,111 @@ class CheerpJRuntimeManager {
     return donePromise;
   }
 
-  async _waitForIdleSlot(payload, { preferSpare = false } = {}) {
-    let slot = this._pickSlot(payload, { preferSpare });
-    if (slot) return slot;
-
-    // If any ready slot is only running a background precompute job, wait for it cleanly.
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const bgDone = this.slots
-        .filter((s) => s && s.status === "ready" && s.worker && s.activeJob?.background && s.activeJob?.donePromise)
-        .map((s) => s.activeJob.donePromise);
-      if (bgDone.length === 0) break;
-      await Promise.race(bgDone).catch(() => {});
-      slot = this._pickSlot(payload, { preferSpare });
-      if (slot) return slot;
+  _abortWaiters(reason) {
+    while (this._waitQueue.length > 0) {
+      const rejectWaiter = this._waitQueue.shift();
+      try {
+        rejectWaiter(new Error(reason));
+      } catch {
+        // ignore
+      }
     }
-    return null;
+  }
+
+  async _waitForIdleSlot(payload, { preferSpare = false } = {}) {
+    // Serialize slot acquisition FIFO so concurrent/rapid foreground callers wait cleanly
+    // rather than colliding or failing with "All Java execution threads are currently busy."
+    let releaseLock;
+    const prevLock = this._acquireLock;
+    this._acquireLock = new Promise((res) => {
+      releaseLock = res;
+    });
+
+    let cancelReject = null;
+    const abortPromise = new Promise((_, rej) => {
+      cancelReject = rej;
+      this._waitQueue.push(rej);
+    });
+
+    try {
+      await Promise.race([prevLock, abortPromise]);
+
+      while (true) {
+        if (this.status === "error" && this.getReadyWorkerCount() === 0 && !this.initPromise) {
+          throw new Error(this.errorMessage || "CheerpJ Java 17 runtime is in an error state.");
+        }
+
+        const slot = this._pickSlot(payload, { preferSpare });
+        if (slot) {
+          slot._reserved = true;
+          return slot;
+        }
+
+        // Gather promises for currently active jobs (both background precomputes and foreground jobs)
+        // plus any slot currently rebooting/initializing after an OOM/timeout recycle.
+        const waiters = [];
+        for (const s of this.slots) {
+          if (!s) continue;
+          if (s.status === "ready" && s.worker && s.activeJob?.donePromise) {
+            waiters.push(s.activeJob.donePromise.catch(() => {}));
+          } else if (s.initPromise) {
+            waiters.push(s.initPromise.catch(() => {}));
+          }
+        }
+        if (this.initPromise) {
+          waiters.push(this.initPromise.catch(() => {}));
+        }
+
+        if (waiters.length === 0) {
+          return null;
+        }
+
+        await Promise.race([Promise.race(waiters), abortPromise]);
+      }
+    } finally {
+      if (cancelReject) {
+        const idx = this._waitQueue.indexOf(cancelReject);
+        if (idx !== -1) this._waitQueue.splice(idx, 1);
+      }
+      releaseLock?.();
+    }
   }
 
   /**
-   * Run a job on any idle ready worker (waits for background precomputes if needed).
+   * Run a job on any idle ready worker (waits cleanly if another job or background task is active).
    */
   async runJob(payload, { timeoutMs = 15000, onStream = null, background = false } = {}) {
-    if (!this.isReady()) {
+    if (background) {
+      if (!this.isReady()) return null;
+      const slot = this._pickSlot(payload, { preferSpare: true });
+      if (!slot) return null;
+      return this._dispatchOnSlot(slot, payload, { timeoutMs, onStream, background: true });
+    }
+
+    if (!this.isReady() && !this.initPromise && this.status !== "terminated") {
       throw new Error(
         "CheerpJ Java 17 runtime is not ready yet. Wait for initialization to complete."
       );
     }
 
-    const slot = background
-      ? this._pickSlot(payload, { preferSpare: true })
-      : await this._waitForIdleSlot(payload, { preferSpare: false });
-
+    const slot = await this._waitForIdleSlot(payload, { preferSpare: false });
     if (!slot) {
-      if (background) {
-        return null;
-      }
-      throw new Error("All Java execution threads are currently busy.");
+      throw new Error("Java execution worker is temporarily unavailable. Please retry.");
     }
 
-    return this._dispatchOnSlot(slot, payload, { timeoutMs, onStream, background });
+    try {
+      return this._dispatchOnSlot(slot, payload, { timeoutMs, onStream, background: false });
+    } catch (err) {
+      slot._reserved = false;
+      throw err;
+    }
   }
 
   /**
    * Run a background precomputation task using a spare idle worker if ready, else any idle worker.
    */
   runBackgroundSpareJob(payload, { timeoutMs = 20000 } = {}) {
+    if (!this.isReady()) return Promise.resolve(null);
     const slot = this._pickSlot(payload, { preferSpare: true });
     if (!slot) return Promise.resolve(null);
     return this._dispatchOnSlot(slot, payload, { timeoutMs, background: true }).catch(
@@ -447,33 +510,48 @@ class CheerpJRuntimeManager {
    * automatically falling back to sequential execution if fewer workers are free.
    */
   async runParallelJobs(jobSpecs, { timeoutMs = 15000 } = {}) {
-    if (!this.isReady()) {
+    if (!Array.isArray(jobSpecs) || jobSpecs.length === 0) return [];
+
+    if (!this.isReady() && !this.initPromise && this.status !== "terminated") {
       throw new Error("CheerpJ Java 17 runtime is not ready yet.");
     }
-    if (!Array.isArray(jobSpecs) || jobSpecs.length === 0) return [];
 
     let idleSlots = this.getIdleReadySlots({ preferSpare: false });
     if (idleSlots.length === 0) {
-      await this._waitForIdleSlot(jobSpecs[0]?.payload, { preferSpare: false });
-      idleSlots = this.getIdleReadySlots({ preferSpare: false });
+      const firstSlot = await this._waitForIdleSlot(jobSpecs[0]?.payload, { preferSpare: false });
+      const extraIdle = this.getIdleReadySlots({ preferSpare: false });
+      idleSlots = firstSlot ? [firstSlot, ...extraIdle.filter((s) => s !== firstSlot)] : extraIdle;
+    } else {
+      idleSlots.forEach((s) => {
+        s._reserved = true;
+      });
     }
     if (idleSlots.length === 0) {
-      throw new Error("All Java execution threads are currently busy.");
+      throw new Error("Java execution worker is temporarily unavailable. Please retry.");
     }
+
+    const activeRunSlots = idleSlots.slice(0, jobSpecs.length);
+    idleSlots.slice(jobSpecs.length).forEach((s) => {
+      s._reserved = false;
+    });
 
     const results = new Array(jobSpecs.length);
     let cursor = 0;
 
-    const runners = idleSlots.slice(0, jobSpecs.length).map(async (slot) => {
-      while (cursor < jobSpecs.length) {
-        const myIdx = cursor++;
-        if (myIdx >= jobSpecs.length) break;
-        const spec = jobSpecs[myIdx];
-        results[myIdx] = await this._dispatchOnSlot(slot, spec.payload, {
-          timeoutMs: spec.timeoutMs ?? timeoutMs,
-          onStream: spec.onStream ?? null,
-          background: false,
-        });
+    const runners = activeRunSlots.map(async (slot) => {
+      try {
+        while (cursor < jobSpecs.length) {
+          const myIdx = cursor++;
+          if (myIdx >= jobSpecs.length) break;
+          const spec = jobSpecs[myIdx];
+          results[myIdx] = await this._dispatchOnSlot(slot, spec.payload, {
+            timeoutMs: spec.timeoutMs ?? timeoutMs,
+            onStream: spec.onStream ?? null,
+            background: false,
+          });
+        }
+      } finally {
+        slot._reserved = false;
       }
     });
 
@@ -485,6 +563,7 @@ class CheerpJRuntimeManager {
    * Immediately terminate all running foreground programs and recycle those workers.
    */
   terminateActiveJob(reason = "Execution stopped by user.") {
+    this._abortWaiters(reason);
     let terminatedAny = false;
     for (const slot of this.slots) {
       if (!slot?.activeJob || slot.activeJob.background) continue;
@@ -519,6 +598,7 @@ class CheerpJRuntimeManager {
   }
 
   _recycleSlot(slot, reason) {
+    slot._reserved = false;
     slot.activeJob = null;
     if (slot.worker) {
       slot.worker.terminate();

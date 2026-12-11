@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -205,8 +205,13 @@ function evaluateInstantAnswer(question, answerValue) {
 
 export default function StudentExamPage() {
   const { assignmentId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { addToast } = useToast();
+
+  const rawReturnTo = searchParams.get("returnTo") || "";
+  const returnTo = rawReturnTo.startsWith("/student/") ? rawReturnTo : "";
+  const resultSearch = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
 
   // Phase: "preflight" | "exam" | "error"
   const [phase, setPhase] = useState("preflight");
@@ -316,16 +321,15 @@ export default function StudentExamPage() {
   useEffect(() => {
     setPreflightLoading(true);
     studentApi
-      .listAssignments()
-      .then((list) => {
-        const found = list.find((a) => String(a.assignment_id) === String(assignmentId));
+      .getAssignment(assignmentId)
+      .then((found) => {
         if (!found) {
           setInitError("Allotted quiz not found.");
           setPhase("error");
           return;
         }
         if (!found.can_start_new_attempt && found.attempt_id) {
-          navigate(`/student/result/${found.attempt_id}`, { replace: true });
+          navigate(`/student/result/${found.attempt_id}${resultSearch}`, { replace: true });
           return;
         }
         if (!found.can_start_new_attempt) {
@@ -340,7 +344,7 @@ export default function StudentExamPage() {
         setPhase("error");
       })
       .finally(() => setPreflightLoading(false));
-  }, [assignmentId, navigate]);
+  }, [assignmentId, navigate, resultSearch]);
 
   const exitFullscreenSafely = useCallback(async () => {
     if (getFullscreenElement()) {
@@ -388,7 +392,7 @@ export default function StudentExamPage() {
         } else {
           addToast("Quiz submitted successfully.", "success");
         }
-        navigate(`/student/result/${result.attempt_id}`, { replace: true });
+        navigate(`/student/result/${result.attempt_id}${resultSearch}`, { replace: true });
       } catch (err) {
         submittingRef.current = false;
         examActiveRef.current = true;
@@ -396,7 +400,7 @@ export default function StudentExamPage() {
         addToast(err.message || "Failed to submit quiz. Please try again.", "error");
       }
     },
-    [addToast, exitFullscreenSafely, navigate]
+    [addToast, exitFullscreenSafely, navigate, resultSearch]
   );
 
   const reportViolation = useCallback(
@@ -426,7 +430,7 @@ export default function StudentExamPage() {
           submittingRef.current = true;
           await exitFullscreenSafely();
           addToast(res.message, "error", 6000);
-          navigate(`/student/result/${currentAttempt.attempt_id}`, { replace: true });
+          navigate(`/student/result/${currentAttempt.attempt_id}${resultSearch}`, { replace: true });
         } else {
           addToast(res.message, "warning", 5000);
         }
@@ -435,7 +439,7 @@ export default function StudentExamPage() {
         setProctorBanner("Warning: Suspicious activity detected. Stay in fullscreen mode.");
       }
     },
-    [addToast, exitFullscreenSafely, navigate]
+    [addToast, exitFullscreenSafely, navigate, resultSearch]
   );
 
   const handleStartExam = async () => {
@@ -783,10 +787,10 @@ export default function StudentExamPage() {
           <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-rose-600" />
           <h1 className="text-lg font-bold text-slate-900">Unable to Open Quiz</h1>
           <p className="mt-1 text-sm text-slate-600">{initError}</p>
-          <Link to="/student" className="mt-5 inline-block">
+          <Link to={returnTo || "/student"} className="mt-5 inline-block">
             <Button variant="secondary">
               <ArrowLeft className="h-4 w-4" />
-              Return to Dashboard
+              {returnTo ? "Back to Course" : "Return to Dashboard"}
             </Button>
           </Link>
         </Card>
@@ -800,7 +804,9 @@ export default function StudentExamPage() {
         <Card className="w-full max-w-2xl p-6 sm:p-8">
           <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
             <div>
-              <Badge variant="info">Proctored Exam Mode</Badge>
+              <Badge variant="info">
+                {assignmentMeta.is_course_quiz ? "Course Quiz • Fullscreen Exam" : "Proctored Exam Mode"}
+              </Badge>
               <h1 className="mt-2 text-2xl font-bold text-slate-900">
                 {assignmentMeta.quiz_title}
               </h1>
@@ -866,10 +872,10 @@ export default function StudentExamPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <Link to="/student">
+            <Link to={returnTo || "/student"}>
               <Button variant="secondary">
                 <ArrowLeft className="h-4 w-4" />
-                Back
+                {returnTo ? "Back to Course" : "Back"}
               </Button>
             </Link>
             <Button size="lg" onClick={handleStartExam} loading={starting}>
@@ -944,10 +950,10 @@ export default function StudentExamPage() {
       )}
 
       {/* Top Exam Bar */}
-      <header className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 px-3 py-2.5 shadow-sm backdrop-blur-md sm:px-5">
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <header className="border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 px-2.5 py-2 shadow-sm backdrop-blur-md sm:px-5 sm:py-2.5 lg:sticky lg:top-0 lg:z-30">
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
                 {attempt?.quiz_title}
               </h1>
@@ -956,12 +962,12 @@ export default function StudentExamPage() {
               </Badge>
               {attempt?.show_answer && <Badge variant="sky">Single-Select Instant Feedback</Badge>}
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-[11px] text-slate-500 sm:text-xs">
               Answered {answeredCount} of {questions.length} questions
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end sm:gap-3">
             <Badge variant={violationCount > 0 ? "danger" : "success"}>
               <ShieldAlert className="h-3.5 w-3.5" />
               Warnings: {violationCount} / {maxV}
@@ -973,7 +979,7 @@ export default function StudentExamPage() {
                   ? "Quiz timer is paused while evaluating your Java testcases"
                   : "Remaining quiz time"
               }
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-bold sm:text-sm ${
+              className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-xs font-bold sm:px-3 sm:py-1.5 sm:text-sm ${
                 isTimerPaused
                   ? "border-sky-300 bg-sky-50 text-sky-800"
                   : lowTime
@@ -1065,13 +1071,13 @@ export default function StudentExamPage() {
       {/* Main Question Workspace with Resizable Right Question Navigator */}
       <main
         ref={mainWorkspaceRef}
-        className={`flex w-full flex-1 flex-col gap-4 px-3 py-3 pb-24 sm:px-5 sm:py-4 lg:flex-row lg:items-stretch lg:gap-0 lg:pb-6 ${
+        className={`flex w-full flex-1 flex-col gap-3 px-2.5 py-2.5 pb-16 sm:gap-4 sm:px-5 sm:py-4 lg:flex-row lg:items-stretch lg:gap-0 lg:pb-6 ${
           isDraggingNav ? "select-none cursor-col-resize" : ""
         }`}
       >
         {/* Mobile & Tablet Question Navigator Bar + Safe Scrollable Strip */}
-        <div className="min-w-0 w-full space-y-2.5 lg:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-100 bg-white px-3.5 py-2.5 shadow-sm">
+        <div className="min-w-0 w-full space-y-2 lg:hidden">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-sky-100 bg-white px-3 py-2 shadow-sm sm:px-3.5 sm:py-2.5">
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-900">
                 Question {currentIdx + 1} of {questions.length}
@@ -1114,7 +1120,7 @@ export default function StudentExamPage() {
         {activeQuestion && (
           <Card
             className={`animate-fade-in min-w-0 w-full lg:w-auto lg:flex-1 flex flex-col justify-between ${
-              isCodingQuestion ? "p-3 sm:p-4" : "p-4 sm:p-6"
+              isCodingQuestion ? "p-2 sm:p-4" : "p-3.5 sm:p-6"
             }`}
           >
             <div>

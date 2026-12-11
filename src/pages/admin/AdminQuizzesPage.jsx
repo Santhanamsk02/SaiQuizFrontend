@@ -28,6 +28,7 @@ export default function AdminQuizzesPage() {
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [assignTarget, setAssignTarget] = useState(null);
+  const [scopeFilter, setScopeFilter] = useState("all"); // "all" | "standalone" | "course"
 
   const loadQuizzes = useCallback(async () => {
     setLoading(true);
@@ -86,8 +87,38 @@ export default function AdminQuizzesPage() {
           }
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
-          {quizzes.map((quiz, idx) => {
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: "all", label: `All (${quizzes.length})` },
+              { id: "standalone", label: `Standalone (${quizzes.filter((q) => !q.is_course_quiz).length})` },
+              { id: "course", label: `Course Quizzes (${quizzes.filter((q) => q.is_course_quiz).length})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setScopeFilter(tab.id)}
+                className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  scopeFilter === tab.id
+                    ? "border-sky-600 bg-sky-600 text-white"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-sky-50"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+          {quizzes
+            .filter((qz) =>
+              scopeFilter === "course"
+                ? Boolean(qz.is_course_quiz)
+                : scopeFilter === "standalone"
+                ? !qz.is_course_quiz
+                : true
+            )
+            .map((quiz, idx) => {
             const accent = CARD_ACCENTS[idx % CARD_ACCENTS.length];
             return (
               <Card
@@ -130,6 +161,9 @@ export default function AdminQuizzesPage() {
                       <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
                       Max {quiz.max_violations} warnings
                     </span>
+                    {quiz.is_course_quiz && (
+                      <Badge variant="emerald">Course Quiz</Badge>
+                    )}
                     {quiz.show_answer && (
                       <Badge variant="sky">Instant Answer Lock</Badge>
                     )}
@@ -173,6 +207,7 @@ export default function AdminQuizzesPage() {
               </Card>
             );
           })}
+          </div>
         </div>
       )}
 

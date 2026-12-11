@@ -501,26 +501,67 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
         )}
 
         {/* Main 2-Column Hybrid Layout (Topic Progress Ring + Topic/Difficulty Explorer) */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
-          {/* Left Panel: Focused Topic Progress & Difficulty Breakdown */}
-          <TopicProgressSidebar
-            title={
-              selectedTopic === "all"
-                ? isSqlMode
-                  ? "All SQL Problems"
-                  : "All DSA Problems"
-                : selectedTopic
-            }
-            stats={activeTopicStats}
-            itemLabel={isSqlMode ? "SQL problem" : "coding problem"}
-            hasNextUnsolved={Boolean(nextUnsolvedQuestion)}
-            onStartNext={() => nextUnsolvedQuestion && openProblem(nextUnsolvedQuestion.id)}
-          />
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+          {/* Left Panel (below problem list on mobile so problems appear immediately): Focused Topic Progress & Difficulty Breakdown */}
+          <div className="order-2 lg:order-1">
+            <TopicProgressSidebar
+              title={
+                selectedTopic === "all"
+                  ? isSqlMode
+                    ? "All SQL Problems"
+                    : "All DSA Problems"
+                  : selectedTopic
+              }
+              stats={activeTopicStats}
+              itemLabel={isSqlMode ? "SQL problem" : "coding problem"}
+              hasNextUnsolved={Boolean(nextUnsolvedQuestion)}
+              onStartNext={() => nextUnsolvedQuestion && openProblem(nextUnsolvedQuestion.id)}
+            />
+          </div>
 
-          {/* Right Panel: Filter Bar + Default By Topic / Problems Workspace */}
-          <div className="min-w-0 space-y-4">
+          {/* Right Panel: Filter Bar + Default By Topic / Problems Workspace (shown FIRST on mobile) */}
+          <div className="order-1 min-w-0 space-y-3 sm:space-y-4 lg:order-2">
+            {/* Compact Mobile Mastery Bar (full ring sidebar sits below problem list on <lg) */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-sky-200/80 bg-white/95 px-3.5 py-2.5 shadow-xs lg:hidden">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-xs font-bold text-slate-900">
+                    {selectedTopic === "all"
+                      ? isSqlMode
+                        ? "All SQL Problems"
+                        : "All DSA Problems"
+                      : selectedTopic}
+                  </span>
+                  <span className="rounded-full bg-sky-100 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-800">
+                    {activeTopicStats?.solved ?? 0}/{activeTopicStats?.total ?? 0} solved
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[10px] font-semibold">
+                  <span className="text-emerald-700">
+                    E {activeTopicStats?.easy_solved ?? 0}/{activeTopicStats?.easy_total ?? 0}
+                  </span>
+                  <span className="text-amber-700">
+                    M {activeTopicStats?.medium_solved ?? 0}/{activeTopicStats?.medium_total ?? 0}
+                  </span>
+                  <span className="text-rose-700">
+                    H {activeTopicStats?.hard_solved ?? 0}/{activeTopicStats?.hard_total ?? 0}
+                  </span>
+                </div>
+              </div>
+              {nextUnsolvedQuestion && (
+                <Button
+                  size="sm"
+                  onClick={() => openProblem(nextUnsolvedQuestion.id)}
+                  className="shrink-0"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Next
+                </Button>
+              )}
+            </div>
+
             {/* Search, Filters & View Toggle */}
-            <Card className="p-4">
+            <Card className="p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-3">
                 <div className="flex items-center gap-2">
                   <Filter className="h-4 w-4 text-sky-600" />
@@ -565,12 +606,12 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
               </div>
 
               <div
-                className={`mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
+                className={`mt-3 grid grid-cols-2 gap-2 sm:gap-2.5 ${
                   isSqlMode ? "xl:grid-cols-6" : "xl:grid-cols-5"
                 }`}
               >
                 {/* Search */}
-                <div className="relative xl:col-span-2">
+                <div className="relative col-span-2 xl:col-span-2">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
@@ -587,7 +628,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                     aria-label="Filter by database"
                     value={selectedDatabase}
                     onChange={(e) => setSelectedDatabase(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+                    className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
                   >
                     <option value="all">All Databases</option>
                     {(data.available_filters?.databases || []).map((dbKey) => (
@@ -603,7 +644,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                   aria-label="Filter by topic"
                   value={selectedTopic}
                   onChange={(e) => handleSelectTopic(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+                  className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
                 >
                   <option value="all">All Topics</option>
                   {(data.available_filters?.topics || []).map((t) => (
@@ -618,7 +659,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                   aria-label="Filter by difficulty"
                   value={selectedDifficulty}
                   onChange={(e) => setSelectedDifficulty(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+                  className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
                 >
                   <option value="all">All Difficulties</option>
                   <option value="Easy">Easy (10 min)</option>
@@ -631,7 +672,9 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                   aria-label="Filter by solve status"
                   value={selectedStatus}
                   onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+                  className={`w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3 ${
+                    isSqlMode ? "col-span-2 xl:col-span-1" : "col-span-2 sm:col-span-1 xl:col-span-1"
+                  }`}
                 >
                   <option value="all">All Status</option>
                   <option value="solved">Solved</option>
@@ -692,9 +735,9 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                             [topicName]: !isTopicOpen,
                           }))
                         }
-                        className="flex w-full flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-white via-sky-50/40 to-blue-50/40 px-4 py-3.5 text-left transition-colors hover:from-sky-50/70"
+                        className="flex w-full flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-white via-sky-50/40 to-blue-50/40 px-3 py-3 text-left transition-colors hover:from-sky-50/70 sm:gap-3 sm:px-4 sm:py-3.5"
                       >
-                        <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                           {isTopicOpen ? (
                             <ChevronDown className="h-4 w-4 shrink-0 text-sky-600" />
                           ) : (
@@ -704,15 +747,21 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                             {topicName}
                           </span>
                           {topicMeta && (
-                            <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+                            <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                               <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
-                                Easy: {topicMeta.easy_solved}/{topicMeta.easy_total}
+                                <span className="sm:hidden">E:</span>
+                                <span className="hidden sm:inline">Easy: </span>
+                                {topicMeta.easy_solved}/{topicMeta.easy_total}
                               </span>
                               <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
-                                Medium: {topicMeta.medium_solved}/{topicMeta.medium_total}
+                                <span className="sm:hidden">M:</span>
+                                <span className="hidden sm:inline">Medium: </span>
+                                {topicMeta.medium_solved}/{topicMeta.medium_total}
                               </span>
                               <span className="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-700">
-                                Hard: {topicMeta.hard_solved}/{topicMeta.hard_total}
+                                <span className="sm:hidden">H:</span>
+                                <span className="hidden sm:inline">Hard: </span>
+                                {topicMeta.hard_solved}/{topicMeta.hard_total}
                               </span>
                             </div>
                           )}
@@ -753,7 +802,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                                       [diffKey]: !isDiffOpen,
                                     }))
                                   }
-                                  className="flex w-full items-center justify-between bg-sky-50/40 px-5 py-2.5 text-left transition-colors hover:bg-sky-50/80"
+                                  className="flex w-full items-center justify-between bg-sky-50/40 px-3.5 py-2.5 text-left transition-colors hover:bg-sky-50/80 sm:px-5"
                                 >
                                   <span className="flex items-center gap-2">
                                     {isDiffOpen ? (
@@ -778,7 +827,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                                     {diffItems.map((q) => (
                                       <div
                                         key={q.id}
-                                        className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 transition-colors hover:bg-sky-50/40"
+                                        className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3 transition-colors hover:bg-sky-50/40 sm:gap-3 sm:px-6"
                                       >
                                         <div className="flex min-w-0 items-center gap-3">
                                           <StatusIndicator status={q.status} />
@@ -803,7 +852,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                                           </div>
                                         </div>
 
-                                        <div className="flex items-center gap-2.5">
+                                        <div className="flex flex-wrap items-center gap-2">
                                           {q.attempts_count > 0 && (
                                             <span className="hidden font-mono text-xs text-slate-500 sm:inline">
                                               Best: {q.best_passed_count}/{q.total_count}
@@ -933,7 +982,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                 {/* Mobile Card Layout */}
                 <div className="divide-y divide-slate-100 md:hidden">
                   {visibleQuestions.map((q, idx) => (
-                    <div key={q.id} className="space-y-2.5 p-4">
+                    <div key={q.id} className="space-y-2.5 p-3.5 sm:p-4">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">

@@ -50,7 +50,7 @@ export default function TopicProgressSidebar({
   ];
 
   return (
-    <Card className="sticky top-20 overflow-hidden p-5">
+    <Card className="overflow-hidden p-4 sm:p-5 lg:sticky lg:top-20">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 rounded-lg bg-sky-100/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-sky-800">

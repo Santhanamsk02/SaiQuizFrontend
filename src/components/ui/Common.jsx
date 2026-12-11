@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 
@@ -113,18 +113,18 @@ const STAT_TONES = {
 export function StatCard({ label, value, hint, icon: Icon, tone = "brand", className = "" }) {
   const palette = STAT_TONES[tone] || STAT_TONES.brand;
   return (
-    <Card hover className={`relative overflow-hidden p-5 ${className}`}>
+    <Card hover className={`relative overflow-hidden p-4 sm:p-5 ${className}`}>
       <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${palette.bar}`} />
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-          <p className="mt-2 truncate font-mono text-2xl font-bold tracking-tight text-slate-900">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
+          <p className="mt-1.5 truncate font-mono text-xl font-bold tracking-tight text-slate-900 sm:mt-2 sm:text-2xl">
             {value}
           </p>
-          {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+          {hint && <p className="mt-1 break-words text-xs text-slate-500">{hint}</p>}
         </div>
         {Icon && (
-          <div className={`shrink-0 rounded-xl p-2.5 ${palette.icon}`}>
+          <div className={`shrink-0 rounded-xl p-2 sm:p-2.5 ${palette.icon}`}>
             <Icon className="h-5 w-5" />
           </div>
         )}
@@ -133,45 +133,137 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "brand", class
   );
 }
 
-export function Modal({ open, onClose, title, subtitle, maxWidth = "max-w-lg", children }) {
+const MODAL_MAX_PX = {
+  "max-w-sm": "24rem",
+  "max-w-md": "28rem",
+  "max-w-lg": "32rem",
+  "max-w-xl": "36rem",
+  "max-w-2xl": "42rem",
+  "max-w-3xl": "48rem",
+  "max-w-4xl": "56rem",
+  "max-w-5xl": "64rem",
+  "max-w-6xl": "72rem",
+  "max-w-7xl": "80rem",
+};
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  maxWidth = "max-w-lg",
+  resizable = false,
+  children,
+}) {
+  const [customSize, setCustomSize] = useState(null); // { width: number, height?: number } | null
+  const dialogRef = useRef(null);
+
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      setCustomSize(null);
+      return undefined;
+    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handleKey = (e) => {
       if (e.key === "Escape") onClose?.();
     };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKey);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
+  const resolvedMax = MODAL_MAX_PX[maxWidth]
+    ? `min(100%, ${MODAL_MAX_PX[maxWidth]})`
+    : undefined;
+
+  const startCornerResize = (e) => {
+    if (!resizable || !dialogRef.current) return;
+    e.preventDefault();
+    const rect = dialogRef.current.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = rect.width;
+    const startH = rect.height;
+
+    const onMove = (moveEvt) => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const nextW = Math.min(Math.max(300, startW + (moveEvt.clientX - startX) * 2), vw - 24);
+      const nextH = Math.min(Math.max(320, startH + (moveEvt.clientY - startY)), Math.round(vh * 0.94));
+      setCustomSize({ width: Math.round(nextW), height: Math.round(nextH) });
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
+
+  const dialogStyle = customSize
+    ? {
+        width: `${customSize.width}px`,
+        maxWidth: "calc(100vw - 16px)",
+        height: customSize.height ? `${customSize.height}px` : undefined,
+        maxHeight: "94dvh",
+      }
+    : resolvedMax
+    ? { maxWidth: resolvedMax }
+    : undefined;
+
   const modalNode = (
     <div
-      className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-sky-950/30 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-sky-950/30 p-2 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
     >
       <div
-        className={`animate-scale-in flex max-h-[92dvh] w-full ${maxWidth} flex-col overflow-hidden rounded-t-2xl border border-sky-100 bg-white shadow-2xl shadow-sky-950/15 sm:rounded-2xl`}
+        ref={dialogRef}
+        style={dialogStyle}
+        className={`animate-scale-in relative flex max-h-[92dvh] w-full ${
+          customSize || resolvedMax ? "" : maxWidth
+        } flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-2xl shadow-sky-950/15`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-sky-100 bg-gradient-to-r from-white via-sky-50/60 to-blue-50/70 px-5 py-4 sm:px-6">
-          <div className="min-w-0">
-            <h2 id="modal-title" className="text-base font-bold text-slate-900 sm:text-lg">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-sky-100 bg-gradient-to-r from-white via-sky-50/60 to-blue-50/70 px-4 py-3.5 sm:gap-4 sm:px-6 sm:py-4">
+          <div className="min-w-0 flex-1">
+            <h2 id="modal-title" className="break-words text-base font-bold text-slate-900 sm:text-lg">
               {title}
             </h2>
-            {subtitle && <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 break-words text-xs text-slate-500 sm:text-sm">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="shrink-0 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
+            className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overscroll-contain overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">{children}</div>
+        <div className="min-h-0 min-w-0 flex-1 overscroll-contain overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5">
+          {children}
+        </div>
+        {resizable && (
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Drag to resize dialog"
+            title="Drag corner to resize dialog (double-click to reset)"
+            onPointerDown={startCornerResize}
+            onDoubleClick={() => setCustomSize(null)}
+            className="hidden cursor-nwse-resize select-none sm:flex items-center justify-center absolute bottom-1 right-1 h-4 w-4 rounded-sm text-sky-400 hover:text-sky-700"
+          >
+            <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M11 3L3 11M11 7L7 11" strokeLinecap="round" />
+            </svg>
+          </div>
+        )}
       </div>
     </div>
   );

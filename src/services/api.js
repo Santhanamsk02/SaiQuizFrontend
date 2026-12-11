@@ -107,6 +107,11 @@ export const adminApi = {
     const query = new URLSearchParams();
     if (params.subject) query.set("subject", params.subject);
     if (params.topic) query.set("topic", params.topic);
+    if (Array.isArray(params.topics)) {
+      params.topics.forEach((t) => {
+        if (t && String(t).trim()) query.append("topics", String(t).trim());
+      });
+    }
     if (params.questionType) query.set("question_type", params.questionType);
     if (params.isPractice === "true" || params.isPractice === "false") {
       query.set("is_practice", params.isPractice);
@@ -240,6 +245,7 @@ export const adminApi = {
 
 export const studentApi = {
   listAssignments: () => request("/api/student/assignments"),
+  getAssignment: (assignmentId) => request(`/api/student/assignments/${assignmentId}`),
   getAllResults: () => request("/api/student/results"),
   startAttempt: (assignmentId) =>
     request(`/api/student/assignments/${assignmentId}/start`, {
@@ -449,5 +455,9 @@ export const coursesStudentApi = {
     request(`/api/student/courses/${courseId}/complete`, {
       method: "POST",
       body: JSON.stringify({ is_completed }),
+    }),
+  openUnitQuiz: (courseId, unitType, unitId) =>
+    request(`/api/student/courses/${courseId}/units/${unitType}/${unitId}/quiz/open`, {
+      method: "POST",
     }),
 };

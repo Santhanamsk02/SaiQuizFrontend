@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowDown,
   ArrowLeft,
@@ -19,13 +19,14 @@ import {
 import { coursesAdminApi } from "../../services/api";
 import PortalLayout from "../../components/layout/PortalLayout";
 import BlockEditor from "../../components/lms/BlockEditor";
-import { AttachedQuestionsEditor } from "../../components/lms/AttachedQuestionsSection";
+import { CourseUnitQuizEditor } from "../../components/lms/CourseUnitQuizSection";
 import CourseMetadataForm from "../../components/lms/CourseMetadataForm";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
 
 export default function AdminCourseEditorPage() {
   const { courseId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { addToast } = useToast();
 
   const [loading, setLoading] = useState(true);
@@ -90,6 +91,8 @@ export default function AdminCourseEditorPage() {
             attached_questions: Array.isArray(foundUnit.attached_questions)
               ? JSON.parse(JSON.stringify(foundUnit.attached_questions))
               : [],
+            quiz_id: foundUnit.quiz_id ?? null,
+            course_quiz: foundUnit.course_quiz || null,
           }
         : null
     );
@@ -121,14 +124,23 @@ export default function AdminCourseEditorPage() {
           estimated_hours: res.estimated_hours || 2,
           is_published: Boolean(res.is_published),
         });
-        syncSelectionDraft(res, preferredSel);
+        let resolvedSel = preferredSel;
+        const unitParam = searchParams.get("unit");
+        if (!resolvedSel && unitParam && unitParam.includes(":")) {
+          const [uType, uIdStr] = unitParam.split(":");
+          const uId = Number(uIdStr);
+          if ((uType === "topic" || uType === "subtopic") && Number.isFinite(uId)) {
+            resolvedSel = { type: uType, id: uId };
+          }
+        }
+        syncSelectionDraft(res, resolvedSel);
       } catch (err) {
         addToast(err.message || "Failed to load course.", "error");
       } finally {
         setLoading(false);
       }
     },
-    [courseId, addToast, syncSelectionDraft]
+    [courseId, addToast, syncSelectionDraft, searchParams]
   );
 
   useEffect(() => {
@@ -140,14 +152,18 @@ export default function AdminCourseEditorPage() {
     if (dirty && !window.confirm("Discard unsaved changes on the current section?")) {
       return;
     }
+    setSearchParams(
+      sel ? { unit: `${sel.type}:${sel.id}` } : {},
+      { replace: true }
+    );
     syncSelectionDraft(course, sel);
   };
 
   const handleSaveUnit = useCallback(async () => {
-    if (!selection || !unitDraft) return;
+    if (!selection || !unitDraft) return false;
     if (!unitDraft.title.trim()) {
       addToast("Section title cannot be empty.", "warning");
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -156,7 +172,6 @@ export default function AdminCourseEditorPage() {
         description: unitDraft.description || "",
         ...(selection.type === "topic" ? { is_published: Boolean(unitDraft.is_published) } : {}),
         content_blocks: unitDraft.content_blocks || [],
-        attached_questions: unitDraft.attached_questions || [],
       };
       if (selection.type === "topic") {
         await coursesAdminApi.updateTopic(selection.id, payload);
@@ -167,8 +182,10 @@ export default function AdminCourseEditorPage() {
       setCourse(fresh);
       syncSelectionDraft(fresh, selection);
       addToast("Lesson content saved successfully.", "success");
+      return true;
     } catch (err) {
       addToast(err.message || "Failed to save lesson content.", "error");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -460,7 +477,7 @@ export default function AdminCourseEditorPage() {
                     }`}
                   >
                     <div
-                      className={`flex items-center justify-between gap-1 rounded-lg px-2 py-2 transition-colors ${
+                      className={`flex flex-wrap items-center justify-between gap-1.5 rounded-lg px-2 py-2 transition-colors sm:flex-nowrap sm:gap-1 ${
                         isTopicSelected
                           ? "bg-sky-600 text-white shadow-xs"
                           : "hover:bg-white text-slate-800"
@@ -481,6 +498,17 @@ export default function AdminCourseEditorPage() {
                         <span className="truncate">
                           {tIdx + 1}. {topic.title}
                         </span>
+                        {topic.quiz_id && (
+                          <span
+                            className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-bold uppercase ${
+                              isTopicSelected
+                                ? "bg-emerald-300/30 text-white"
+                                : "bg-sky-100 text-sky-800"
+                            }`}
+                          >
+                            Quiz
+                          </span>
+                        )}
                         {!topic.is_published && (
                           <span
                             className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-bold uppercase ${
@@ -611,6 +639,11 @@ export default function AdminCourseEditorPage() {
                                 <span className="truncate">
                                   {tIdx + 1}.{sIdx + 1} {sub.title}
                                 </span>
+                                {sub.quiz_id && (
+                                  <span className="shrink-0 rounded bg-sky-100 px-1 py-0.2 text-[9px] font-bold uppercase text-sky-800">
+                                    Quiz
+                                  </span>
+                                )}
                               </button>
                               <div className="flex shrink-0 items-center gap-0.5">
                                 <button
@@ -725,11 +758,20 @@ export default function AdminCourseEditorPage() {
                 }}
               />
 
-              <AttachedQuestionsEditor
-                questions={unitDraft.attached_questions}
-                onChange={(nextQs) => {
-                  setUnitDraft((d) => ({ ...d, attached_questions: nextQs }));
-                  setDirty(true);
+              <CourseUnitQuizEditor
+                courseId={courseId}
+                unitType={selection.type}
+                unitId={selection.id}
+                unitTitle={unitDraft.title}
+                courseQuiz={unitDraft.course_quiz}
+                onSaveBeforeNavigate={async () => {
+                  if (!dirty) return true;
+                  return await handleSaveUnit();
+                }}
+                onQuizChanged={async () => {
+                  const fresh = await coursesAdminApi.getCourse(courseId);
+                  setCourse(fresh);
+                  syncSelectionDraft(fresh, selection);
                 }}
               />
 

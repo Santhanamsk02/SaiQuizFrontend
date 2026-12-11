@@ -311,24 +311,29 @@ export default function StudentCodingSolvePage() {
 
   return (
     <div className="portal-canvas flex min-h-screen flex-col">
-      {/* Top Practice IDE Bar */}
-      <header className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 px-3 py-2.5 shadow-sm backdrop-blur-md sm:px-5">
-        <div className="flex w-full flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <Link to={practiceHubPath}>
-              <Button variant="secondary" size="sm">
-                <ArrowLeft className="h-3.5 w-3.5" />
-                {practiceHubLabel}
-              </Button>
+      {/* Sleek Responsive Top IDE Bar */}
+      <header className="border-b border-sky-200/70 bg-white/95 px-3 py-2.5 shadow-2xs backdrop-blur-md sm:px-5 lg:sticky lg:top-0 lg:z-30 lg:py-2.5">
+        {/* Desktop 1-Row + Mobile Row 1 (Nav & Controls) */}
+        <div className="flex items-center justify-between gap-2 lg:gap-3">
+          {/* Left: Back Pill + Desktop Inline Title & Badges */}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Link
+              to={practiceHubPath}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-sky-200/90 bg-sky-50/60 px-2.5 text-xs font-bold text-sky-900 shadow-2xs transition-all hover:border-sky-300 hover:bg-sky-100/80 sm:h-9 sm:px-3"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-sky-700" />
+              <span className="sm:hidden">Arena</span>
+              <span className="hidden sm:inline">{practiceHubLabel}</span>
             </Link>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+            <span className="hidden h-5 w-px bg-sky-100 lg:inline-block" aria-hidden="true" />
+
+            {/* Desktop Full Title & Status Pills */}
+            <div className="hidden min-w-0 flex-1 items-center gap-2 lg:flex">
+              <h1 className="max-w-md truncate text-sm font-extrabold tracking-tight text-slate-900 xl:max-w-lg xl:text-base">
                 {problem.payload?.title || problem.prompt}
               </h1>
-              <Badge variant={difficultyVariant(problem.difficulty)}>
-                {problem.difficulty}
-              </Badge>
+              <Badge variant={difficultyVariant(problem.difficulty)}>{problem.difficulty}</Badge>
               <Badge variant="info">{problem.topic}</Badge>
               {statusValue === "solved" ? (
                 <Badge variant="success">
@@ -348,44 +353,44 @@ export default function StudentCodingSolvePage() {
             </div>
           </div>
 
-          {/* Right Controls: Revisit / Reset Status + Auto-Start Difficulty Timer + Problem Prev/Next */}
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-            <div className="flex items-center gap-1.5">
+          {/* Right Action Cluster (Always single crisp row) */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              disabled={statusUpdating}
+              onClick={handleToggleRevisit}
+              title={
+                statusValue === "revisit"
+                  ? "Remove Revisit status"
+                  : "Mark problem to Revisit later"
+              }
+              className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-xs font-semibold transition-all disabled:opacity-50 sm:h-9 sm:px-3 ${
+                statusValue === "revisit"
+                  ? "border-purple-500/40 bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-sm hover:from-purple-600 hover:to-violet-700"
+                  : "border-purple-200 bg-purple-50/70 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              <span>{statusValue === "revisit" ? "Revisit On" : "Revisit"}</span>
+            </button>
+
+            {statusValue !== "unanswered" && (
               <button
                 type="button"
                 disabled={statusUpdating}
-                onClick={handleToggleRevisit}
-                title={
-                  statusValue === "revisit"
-                    ? "Remove Revisit status"
-                    : "Mark problem to Revisit later"
-                }
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 ${
-                  statusValue === "revisit"
-                    ? "border-purple-500/40 bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-sm hover:from-purple-600 hover:to-violet-700"
-                    : "border-purple-200 bg-purple-50/70 text-purple-700 hover:bg-purple-100"
-                }`}
+                onClick={handleResetToUnsolved}
+                title="Reset back to Unsolved and clear saved code"
+                aria-label="Reset back to Unsolved"
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 sm:h-9"
               >
-                <Bookmark className="h-3.5 w-3.5" />
-                {statusValue === "revisit" ? "Revisit On" : "Mark Revisit"}
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">Reset to Unsolved</span>
               </button>
+            )}
 
-              {statusValue !== "unanswered" && (
-                <button
-                  type="button"
-                  disabled={statusUpdating}
-                  onClick={handleResetToUnsolved}
-                  title="Reset back to Unsolved and clear saved code"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset to Unsolved
-                </button>
-              )}
-            </div>
-
+            {/* Desktop Difficulty Timer Pill */}
             <div
-              className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`hidden h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors lg:flex ${
                 timerPausedByEval
                   ? "border-sky-300 bg-sky-50 text-sky-800"
                   : !timerStarted
@@ -399,25 +404,26 @@ export default function StudentCodingSolvePage() {
               title={`Recommended solve target for ${problem.difficulty}: ${targetMinutes} minutes`}
             >
               {timerPausedByEval ? (
-                <PauseCircle className="h-4 w-4 text-sky-600" />
+                <PauseCircle className="h-3.5 w-3.5 shrink-0 text-sky-600" />
               ) : (
-                <AlarmClock className="h-4 w-4 text-sky-600" />
+                <AlarmClock className="h-3.5 w-3.5 shrink-0 text-sky-600" />
               )}
 
               {!timerStarted ? (
                 <span>
-                  Target {targetMinutes}m <span className="font-normal text-slate-500">(starts when typing)</span>
+                  Target {targetMinutes}m{" "}
+                  <span className="hidden font-normal text-slate-500 xl:inline">
+                    (starts when typing)
+                  </span>
                 </span>
               ) : isOvertime ? (
                 <span className="font-mono">
-                  Target Passed • +{formatCountdown(overtimeSeconds)} ({formatCountdown(elapsedSeconds)} total)
+                  +{formatCountdown(overtimeSeconds)}
+                  <span className="hidden xl:inline"> ({formatCountdown(elapsedSeconds)} total)</span>
                 </span>
               ) : (
                 <span className="font-mono">
                   {formatCountdown(remainingSeconds)} left
-                  <span className="ml-1.5 font-sans text-[11px] font-medium opacity-75">
-                    • {formatCountdown(elapsedSeconds)} taken
-                  </span>
                 </span>
               )}
 
@@ -433,7 +439,7 @@ export default function StudentCodingSolvePage() {
                   onClick={handleResetTimer}
                   title="Reset practice timer"
                   aria-label="Reset practice timer"
-                  className="ml-1 rounded p-0.5 text-slate-400 hover:bg-white hover:text-slate-700"
+                  className="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-white hover:text-slate-700"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </button>
@@ -441,39 +447,106 @@ export default function StudentCodingSolvePage() {
             </div>
 
             {queueIds.length > 1 && (
-              <div className="flex items-center gap-1.5">
-                <Button
-                  variant="secondary"
-                  size="sm"
+              <div className="inline-flex h-8 items-center divide-x divide-sky-200/80 overflow-hidden rounded-xl border border-sky-200 bg-white shadow-2xs sm:h-9">
+                <button
+                  type="button"
+                  aria-label="Previous problem"
                   disabled={!prevQuestionId}
                   onClick={() =>
                     prevQuestionId &&
                     navigate(`${practiceHubPath}/${prevQuestionId}`, { state: { queueIds } })
                   }
+                  className="inline-flex h-full items-center gap-1 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-sky-50 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-40 sm:px-2.5"
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  Prev
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
+                  <ChevronLeft className="h-4 w-4" />
+                  <span className="hidden md:inline">Prev</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next problem"
                   disabled={!nextQuestionId}
                   onClick={() =>
                     nextQuestionId &&
                     navigate(`${practiceHubPath}/${nextQuestionId}`, { state: { queueIds } })
                   }
+                  className="inline-flex h-full items-center gap-1 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-sky-50 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-40 sm:px-2.5"
                 >
-                  Next
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
+                  <span className="hidden md:inline">Next</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* Mobile / Tablet Row 2: Uncluttered Full-Width Title + Badges + Compact Timer */}
+        <div className="mt-2 border-t border-sky-100/80 pt-2 lg:hidden">
+          <h1 className="line-clamp-2 text-[15px] font-extrabold leading-snug tracking-tight text-slate-900 sm:text-base">
+            {problem.payload?.title || problem.prompt}
+          </h1>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={difficultyVariant(problem.difficulty)}>{problem.difficulty}</Badge>
+              {problem.topic && <Badge variant="info">{problem.topic}</Badge>}
+              {statusValue === "solved" ? (
+                <Badge variant="success">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Solved
+                </Badge>
+              ) : statusValue === "revisit" ? (
+                <Badge variant="purple">
+                  <Bookmark className="h-3 w-3" />
+                  Revisit
+                </Badge>
+              ) : statusValue === "attempted" ? (
+                <Badge variant="warning">Attempted</Badge>
+              ) : (
+                <Badge variant="neutral">Unanswered</Badge>
+              )}
+            </div>
+
+            <div
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition-colors ${
+                timerPausedByEval
+                  ? "border-sky-300 bg-sky-50 text-sky-800"
+                  : !timerStarted
+                  ? "border-slate-200 bg-slate-50 text-slate-600"
+                  : isOvertime
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : remainingSeconds <= 60
+                  ? "border-rose-300 bg-rose-50 text-rose-700"
+                  : "border-sky-200 bg-sky-50/70 text-sky-900"
+              }`}
+            >
+              {timerPausedByEval ? (
+                <PauseCircle className="h-3 w-3 shrink-0 text-sky-600" />
+              ) : (
+                <AlarmClock className="h-3 w-3 shrink-0 text-sky-600" />
+              )}
+              {!timerStarted ? (
+                <span>{targetMinutes}m target</span>
+              ) : isOvertime ? (
+                <span className="font-mono">+{formatCountdown(overtimeSeconds)}</span>
+              ) : (
+                <span className="font-mono">{formatCountdown(remainingSeconds)}</span>
+              )}
+              {timerStarted && (
+                <button
+                  type="button"
+                  onClick={handleResetTimer}
+                  aria-label="Reset practice timer"
+                  className="ml-0.5 rounded p-0.5 text-slate-400 hover:bg-white hover:text-slate-700"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
       {/* Main Coding / SQL IDE Workspace */}
-      <main className="w-full flex-1 px-3 py-3 sm:px-5">
+      <main className="w-full min-w-0 flex-1 px-2 py-2 sm:px-5 sm:py-3">
         {problem.question_type === "sql" ? (
           <SqlExamWorkspace
             question={problem}

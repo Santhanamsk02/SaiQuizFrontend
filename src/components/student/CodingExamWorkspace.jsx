@@ -146,6 +146,7 @@ export default function CodingExamWorkspace({
   const [verdictModal, setVerdictModal] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [confettiActive, setConfettiActive] = useState(false);
+  const isEvaluatingRef = useRef(false);
 
   const onExecStateRef = useRef(onExecutionStateChange);
   useEffect(() => {
@@ -294,10 +295,11 @@ export default function CodingExamWorkspace({
   };
 
   const executeTests = async (mode) => {
-    if (!isReady || isBusy) return;
+    if (!isReady || isBusy || isEvaluatingRef.current || runningMode !== null) return;
     const targetCases = mode === "sample" ? sampleTestCases : allTestCases;
     if (targetCases.length === 0) return;
 
+    isEvaluatingRef.current = true;
     setRunningMode(mode);
     setExecProgress({
       phase: "compiling",
@@ -413,6 +415,7 @@ export default function CodingExamWorkspace({
         });
       }
     } finally {
+      isEvaluatingRef.current = false;
       setRunningMode(null);
       setExecProgress(null);
     }
@@ -447,7 +450,8 @@ export default function CodingExamWorkspace({
   }, [verdictModal, previewImage]);
 
   const executeCustomInput = async () => {
-    if (!isReady || isBusy) return;
+    if (!isReady || isBusy || isEvaluatingRef.current || runningMode !== null) return;
+    isEvaluatingRef.current = true;
     setRunningMode("custom");
     setExecProgress({
       phase: "compiling",
@@ -496,6 +500,7 @@ export default function CodingExamWorkspace({
         overallStatus: "Execution Error",
       });
     } finally {
+      isEvaluatingRef.current = false;
       setRunningMode(null);
       setExecProgress(null);
     }
@@ -592,16 +597,20 @@ export default function CodingExamWorkspace({
       : 15;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5 sm:space-y-3">
       {/* Sleek Glassmorphic Workspace Bar + Universal Font Control */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200/80 bg-white/95 px-4 py-2.5 shadow-sm shadow-sky-900/[0.03] backdrop-blur-sm">
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/20">
-            <Code2 className="h-4.5 w-4.5" />
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-white/95 px-2.5 py-1.5 shadow-2xs backdrop-blur-sm sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-2.5">
+        <div
+          className={`${
+            practiceMode ? "hidden lg:flex" : "flex"
+          } min-w-0 flex-wrap items-center gap-2.5`}
+        >
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/20 sm:h-9 sm:w-9">
+            <Code2 className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-sm font-bold tracking-tight text-slate-900">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="max-w-full truncate text-xs font-bold tracking-tight text-slate-900 sm:text-sm">
                 {payload.title || question.prompt}
               </span>
               <Badge variant={difficultyVariant(payload.difficulty)}>
@@ -617,7 +626,11 @@ export default function CodingExamWorkspace({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 ${
+            practiceMode ? "w-full lg:w-auto lg:justify-end" : "w-full sm:w-auto"
+          }`}
+        >
           {/* Global Coding Environment Font Size Control */}
           <div
             className="inline-flex items-center gap-1 rounded-xl border border-sky-200/80 bg-sky-50/70 px-1.5 py-1"
@@ -655,38 +668,51 @@ export default function CodingExamWorkspace({
 
           {evaluatedMatchesCode ? (
             <Badge variant={answer.passed_count === allTestCases.length ? "success" : "warning"}>
-              Submitted: {answer.passed_count} / {allTestCases.length} Passed
+              {answer.passed_count}/{allTestCases.length} Passed
             </Badge>
           ) : (
             <Badge variant="neutral">
-              {code.trim() !== starterCode.trim()
-                ? "Click Submit Code to evaluate"
-                : `${sampleTestCases.length} Sample • ${allTestCases.length} Total`}
+              <span className="sm:hidden">{sampleTestCases.length} Sample • {allTestCases.length} Cases</span>
+              <span className="hidden sm:inline">
+                {code.trim() !== starterCode.trim()
+                  ? "Click Submit Code to evaluate"
+                  : `${sampleTestCases.length} Sample • ${allTestCases.length} Total`}
+              </span>
             </Badge>
           )}
         </div>
       </div>
 
-      {/* Mobile / Tablet View Switcher */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-sky-200 bg-sky-50/70 p-1 lg:hidden">
+      {/* Mobile / Tablet Segmented View Switcher */}
+      <div className="sticky top-0 z-20 grid grid-cols-3 gap-1 rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/95 via-blue-50/90 to-sky-50/95 p-1 shadow-xs backdrop-blur-md lg:hidden">
         {[
-          { id: "problem", label: "Problem" },
-          { id: "editor", label: "Code Editor" },
-          { id: "results", label: submissionSummary ? `Result (${submissionSummary.passed}/${submissionSummary.total})` : `Samples (${sampleTestCases.length})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setMobilePane(tab.id)}
-            className={`rounded-lg px-2 py-2 text-xs font-semibold transition-all ${
-              mobilePane === tab.id
-                ? "bg-white text-sky-700 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+          { id: "problem", label: "Problem", Icon: FileCode2 },
+          { id: "editor", label: "Editor", Icon: Code2 },
+          {
+            id: "results",
+            label: submissionSummary
+              ? `Result ${submissionSummary.passed}/${submissionSummary.total}`
+              : `Cases (${sampleTestCases.length})`,
+            Icon: Terminal,
+          },
+        ].map((tab) => {
+          const TabIcon = tab.Icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobilePane(tab.id)}
+              className={`inline-flex items-center justify-center gap-1.5 truncate rounded-xl px-2 py-2 text-[11px] font-bold transition-all sm:text-xs ${
+                mobilePane === tab.id
+                  ? "bg-white text-sky-700 shadow-sm ring-1 ring-sky-200/80"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <TabIcon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Resizable Split Workspace (Spacious, Full-Height Modern IDE) */}
@@ -708,17 +734,17 @@ export default function CodingExamWorkspace({
           }`}
         >
           <div className="flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-sky-200/80 bg-white/95 shadow-sm shadow-sky-900/[0.03]">
-            <div className="flex shrink-0 items-center justify-between border-b border-sky-100 bg-gradient-to-r from-sky-50/70 via-white to-white px-5 py-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-sky-50/70 via-white to-white px-4 py-3 sm:px-5">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-800">
                 <FileCode2 className="h-3.5 w-3.5 text-sky-600" />
                 Problem Description
               </span>
-              <span className="rounded-lg border border-sky-200/80 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-800">
+              <span className="max-w-full truncate rounded-lg border border-sky-200/80 bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-800">
                 {methodDef.className || "Solution"}.{methodDef.methodName || "solve"}()
               </span>
             </div>
 
-            <div className="flex-1 space-y-5 overflow-y-auto p-5">
+            <div className="flex-1 space-y-4 overflow-y-auto p-3.5 sm:space-y-5 sm:p-5">
               <div
                 style={bodyTextStyle}
                 className="space-y-2.5 whitespace-pre-wrap text-slate-700"
@@ -906,7 +932,9 @@ export default function CodingExamWorkspace({
         <div
           ref={rightPaneRef}
           style={isDesktop ? { width: `calc(${100 - splitPct}% - 6px)` } : undefined}
-          className="relative flex min-h-[340px] min-w-0 flex-1 flex-col gap-2.5 lg:h-full lg:min-h-0 lg:gap-0"
+          className={`relative min-h-[300px] min-w-0 flex-1 flex-col gap-2.5 lg:h-full lg:min-h-0 lg:gap-0 ${
+            mobilePane === "editor" || mobilePane === "results" ? "flex" : "hidden lg:flex"
+          }`}
         >
           {/* LeetCode-style Live Execution Progress Overlay */}
           {runningMode !== null && (
@@ -972,24 +1000,32 @@ export default function CodingExamWorkspace({
             }`}
           >
             {/* Editor Header Toolbar */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-sky-100 bg-gradient-to-r from-sky-50/90 via-white to-blue-50/80 px-3.5 py-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-2.5 py-1 font-mono text-xs font-bold text-sky-800 shadow-xs">
-                  <span className="h-2 w-2 rounded-full bg-sky-500" />
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-sky-100 bg-gradient-to-r from-sky-50/90 via-white to-blue-50/80 px-2.5 py-2 sm:gap-2 sm:px-3.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-2 py-1 font-mono text-[11px] font-bold text-sky-800 shadow-2xs sm:px-2.5 sm:text-xs">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      runtime.status === "ready"
+                        ? "bg-emerald-500"
+                        : runtime.status === "error"
+                        ? "bg-rose-500"
+                        : "animate-pulse bg-sky-500"
+                    }`}
+                  />
                   {methodDef.className || "Solution"}.java
                 </span>
                 <span className="hidden rounded-md bg-sky-100/80 px-2 py-0.5 text-[11px] font-semibold text-sky-800 sm:inline">
                   Java 17
                 </span>
                 {runtime.status === "ready" && (
-                  <span className="hidden items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200 sm:inline-flex">
+                  <span className="hidden items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 sm:inline-flex">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     Ready
                   </span>
                 )}
                 {runtime.status === "loading" && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                    Loading JVM {runtime.progress || 0}%
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700 sm:text-[11px]">
+                    JVM {runtime.progress || 0}%
                   </span>
                 )}
                 {runtime.status === "error" && (
@@ -999,18 +1035,19 @@ export default function CodingExamWorkspace({
                     className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
                   >
                     <RefreshCw className="h-3 w-3" />
-                    Retry Java Runtime
+                    Retry
                   </button>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={handleReset}
-                  disabled={isBusy}
+                  disabled={isBusy || runningMode !== null}
                   aria-label="Reset Java code to starter"
+                  className="px-2 sm:px-3"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Reset</span>
@@ -1025,13 +1062,14 @@ export default function CodingExamWorkspace({
                     <Button
                       variant="secondary"
                       size="sm"
-                      disabled={!isReady}
+                      disabled={!isReady || runningMode !== null}
                       loading={runningMode === "sample"}
                       onClick={() => executeTests("sample")}
                       title="Run Sample (Ctrl + ')"
+                      className="px-2.5 sm:px-3"
                     >
                       <Play className="h-3.5 w-3.5 text-sky-600" />
-                      Run Sample
+                      <span>Run<span className="hidden sm:inline"> Sample</span></span>
                       <kbd className="hidden rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-700 xl:inline-flex">
                         Ctrl+'
                       </kbd>
@@ -1039,13 +1077,14 @@ export default function CodingExamWorkspace({
                     <Button
                       variant="primary"
                       size="sm"
-                      disabled={!isReady}
+                      disabled={!isReady || runningMode !== null}
                       loading={runningMode === "all"}
                       onClick={() => executeTests("all")}
                       title="Submit Code (Ctrl + Enter)"
+                      className="px-2.5 sm:px-3"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Submit Code
+                      <span>Submit<span className="hidden sm:inline"> Code</span></span>
                       <kbd className="hidden rounded border border-white/30 bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white xl:inline-flex">
                         Ctrl+Enter
                       </kbd>
@@ -1066,7 +1105,7 @@ export default function CodingExamWorkspace({
 
             <div
               data-coding-editor-area="true"
-              className="h-[340px] w-full sm:h-[400px] lg:h-auto lg:flex-1 lg:min-h-0"
+              className="h-[min(60dvh,420px)] min-h-[280px] w-full max-w-full min-w-0 overflow-hidden sm:h-[420px] lg:h-auto lg:flex-1 lg:min-h-0"
             >
               <Editor
                 height="100%"
@@ -1084,11 +1123,18 @@ export default function CodingExamWorkspace({
                   readOnly: false,
                   fontSize: fontSizePx,
                   lineHeight: Math.round(fontSizePx * 1.5),
+                  wordWrap: isDesktop ? "off" : "on",
+                  wrappingIndent: "same",
+                  glyphMargin: false,
+                  folding: isDesktop,
+                  lineNumbersMinChars: isDesktop ? 4 : 2,
+                  lineDecorationsWidth: isDesktop ? 10 : 4,
+                  overviewRulerLanes: isDesktop ? 2 : 0,
                   minimap: { enabled: false },
                   scrollBeyondLastLine: false,
                   automaticLayout: true,
                   tabSize: 4,
-                  padding: { top: 12, bottom: 12 },
+                  padding: { top: isDesktop ? 12 : 8, bottom: isDesktop ? 12 : 8 },
                   smoothScrolling: true,
                   roundedSelection: true,
                   fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
@@ -1125,12 +1171,12 @@ export default function CodingExamWorkspace({
               mobilePane === "results" ? "flex" : "hidden lg:flex"
             }`}
           >
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3.5 py-2">
-              <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-2 sm:px-3.5">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   onClick={() => setConsoleTab("cases")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors sm:px-2.5 sm:text-xs ${
                     consoleTab === "cases"
                       ? "bg-white text-sky-700 shadow-xs border border-sky-200"
                       : "text-slate-600 hover:text-slate-900"
@@ -1141,7 +1187,7 @@ export default function CodingExamWorkspace({
                 <button
                   type="button"
                   onClick={() => setConsoleTab("custom")}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors sm:px-2.5 sm:text-xs ${
                     consoleTab === "custom"
                       ? "bg-white text-sky-700 shadow-xs border border-sky-200"
                       : "text-slate-600 hover:text-slate-900"
@@ -1152,7 +1198,7 @@ export default function CodingExamWorkspace({
                 <button
                   type="button"
                   onClick={() => setConsoleTab("output")}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors sm:px-2.5 sm:text-xs ${
                     consoleTab === "output"
                       ? "bg-white text-sky-700 shadow-xs border border-sky-200"
                       : "text-slate-600 hover:text-slate-900"
@@ -1363,7 +1409,7 @@ export default function CodingExamWorkspace({
                     <Button
                       variant="primary"
                       size="sm"
-                      disabled={!isReady || isBusy}
+                      disabled={!isReady || isBusy || runningMode !== null}
                       loading={runningMode === "custom"}
                       onClick={executeCustomInput}
                     >
@@ -1630,6 +1676,7 @@ export default function CodingExamWorkspace({
                   variant="secondary"
                   onClick={() => {
                     setConsoleTab("cases");
+                    if (!isDesktop) setMobilePane("results");
                     setVerdictModal(null);
                   }}
                 >

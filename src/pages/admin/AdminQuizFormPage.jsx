@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDown,
@@ -19,7 +19,7 @@ import {
 import PortalLayout from "../../components/layout/PortalLayout";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
-import { adminApi } from "../../services/api";
+import { adminApi, coursesAdminApi } from "../../services/api";
 import { questionTypeLabel } from "../../utils/formatters";
 import BulkUploadModal from "../../components/admin/BulkUploadModal";
 import QuestionBankPickerModal from "../../components/admin/QuestionBankPickerModal";
@@ -51,22 +51,35 @@ function createSection(index = 1, preset = null) {
 
 export default function AdminQuizFormPage() {
   const { quizId } = useParams();
+  const [searchParams] = useSearchParams();
   const isEditing = Boolean(quizId);
   const navigate = useNavigate();
   const { addToast } = useToast();
 
+  const courseId = searchParams.get("courseId");
+  const unitType = searchParams.get("unitType");
+  const unitId = searchParams.get("unitId");
+  const unitTitleParam = searchParams.get("unitTitle") || "";
+  const isCourseQuizContext = Boolean(courseId && (unitType === "topic" || unitType === "subtopic") && unitId);
+  const backPath = isCourseQuizContext
+    ? `/admin/courses/${courseId}?unit=${unitType}:${unitId}`
+    : "/admin/quizzes";
+
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
 
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(() =>
+    !isEditing && isCourseQuizContext && unitTitleParam ? `${unitTitleParam} Quiz` : ""
+  );
   const [description, setDescription] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [passingPercentage, setPassingPercentage] = useState(50);
   const [maxViolations, setMaxViolations] = useState(3);
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
-  const [showAnswer, setShowAnswer] = useState(false);
+  const [showAnswer, setShowAnswer] = useState(!isEditing && isCourseQuizContext);
+  const [isCourseQuiz, setIsCourseQuiz] = useState(isCourseQuizContext);
   const [questionsToAsk, setQuestionsToAsk] = useState("");
-  const [maxAttempts, setMaxAttempts] = useState(1);
+  const [maxAttempts, setMaxAttempts] = useState(() => (!isEditing && isCourseQuizContext ? 3 : 1));
   const [sections, setSections] = useState([]);
   const [questions, setQuestions] = useState([createDefaultQuestion("mcq")]);
 
@@ -87,6 +100,7 @@ export default function AdminQuizFormPage() {
         setMaxViolations(quiz.max_violations);
         setShuffleQuestions(quiz.shuffle_questions);
         setShowAnswer(Boolean(quiz.show_answer));
+        setIsCourseQuiz(Boolean(quiz.is_course_quiz) || isCourseQuizContext);
         setQuestionsToAsk(quiz.questions_to_ask != null ? String(quiz.questions_to_ask) : "");
         setMaxAttempts(quiz.max_attempts || 1);
         setSections(
@@ -376,6 +390,7 @@ export default function AdminQuizFormPage() {
       max_violations: Number(maxViolations),
       shuffle_questions: Boolean(shuffleQuestions),
       show_answer: Boolean(showAnswer),
+      is_course_quiz: Boolean(isCourseQuiz || isCourseQuizContext),
       questions_to_ask: parsedLimit,
       max_attempts: Number(maxAttempts) || 1,
       sections: sections.map((sec) => ({
@@ -394,12 +409,24 @@ export default function AdminQuizFormPage() {
     try {
       if (isEditing) {
         await adminApi.updateQuiz(quizId, payload);
-        addToast("Quiz updated successfully.", "success");
+        addToast(
+          isCourseQuizContext ? "Course quiz updated." : "Quiz updated successfully.",
+          "success"
+        );
       } else {
-        await adminApi.createQuiz(payload);
-        addToast("Quiz created successfully.", "success");
+        const created = await adminApi.createQuiz(payload);
+        if (isCourseQuizContext && created?.id) {
+          if (unitType === "topic") {
+            await coursesAdminApi.updateTopic(unitId, { quiz_id: created.id });
+          } else {
+            await coursesAdminApi.updateSubtopic(unitId, { quiz_id: created.id });
+          }
+          addToast("Course quiz created and attached to lesson.", "success");
+        } else {
+          addToast("Quiz created successfully.", "success");
+        }
       }
-      navigate("/admin/quizzes");
+      navigate(backPath);
     } catch (err) {
       addToast(err.message || "Failed to save quiz", "error");
     } finally {
@@ -417,13 +444,21 @@ export default function AdminQuizFormPage() {
 
   return (
     <PortalLayout
-      title={isEditing ? "Edit Quiz" : "Create New Quiz"}
+      title={
+        isCourseQuizContext
+          ? isEditing
+            ? "Edit Course Quiz"
+            : "Create Course Quiz"
+          : isEditing
+          ? "Edit Quiz"
+          : "Create New Quiz"
+      }
       subtitle="Upload up to hundreds of questions, pull from Question Bank, and configure random questions & attempts"
       actions={
-        <Link to="/admin/quizzes">
+        <Link to={backPath}>
           <Button variant="secondary" size="sm">
             <ArrowLeft className="h-4 w-4" />
-            Back to Quizzes
+            {isCourseQuizContext ? "Back to Course Builder" : "Back to Quizzes"}
           </Button>
         </Link>
       }
@@ -432,6 +467,19 @@ export default function AdminQuizFormPage() {
         <Spinner label="Loading quiz editor..." />
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
+          {(isCourseQuizContext || isCourseQuiz) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-50 via-white to-indigo-50/70 px-5 py-3.5 text-xs text-sky-950 shadow-2xs">
+              <div className="space-y-0.5">
+                <p className="font-bold text-sky-900">
+                  Course Quiz Mode {unitTitleParam ? `• ${unitTitleParam}` : ""}
+                </p>
+                <p className="text-sky-700">
+                  Students open this quiz directly at the end of the lesson in fullscreen exam mode. Single-select answer locking with immediate correct answer &amp; explanation is enabled by default.
+                </p>
+              </div>
+              <Badge variant="info">Course Quiz</Badge>
+            </div>
+          )}
           {/* Quiz Settings Card */}
           <Card className="p-6">
             <h2 className="mb-4 text-base font-semibold text-slate-900">Quiz Configuration</h2>
@@ -933,12 +981,18 @@ export default function AdminQuizFormPage() {
               {Number(maxAttempts) === 1 ? "" : "s"}
             </p>
             <div className="flex flex-wrap justify-end gap-2">
-              <Link to="/admin/quizzes">
+              <Link to={backPath}>
                 <Button variant="secondary" size="sm">Cancel</Button>
               </Link>
               <Button type="submit" loading={saving} size="sm">
                 <Save className="h-4 w-4" />
-                {isEditing ? "Update Quiz" : "Save Quiz"}
+                {isCourseQuizContext
+                  ? isEditing
+                    ? "Save Course Quiz"
+                    : "Save & Attach Course Quiz"
+                  : isEditing
+                  ? "Update Quiz"
+                  : "Save Quiz"}
               </Button>
             </div>
           </div>

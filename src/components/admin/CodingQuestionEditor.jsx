@@ -861,7 +861,7 @@ export default function CodingQuestionEditor({ question, onChange }) {
                     const next = examples.map((item, i) => (i === idx ? { ...item, image: e.target.value } : item));
                     updatePayload({ example_testcases: next });
                   }}
-                  className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-brand-600 focus:outline-none"
+                  className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-brand-600 focus:outline-none sm:w-auto sm:min-w-[200px]"
                 />
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50">
                   <ImagePlus className="h-3.5 w-3.5" />
@@ -1002,14 +1002,14 @@ export default function CodingQuestionEditor({ question, onChange }) {
           </datalist>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {params.map((prm, idx) => (
-              <div key={idx} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+              <div key={idx} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 sm:flex-nowrap">
                 <input
                   type="text"
                   list="coding-java-param-types"
                   value={prm.type || ""}
                   placeholder="Type e.g. TreeNode, char[][]"
                   onChange={(e) => updateParam(idx, { type: e.target.value })}
-                  className="w-40 min-w-[120px] rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs focus:border-brand-600 focus:outline-none"
+                  className="min-w-0 w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs focus:border-brand-600 focus:outline-none sm:w-40 sm:min-w-[120px]"
                 />
                 <input
                   type="text"

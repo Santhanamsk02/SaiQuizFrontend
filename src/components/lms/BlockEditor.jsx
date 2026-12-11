@@ -351,7 +351,7 @@ export default function BlockEditor({ blocks = [], onChange }) {
               Heading, Paragraph, Definition, Callout, Image (URL or pasted Word image), Code Editor, Table (Word table or pipe grid), Accordion, Example, Interview Q&amp;A, Diagram, Formula, Video, and References.
             </p>
             <p className="mt-1.5 font-medium text-sky-800">
-              Note: Quiz &amp; Coding Practice questions are excluded from document upload — attach those directly from Question Bank below.
+              Note: Course Quizzes can be created separately at the bottom of each topic or subtopic.
             </p>
             <div className="mt-3">
               <Button

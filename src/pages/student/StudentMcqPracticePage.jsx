@@ -606,9 +606,9 @@ export default function StudentMcqPracticePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-5">
             {/* Search */}
-            <div className="relative">
+            <div className="relative col-span-2 lg:col-span-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
@@ -624,7 +624,7 @@ export default function StudentMcqPracticePage() {
               aria-label="Filter by question type"
               value={selectedType}
               onChange={(e) => handleTypeChange(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
             >
               {TYPE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -638,7 +638,7 @@ export default function StudentMcqPracticePage() {
               aria-label="Filter by subject"
               value={selectedSubject}
               onChange={(e) => handleSubjectChange(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
             >
               <option value="all">All Subjects</option>
               {(data.available_filters?.subjects || []).map((subj) => (
@@ -653,7 +653,7 @@ export default function StudentMcqPracticePage() {
               aria-label="Filter by topic"
               value={selectedTopic}
               onChange={(e) => handleTopicChange(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
             >
               <option value="all">All Topics</option>
               {topicOptions.map((top) => (
@@ -668,7 +668,7 @@ export default function StudentMcqPracticePage() {
               aria-label="Filter by status"
               value={selectedStatus}
               onChange={(e) => handleStatusChangeFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
             >
               <option value="all">All Status</option>
               <option value="unanswered">Unsolved / Unanswered</option>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   CalendarCheck2,
@@ -19,9 +19,13 @@ import QuestionBreakdownList from "../../components/results/QuestionBreakdownLis
 
 export default function StudentResultPage() {
   const { attemptId } = useParams();
+  const [searchParams] = useSearchParams();
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState(null);
+
+  const rawReturnTo = searchParams.get("returnTo") || "";
+  const returnTo = rawReturnTo.startsWith("/student/") ? rawReturnTo : "";
 
   useEffect(() => {
     studentApi
@@ -51,12 +55,22 @@ export default function StudentResultPage() {
       title="Assessment Report"
       subtitle={result ? result.quiz_title : "Detailed quiz performance"}
       actions={
-        <Link to="/student">
-          <Button variant="secondary" size="sm">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Quizzes
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {returnTo && (
+            <Link to={returnTo}>
+              <Button variant="primary" size="sm">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Course
+              </Button>
+            </Link>
+          )}
+          <Link to="/student">
+            <Button variant="secondary" size="sm">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Quizzes
+            </Button>
+          </Link>
+        </div>
       }
     >
       {loading ? (

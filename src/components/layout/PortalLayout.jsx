@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -68,6 +68,20 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
     });
   };
 
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleEsc = (e) => {
+      if (e.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleEsc);
+    };
+  }, [mobileOpen]);
+
   const navItems = user?.role === "admin" ? ADMIN_NAV : STUDENT_NAV;
 
   const handleLogout = () => {
@@ -75,19 +89,19 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
     navigate("/login");
   };
 
-  const SidebarContent = ({ showDesktopCollapse = false }) => (
-    <div className="flex h-full flex-col justify-between bg-gradient-to-b from-white via-sky-50/50 to-blue-100/60 text-slate-800">
+  const SidebarContent = ({ showDesktopCollapse = false, showMobileClose = false }) => (
+    <div className="flex h-full flex-col justify-between overflow-y-auto bg-gradient-to-b from-white via-sky-50/50 to-blue-100/60 text-slate-800">
       <div>
-        <div className="flex items-center justify-between gap-2 border-b border-sky-100 px-5 py-5">
+        <div className="flex items-center justify-between gap-2 border-b border-sky-100 px-4 py-4 sm:px-5 sm:py-5">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/25">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">
+              <p className="truncate text-sm font-bold leading-tight tracking-tight text-slate-900">
                 Quiz Portal for Sai
               </p>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-sky-700">
                 {user?.role === "admin" ? "Admin Console" : "Student Portal"}
               </p>
             </div>
@@ -103,6 +117,16 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
               <PanelLeftClose className="h-4 w-4" />
             </button>
           )}
+          {showMobileClose && (
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileOpen(false)}
+              className="inline-flex min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-lg border border-sky-200/70 bg-white/90 p-1.5 text-slate-600 hover:bg-sky-50 hover:text-slate-900 lg:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
         </div>
 
         <nav className="space-y-1.5 p-3.5" aria-label="Primary navigation">
@@ -115,7 +139,7 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
                 end={item.end}
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
-                  `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                  `group flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all duration-150 ${
                     isActive
                       ? "bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-md shadow-sky-500/20"
                       : "text-slate-600 hover:bg-white/80 hover:text-sky-900 hover:shadow-sm"
@@ -171,15 +195,7 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
             aria-hidden="true"
           />
           <aside className="animate-slide-in-left relative flex w-72 max-w-[85vw] flex-col border-r border-sky-100 bg-white shadow-2xl">
-            <button
-              type="button"
-              aria-label="Close navigation menu"
-              onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-sky-50 hover:text-slate-800"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <SidebarContent showDesktopCollapse={false} />
+            <SidebarContent showDesktopCollapse={false} showMobileClose={true} />
           </aside>
         </div>
       )}
@@ -190,15 +206,16 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
           desktopSidebarOpen ? "lg:pl-64" : "lg:pl-0"
         }`}
       >
-        <header className="sticky top-0 z-30 border-b border-sky-100 bg-gradient-to-r from-white/95 via-white/95 to-sky-50/90 backdrop-blur-md">
-          <div className="flex w-full flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 border-b border-sky-200/70 bg-white/95 shadow-2xs backdrop-blur-md">
+          <div className="flex w-full flex-col gap-2 px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3.5 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
               {/* Mobile menu toggle */}
               <button
                 type="button"
                 aria-label="Open navigation menu"
+                aria-expanded={mobileOpen}
                 onClick={() => setMobileOpen(true)}
-                className="shrink-0 rounded-xl border border-sky-200 bg-white p-2 text-sky-800 shadow-sm hover:bg-sky-50 lg:hidden"
+                className="inline-flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-xl border border-sky-200/90 bg-sky-50/70 p-2 text-sky-800 shadow-2xs transition-colors hover:bg-sky-100 lg:hidden"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -218,24 +235,26 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
                 )}
               </button>
 
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-xl">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="line-clamp-1 text-xs text-slate-500 sm:text-sm">{subtitle}</p>
+                  <p className="line-clamp-1 text-[11px] font-medium text-slate-500 sm:text-sm">
+                    {subtitle}
+                  </p>
                 )}
               </div>
             </div>
             {actions && (
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:justify-end sm:gap-2">
                 {actions}
               </div>
             )}
           </div>
         </header>
 
-        <main className="animate-fade-in-up w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="animate-fade-in-up w-full min-w-0 flex-1 px-2.5 py-3.5 sm:px-6 sm:py-6 lg:px-8">
           {children}
         </main>
       </div>

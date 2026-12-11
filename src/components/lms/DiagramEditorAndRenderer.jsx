@@ -494,7 +494,7 @@ export function DiagramBlockEditor({ data, onChange }) {
                 value={node.label || ""}
                 onChange={(e) => updateNode(idx, { label: e.target.value })}
                 placeholder="Node label"
-                className="min-w-[160px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-sky-500 focus:outline-none"
+                className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-sky-500 focus:outline-none sm:w-auto sm:min-w-[160px]"
               />
               <select
                 value={node.shape || "process"}
@@ -566,7 +566,7 @@ export function DiagramBlockEditor({ data, onChange }) {
                 value={edge.label || ""}
                 onChange={(e) => updateEdge(idx, { label: e.target.value })}
                 placeholder="Edge label (optional)"
-                className="min-w-[120px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                className="min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:w-auto sm:min-w-[120px]"
               />
               <button
                 type="button"

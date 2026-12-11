@@ -314,7 +314,7 @@ export default function AdminQuestionBankEditPage() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {isEditing && queueIds.length > 1 && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white/90 px-2 py-1 shadow-xs">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-sky-200 bg-white/90 px-1.5 py-1 shadow-xs sm:gap-1.5 sm:px-2">
               <Button
                 type="button"
                 variant="ghost"

@@ -80,7 +80,7 @@ export default function StudentCoursesPage() {
     >
       <div className="space-y-5">
         {/* Filter Bar */}
-        <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="relative sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
@@ -89,19 +89,19 @@ export default function StudentCoursesPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search courses..."
               aria-label="Search courses"
-              className="w-full rounded-xl border border-sky-200 bg-white py-2 pl-8 pr-3 text-xs focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-sky-200 bg-white py-2 pl-8 pr-3 text-xs font-medium focus:border-sky-500 focus:outline-none"
             />
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
                   category === cat
-                    ? "border-sky-500 bg-sky-600 text-white shadow-xs"
+                    ? "border-sky-500 bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-xs"
                     : "border-sky-200 bg-white text-slate-600 hover:bg-sky-50"
                 }`}
               >
@@ -141,7 +141,7 @@ export default function StudentCoursesPage() {
                   ) : (
                     <div className="h-2.5 w-full shrink-0 bg-gradient-to-r from-sky-500 via-blue-500 to-cyan-400" />
                   )}
-                  <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap gap-1.5">

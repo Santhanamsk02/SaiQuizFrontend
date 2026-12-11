@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,12 +17,13 @@ import {
 import { coursesStudentApi } from "../../services/api";
 import PortalLayout from "../../components/layout/PortalLayout";
 import BlockRenderer from "../../components/lms/BlockRenderer";
-import { AttachedQuestionsPlayer } from "../../components/lms/AttachedQuestionsSection";
+import { CourseUnitQuizCard } from "../../components/lms/CourseUnitQuizSection";
 import { Badge, Button, Card, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
 
 export default function StudentCourseViewerPage() {
   const { courseId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -39,8 +40,11 @@ export default function StudentCourseViewerPage() {
     try {
       const res = await coursesStudentApi.getCourse(courseId);
       setCourse(res);
+      const requestedUnit = searchParams.get("unit");
       const firstTopic = res?.topics?.[0];
-      if (firstTopic) {
+      if (requestedUnit) {
+        setActiveKey(requestedUnit);
+      } else if (firstTopic) {
         setActiveKey(`topic:${firstTopic.id}`);
       }
     } catch (err) {
@@ -48,7 +52,7 @@ export default function StudentCourseViewerPage() {
     } finally {
       setLoading(false);
     }
-  }, [courseId, addToast]);
+  }, [courseId, addToast, searchParams]);
 
   useEffect(() => {
     loadCourse();
@@ -325,8 +329,8 @@ export default function StudentCourseViewerPage() {
         )}
 
         {/* Progress Ribbon */}
-        <Card className="flex flex-wrap items-center justify-between gap-4 border-sky-200/80 bg-gradient-to-r from-sky-50/80 via-white to-blue-50/50 px-5 py-3">
-          <div className="min-w-[200px] flex-1 space-y-1.5">
+        <Card className="flex flex-wrap items-center justify-between gap-4 border-sky-200/80 bg-gradient-to-r from-sky-50/80 via-white to-blue-50/50 px-4 py-3 sm:px-5">
+          <div className="min-w-0 w-full flex-1 space-y-1.5 sm:w-auto sm:min-w-[200px]">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-slate-700">Course Completion</span>
               <span className="font-mono text-sky-800">{pct}%</span>
@@ -377,6 +381,7 @@ export default function StudentCourseViewerPage() {
                       type="button"
                       onClick={() => {
                         setActiveKey(tKey);
+                        setSearchParams({ unit: tKey }, { replace: true });
                         setMobileMenuOpen(false);
                       }}
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold transition-colors ${
@@ -385,8 +390,19 @@ export default function StudentCourseViewerPage() {
                           : "text-slate-800 hover:bg-white"
                       }`}
                     >
-                      <span className="truncate">
-                        {tIdx + 1}. {topic.title}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">
+                          {tIdx + 1}. {topic.title}
+                        </span>
+                        {topic.course_quiz && (
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
+                              tActive ? "bg-white/20 text-white" : "bg-sky-100 text-sky-800"
+                            }`}
+                          >
+                            Quiz
+                          </span>
+                        )}
                       </span>
                       {topic.is_completed ? (
                         <CheckCircle2
@@ -410,6 +426,7 @@ export default function StudentCourseViewerPage() {
                               type="button"
                               onClick={() => {
                                 setActiveKey(sKey);
+                                setSearchParams({ unit: sKey }, { replace: true });
                                 setMobileMenuOpen(false);
                               }}
                               className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
@@ -423,6 +440,11 @@ export default function StudentCourseViewerPage() {
                                 <span className="truncate">
                                   {tIdx + 1}.{sIdx + 1} {sub.title}
                                 </span>
+                                {sub.course_quiz && (
+                                  <span className="shrink-0 rounded bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-sky-800">
+                                    Quiz
+                                  </span>
+                                )}
                               </span>
                               {sub.is_completed ? (
                                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
@@ -447,7 +469,7 @@ export default function StudentCourseViewerPage() {
                 No topics or lessons have been added to this course yet.
               </Card>
             ) : (
-              <Card className="space-y-6 p-5 sm:p-7">
+              <Card className="space-y-5 p-3.5 sm:space-y-6 sm:p-7">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-sky-100 pb-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -481,7 +503,7 @@ export default function StudentCourseViewerPage() {
 
                 {(activeUnit.item.content_blocks || []).length === 0 ? (
                   <div className="rounded-xl border border-dashed border-sky-200 bg-sky-50/30 p-6 text-center text-xs text-slate-500">
-                    No written content blocks on this section. Select a subtopic from the outline or explore attached practice questions below.
+                    No written content blocks on this section. Select a subtopic from the outline or attend the Course Quiz below if attached.
                   </div>
                 ) : (
                   <BlockRenderer
@@ -490,27 +512,35 @@ export default function StudentCourseViewerPage() {
                   />
                 )}
 
-                <AttachedQuestionsPlayer questions={activeUnit.item.attached_questions || []} />
+                <CourseUnitQuizCard
+                  courseId={courseId}
+                  unitType={activeUnit.unitType}
+                  unitId={activeUnit.unitId}
+                  unitKey={activeUnit.key}
+                  courseQuiz={activeUnit.item.course_quiz}
+                />
 
                 {/* Lesson Footer Navigation */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sky-100 pt-5">
+                <div className="flex flex-col-reverse gap-2.5 border-t border-sky-100 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:pt-5">
                   <Button
                     variant="secondary"
                     size="sm"
                     disabled={!prevUnit}
                     onClick={() => prevUnit && setActiveKey(prevUnit.key)}
+                    className="w-full justify-center sm:w-auto sm:max-w-full"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    {prevUnit ? `Prev: ${prevUnit.label}` : "First Lesson"}
+                    <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{prevUnit ? `Prev: ${prevUnit.label}` : "First Lesson"}</span>
                   </Button>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                     {nextUnit ? (
                       <Button
                         variant="primary"
                         size="sm"
                         loading={updatingUnit}
                         onClick={() => handleToggleUnitCompleted(activeUnit, true, true)}
+                        className="w-full justify-center sm:w-auto"
                       >
                         <span>Complete &amp; Next Lesson</span>
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -521,6 +551,7 @@ export default function StudentCourseViewerPage() {
                         size="sm"
                         loading={updatingCourse}
                         onClick={handleToggleCourseComplete}
+                        className="w-full justify-center sm:w-auto"
                       >
                         <Award className="h-4 w-4" />
                         {course.is_completed ? "Course Completed" : "Finish & Mark Course Completed"}

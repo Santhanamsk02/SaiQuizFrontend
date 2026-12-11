@@ -5,6 +5,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   html,
@@ -18,6 +19,19 @@
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     background-color: #f6f8fc;
     color: #0f172a;
+    line-height: 1.5;
+  }
+
+  img,
+  video,
+  canvas {
+    max-width: 100%;
+    height: auto;
+  }
+
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   button:focus-visible,

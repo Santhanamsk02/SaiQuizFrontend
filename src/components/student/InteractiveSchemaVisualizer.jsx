@@ -784,7 +784,7 @@ function VisualizerCanvas({
           height: isFullscreen || heightClass || fillHeight ? undefined : `${customHeightPx}px`,
         }}
         className={`relative w-full select-none overflow-hidden ${
-          fillHeight ? "flex-1 min-h-[340px]" : isFullscreen ? heightClass || "h-[74vh]" : heightClass || ""
+          fillHeight ? "flex-1 min-h-[260px] sm:min-h-[340px]" : isFullscreen ? heightClass || "h-[74vh]" : heightClass || ""
         } ${isPanning ? "cursor-grabbing" : "cursor-grab"}`}
       >
         {/* Scaled Workspace Transform Container */}
