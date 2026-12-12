@@ -113,6 +113,8 @@ export const adminApi = {
       });
     }
     if (params.questionType) query.set("question_type", params.questionType);
+    if (params.difficulty) query.set("difficulty", params.difficulty);
+    if (params.sortBy) query.set("sort_by", params.sortBy);
     if (params.isPractice === "true" || params.isPractice === "false") {
       query.set("is_practice", params.isPractice);
     } else if (typeof params.isPractice === "boolean") {
@@ -462,4 +464,97 @@ export const coursesStudentApi = {
     request(`/api/student/courses/${courseId}/units/${unitType}/${unitId}/quiz/open`, {
       method: "POST",
     }),
+};
+
+export const roadmapApi = {
+  adminGet: (track) => request(`/api/admin/roadmaps/${track}`),
+  adminSave: (track, payload) =>
+    request(`/api/admin/roadmaps/${track}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  adminSeedTopics: (track) =>
+    request(`/api/admin/roadmaps/${track}/seed-topics`, {
+      method: "POST",
+    }),
+  studentGet: (track) => request(`/api/student/roadmaps/${track}`),
+};
+
+export const friendlyMatchApi = {
+  meta: () => request("/api/student/friendly-matches/meta"),
+  presence: () =>
+    request("/api/student/friendly-matches/presence", {
+      method: "POST",
+    }),
+  listOnlinePlayers: ({ search = "", onlineOnly = false } = {}) => {
+    const qs = new URLSearchParams();
+    if (search.trim()) qs.set("search", search.trim());
+    if (onlineOnly) qs.set("online_only", "true");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request(`/api/student/friendly-matches/online-players${suffix}`);
+  },
+  createMatch: (payload) =>
+    request("/api/student/friendly-matches", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  joinByCode: (matchCode) =>
+    request("/api/student/friendly-matches/join-by-code", {
+      method: "POST",
+      body: JSON.stringify({ match_code: matchCode }),
+    }),
+  getMatch: (matchId) => request(`/api/student/friendly-matches/${matchId}`),
+  invitePlayers: (matchId, studentIds) =>
+    request(`/api/student/friendly-matches/${matchId}/invite`, {
+      method: "POST",
+      body: JSON.stringify({ student_ids: studentIds }),
+    }),
+  respondInvite: (matchId, action) =>
+    request(`/api/student/friendly-matches/${matchId}/respond`, {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  startMatch: (matchId) =>
+    request(`/api/student/friendly-matches/${matchId}/start`, {
+      method: "POST",
+    }),
+  cancelMatch: (matchId) =>
+    request(`/api/student/friendly-matches/${matchId}/cancel`, {
+      method: "POST",
+    }),
+  leaveMatch: (matchId) =>
+    request(`/api/student/friendly-matches/${matchId}/leave`, {
+      method: "POST",
+    }),
+  submitQuestion: (matchId, bankItemId, payload) =>
+    request(`/api/student/friendly-matches/${matchId}/questions/${bankItemId}/submit`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  history: () => request("/api/student/friendly-matches/history"),
+  getChat: (matchId) => request(`/api/student/friendly-matches/${matchId}/chat`),
+  sendChat: (matchId, content) =>
+    request(`/api/student/friendly-matches/${matchId}/chat`, {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    }),
+  setTyping: (matchId, scope, isTyping) =>
+    request(`/api/student/friendly-matches/${matchId}/typing`, {
+      method: "POST",
+      body: JSON.stringify({ scope, is_typing: isTyping }),
+    }),
+  getWebSocketUrl: (matchId) => {
+    const token = getStoredToken() || "";
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+    let baseWs;
+    if (apiBase && /^https?:\/\//i.test(apiBase)) {
+      baseWs = apiBase.replace(/^http/i, "ws");
+    } else if (typeof window !== "undefined") {
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      baseWs = `${proto}//${window.location.host}`;
+    } else {
+      baseWs = "ws://127.0.0.1:8000";
+    }
+    return `${baseWs}/api/student/friendly-matches/${matchId}/ws?token=${encodeURIComponent(token)}`;
+  },
 };

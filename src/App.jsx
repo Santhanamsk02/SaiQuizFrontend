@@ -13,6 +13,7 @@ import AdminQuestionBankPage from "./pages/admin/AdminQuestionBankPage";
 import AdminQuestionBankEditPage from "./pages/admin/AdminQuestionBankEditPage";
 import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
 import AdminCourseEditorPage from "./pages/admin/AdminCourseEditorPage";
+import AdminRoadmapPage from "./pages/admin/AdminRoadmapPage";
 import AdminResultsByQuizPage from "./pages/admin/AdminResultsByQuizPage";
 import AdminResultsByStudentPage from "./pages/admin/AdminResultsByStudentPage";
 
@@ -24,6 +25,9 @@ import StudentCodingSolvePage from "./pages/student/StudentCodingSolvePage";
 import StudentAllResultsPage from "./pages/student/StudentAllResultsPage";
 import StudentCoursesPage from "./pages/student/StudentCoursesPage";
 import StudentCourseViewerPage from "./pages/student/StudentCourseViewerPage";
+import StudentRoadmapPage from "./pages/student/StudentRoadmapPage";
+import StudentFriendlyMatchHubPage from "./pages/student/StudentFriendlyMatchHubPage";
+import StudentFriendlyMatchRoomPage from "./pages/student/StudentFriendlyMatchRoomPage";
 import StudentLeaderboardPage from "./pages/student/StudentLeaderboardPage";
 import StudentProfilePage from "./pages/student/StudentProfilePage";
 import StudentExamPage from "./pages/student/StudentExamPage";
@@ -152,6 +156,14 @@ export default function App() {
               }
             />
             <Route
+              path="/admin/roadmap"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminRoadmapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/results/quiz"
               element={
                 <ProtectedRoute role="admin">
@@ -262,6 +274,30 @@ export default function App() {
               element={
                 <ProtectedRoute role="student">
                   <StudentCourseViewerPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/roadmap"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentRoadmapPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/friendly-match"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentFriendlyMatchHubPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/friendly-match/:matchId"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentFriendlyMatchRoomPage />
                 </ProtectedRoute>
               }
             />

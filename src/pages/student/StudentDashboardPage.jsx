@@ -11,10 +11,12 @@ import {
   Code2,
   Database,
   Eye,
+  GitBranch,
   ListChecks,
   Play,
   RotateCcw,
   ShieldCheck,
+  Swords,
   Trophy,
 } from "lucide-react";
 import PortalLayout from "../../components/layout/PortalLayout";
@@ -109,6 +111,8 @@ export default function StudentDashboardPage() {
         <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-sky-200/60 pt-3.5 sm:flex-wrap sm:overflow-visible">
           {[
             { to: "/student/courses", label: "Courses", icon: BookOpen, cls: "text-sky-700 border-sky-200 bg-white hover:bg-sky-50" },
+            { to: "/student/roadmap", label: "Roadmaps", icon: GitBranch, cls: "text-violet-700 border-violet-200 bg-white hover:bg-violet-50" },
+            { to: "/student/friendly-match", label: "Friendly Match", icon: Swords, cls: "text-rose-700 border-rose-200 bg-white hover:bg-rose-50" },
             { to: "/student/practice", label: "Java Arena", icon: Code2, cls: "text-blue-700 border-blue-200 bg-white hover:bg-blue-50" },
             { to: "/student/sql-practice", label: "SQL Arena", icon: Database, cls: "text-indigo-700 border-indigo-200 bg-white hover:bg-indigo-50" },
             { to: "/student/mcq-practice", label: "MCQ Bank", icon: ListChecks, cls: "text-emerald-700 border-emerald-200 bg-white hover:bg-emerald-50" },

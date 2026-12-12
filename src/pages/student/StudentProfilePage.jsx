@@ -19,12 +19,18 @@ import {
   Pencil,
   Phone,
   Sparkles,
+  Swords,
   Trophy,
   Zap,
 } from "lucide-react";
 import { studentApi } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import PortalLayout from "../../components/layout/PortalLayout";
+import {
+  FriendlyMatchTrophyShelf,
+  MedalBadge,
+  QuestionModeBadge,
+} from "../../components/friendly/FriendlyMatchBadges";
 import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common";
 import { SyntaxCodeViewer } from "../../components/lms/RichTextToolbar";
 import { formatDateTime } from "../../utils/formatters";
@@ -624,6 +630,23 @@ export default function StudentProfilePage() {
             </div>
           </Card>
 
+          {/* Friendly Match Medals & Trophy Cabinet */}
+          <Card className="border-sky-200/80 bg-gradient-to-br from-white via-sky-50/40 to-amber-50/30 p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600">
+                <Swords className="h-4 w-4 text-sky-600" />
+                Friendly Match Arena Medals
+              </h3>
+              <Link
+                to="/student/friendly-match"
+                className="text-xs font-bold text-sky-700 hover:underline"
+              >
+                Open Friendly Match Arena →
+              </Link>
+            </div>
+            <FriendlyMatchTrophyShelf stats={profile?.friendly_match_stats || {}} compact />
+          </Card>
+
           {/* 365-Day Activity Contribution Heatmap */}
           <Card className="p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -771,6 +794,10 @@ export default function StudentProfilePage() {
                   { id: "solved", label: `Recent Solved (${profile.recent_solved?.length || 0})` },
                   { id: "attempted", label: `In Progress (${profile.recent_attempted?.length || 0})` },
                   { id: "quizzes", label: `Quiz History (${profile.recent_quizzes?.length || 0})` },
+                  {
+                    id: "matches",
+                    label: `Friendly Matches (${profile.friendly_match_stats?.recent_matches?.length || 0})`,
+                  },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -1031,6 +1058,38 @@ export default function StudentProfilePage() {
                       </div>
                     )
                   )
+                )}
+              </div>
+            )}
+
+            {activityTab === "matches" && (
+              <div className="divide-y divide-slate-100">
+                {(profile.friendly_match_stats?.recent_matches || []).length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    {isOwnProfile
+                      ? "Challenge online friends in the Friendly Match Arena to earn Gold, Silver, and Bronze medals!"
+                      : `${student?.name || "This student"} hasn't completed a friendly match yet.`}
+                  </div>
+                ) : (
+                  profile.friendly_match_stats.recent_matches.map((fm) => (
+                    <div
+                      key={fm.match_id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 hover:bg-sky-50/40"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-bold text-slate-900">{fm.title}</p>
+                          <QuestionModeBadge mode={fm.question_mode} />
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          <span className="font-mono font-semibold text-slate-700">{fm.match_code}</span>{" "}
+                          • Solved {fm.solved_count}/{fm.total_questions} • {fm.player_count} Players
+                          {fm.ended_at && ` • ${formatDateTime(fm.ended_at)}`}
+                        </p>
+                      </div>
+                      <MedalBadge medal={fm.medal} showRank />
+                    </div>
+                  ))
                 )}
               </div>
             )}
