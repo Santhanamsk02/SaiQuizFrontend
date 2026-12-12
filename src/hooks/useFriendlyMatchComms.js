@@ -27,6 +27,7 @@ export function useFriendlyMatchComms({
   myStudentId,
   enabled = true,
   onAnnouncement = null,
+  onMatchCompleted = null,
   onVoiceError = null,
 }) {
   const [wsConnected, setWsConnected] = useState(false);
@@ -48,6 +49,11 @@ export function useFriendlyMatchComms({
   const typingExpireTimersRef = useRef({ chat: null, code: null });
   const localLastTypingSentRef = useRef({ chat: 0, code: 0 });
   const announcementClearRef = useRef(null);
+
+  const onMatchCompletedRef = useRef(onMatchCompleted);
+  useEffect(() => {
+    onMatchCompletedRef.current = onMatchCompleted;
+  }, [onMatchCompleted]);
 
   // WebRTC state refs
   const localStreamRef = useRef(null);
@@ -422,6 +428,8 @@ export function useFriendlyMatchComms({
           reconcileVoicePeers(data.voice_states || []);
         } else if (data.type === "webrtc_signal") {
           handleIncomingWebRtcSignal(data);
+        } else if (data.type === "match_completed") {
+          onMatchCompletedRef.current?.(data);
         }
       };
 

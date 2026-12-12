@@ -70,14 +70,17 @@ export default function StudentDashboardPage() {
       }
     >
       {/* Hero Proctoring & Quick-Launch Banner */}
-      <div className="mb-5 overflow-hidden rounded-2xl border border-sky-200/80 bg-gradient-to-br from-white via-sky-50/90 to-blue-100/70 p-4 text-slate-900 shadow-sm sm:mb-6 sm:p-6">
+      <div className="hero-mesh mb-5 overflow-hidden rounded-2xl border border-sky-200/80 p-4 text-slate-900 shadow-sm sm:mb-6 sm:p-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-start gap-3">
-            <div className="shrink-0 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 p-2.5 text-white shadow-sm shadow-sky-500/25">
+            <div className="shrink-0 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 p-2.5 text-white shadow-md shadow-sky-500/25">
               <ShieldCheck className="h-5 w-5 sm:h-6 sm:w-6" />
             </div>
-            <div>
-              <h2 className="text-sm font-extrabold tracking-tight text-slate-900 sm:text-lg">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white/90 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-sky-700">
+                Student Command Center
+              </span>
+              <h2 className="mt-1.5 text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
                 Proctored Assessment &amp; Practice Hub
               </h2>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
@@ -88,7 +91,7 @@ export default function StudentDashboardPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:shrink-0 sm:gap-3">
-            <div className="rounded-xl border border-sky-200/80 bg-white/95 px-3.5 py-2 shadow-2xs sm:px-4 sm:py-2.5">
+            <div className="rounded-xl border border-sky-200/80 bg-white/95 px-3.5 py-2.5 shadow-2xs sm:min-w-[104px] sm:px-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700 sm:text-[11px]">
                 Available
               </p>
@@ -96,7 +99,7 @@ export default function StudentDashboardPage() {
                 {activeAvailable}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200/80 bg-white/95 px-3.5 py-2 shadow-2xs sm:px-4 sm:py-2.5">
+            <div className="rounded-xl border border-emerald-200/80 bg-white/95 px-3.5 py-2.5 shadow-2xs sm:min-w-[104px] sm:px-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 sm:text-[11px]">
                 Submitted
               </p>
@@ -107,26 +110,26 @@ export default function StudentDashboardPage() {
           </div>
         </div>
 
-        {/* Quick Practice Track Navigation Strip */}
-        <div className="mt-4 flex items-center gap-2 overflow-x-auto border-t border-sky-200/60 pt-3.5 sm:flex-wrap sm:overflow-visible">
+        {/* Quick Practice Track Navigation Grid (zero horizontal scrollbars on mobile) */}
+        <div className="mt-4 grid grid-cols-2 gap-2 border-t border-sky-200/60 pt-3.5 sm:flex sm:flex-wrap sm:items-center">
           {[
-            { to: "/student/courses", label: "Courses", icon: BookOpen, cls: "text-sky-700 border-sky-200 bg-white hover:bg-sky-50" },
-            { to: "/student/roadmap", label: "Roadmaps", icon: GitBranch, cls: "text-violet-700 border-violet-200 bg-white hover:bg-violet-50" },
-            { to: "/student/friendly-match", label: "Friendly Match", icon: Swords, cls: "text-rose-700 border-rose-200 bg-white hover:bg-rose-50" },
-            { to: "/student/practice", label: "Java Arena", icon: Code2, cls: "text-blue-700 border-blue-200 bg-white hover:bg-blue-50" },
-            { to: "/student/sql-practice", label: "SQL Arena", icon: Database, cls: "text-indigo-700 border-indigo-200 bg-white hover:bg-indigo-50" },
-            { to: "/student/mcq-practice", label: "MCQ Bank", icon: ListChecks, cls: "text-emerald-700 border-emerald-200 bg-white hover:bg-emerald-50" },
-            { to: "/student/leaderboard", label: "Leaderboard", icon: Trophy, cls: "text-amber-700 border-amber-200 bg-white hover:bg-amber-50" },
+            { to: "/student/courses", label: "Courses", icon: BookOpen, cls: "text-sky-700 border-sky-200 bg-white hover:border-sky-300 hover:bg-sky-50" },
+            { to: "/student/roadmap", label: "Roadmaps", icon: GitBranch, cls: "text-violet-700 border-violet-200 bg-white hover:border-violet-300 hover:bg-violet-50" },
+            { to: "/student/friendly-match", label: "Friendly Match", icon: Swords, cls: "text-rose-700 border-rose-200 bg-white hover:border-rose-300 hover:bg-rose-50" },
+            { to: "/student/practice", label: "Java Arena", icon: Code2, cls: "text-blue-700 border-blue-200 bg-white hover:border-blue-300 hover:bg-blue-50" },
+            { to: "/student/sql-practice", label: "SQL Arena", icon: Database, cls: "text-indigo-700 border-indigo-200 bg-white hover:border-indigo-300 hover:bg-indigo-50" },
+            { to: "/student/mcq-practice", label: "MCQ Bank", icon: ListChecks, cls: "text-emerald-700 border-emerald-200 bg-white hover:border-emerald-300 hover:bg-emerald-50" },
+            { to: "/student/leaderboard", label: "Leaderboard", icon: Trophy, cls: "text-amber-700 border-amber-200 bg-white hover:border-amber-300 hover:bg-amber-50 col-span-2 sm:col-span-1" },
           ].map((quick) => {
             const QuickIcon = quick.icon;
             return (
               <Link
                 key={quick.to}
                 to={quick.to}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-2xs transition-all hover:-translate-y-0.5 ${quick.cls}`}
+                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold shadow-2xs transition-all hover:-translate-y-0.5 sm:justify-start ${quick.cls}`}
               >
-                <QuickIcon className="h-3.5 w-3.5" />
-                <span>{quick.label}</span>
+                <QuickIcon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{quick.label}</span>
               </Link>
             );
           })}

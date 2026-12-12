@@ -602,27 +602,27 @@ export default function StudentProfilePage() {
 
               {/* Status Summary Tiles */}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-2">
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-center md:text-left">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/50 px-2.5 py-2 text-center md:text-left">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-wide text-emerald-700">
                     Solved
                   </p>
                   <p className="font-mono text-lg font-extrabold text-emerald-800">{codingSolved}</p>
                 </div>
-                <div className="rounded-xl border border-purple-200 bg-purple-50/60 px-3 py-2 text-center md:text-left">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700">
+                <div className="min-w-0 rounded-xl border border-purple-200 bg-purple-50/60 px-2.5 py-2 text-center md:text-left">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-wide text-purple-700">
                     Revisit
                   </p>
                   <p className="font-mono text-lg font-extrabold text-purple-800">{codingRevisit}</p>
                 </div>
-                <div className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2 text-center md:text-left">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/50 px-2.5 py-2 text-center md:text-left">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-wide text-amber-800">
                     Attempted
                   </p>
                   <p className="font-mono text-lg font-extrabold text-amber-900">{codingAttempted}</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center md:text-left">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Unanswered
+                <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-center md:text-left">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    Unsolved
                   </p>
                   <p className="font-mono text-lg font-extrabold text-slate-800">{codingUnanswered}</p>
                 </div>

@@ -421,18 +421,19 @@ export default function StudentFriendlyMatchHubPage() {
       title="Friendly Match Arena"
       subtitle="Challenge up to 4 online classmates in live Coding & SQL races — 1st Gold, 2nd Silver, 3rd Bronze, 4th Lost."
       actions={
-        <form onSubmit={handleJoinByCode} className="flex items-center gap-1.5">
-          <div className="relative">
+        <form onSubmit={handleJoinByCode} className="flex w-full items-center gap-1.5 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:flex-initial">
             <Hash className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-sky-500" />
             <input
               type="text"
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              placeholder="Room code (e.g. FM-4K2P)"
-              className="h-9 w-40 rounded-xl border border-sky-200 bg-white pl-7 pr-2.5 font-mono text-xs font-bold uppercase text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400 focus:border-sky-500 focus:outline-none sm:w-48"
+              placeholder="Code: FM-4K2P"
+              aria-label="Enter room code"
+              className="h-9 w-full rounded-xl border border-sky-200 bg-white pl-7 pr-2.5 font-mono text-xs font-bold uppercase text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400 focus:border-sky-500 focus:outline-none sm:w-40"
             />
           </div>
-          <Button type="submit" variant="secondary" size="sm" loading={joiningByCode}>
+          <Button type="submit" variant="secondary" size="sm" loading={joiningByCode} className="shrink-0">
             Join Room
           </Button>
         </form>
@@ -445,7 +446,7 @@ export default function StudentFriendlyMatchHubPage() {
       ) : (
         <div className="space-y-5">
           {/* Hero: Trophy Cabinet & 4-Player VS Arena Stage */}
-          <Card className="overflow-hidden border-sky-200/90 bg-gradient-to-br from-white via-sky-50/75 to-indigo-50/50 p-4 sm:p-6">
+          <Card className="hero-mesh overflow-hidden border-sky-200/90 p-4 sm:p-6">
             <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.25fr_1fr] xl:items-center">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -453,12 +454,24 @@ export default function StudentFriendlyMatchHubPage() {
                     <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
                     {onlineNowCount} Online Peers
                   </span>
-                  <span className="text-xs font-medium text-slate-500">
-                    First to pass all testcases claims <strong>Gold</strong>!
+                  <span className="text-xs font-medium text-slate-600">
+                    Everyone solves at their pace — <strong>fastest wins Gold!</strong>
                   </span>
                 </div>
 
                 <FriendlyMatchTrophyShelf stats={summaryStats} />
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-bold text-slate-500">
+                  <span className="rounded-md border border-sky-200/70 bg-white/80 px-2 py-0.5">
+                    2P: 1st Gold • 2nd Lost
+                  </span>
+                  <span className="rounded-md border border-sky-200/70 bg-white/80 px-2 py-0.5">
+                    3P: Gold • Silver • Lost
+                  </span>
+                  <span className="rounded-md border border-sky-200/70 bg-white/80 px-2 py-0.5">
+                    4P: Gold • Silver • Bronze • Lost
+                  </span>
+                </div>
               </div>
 
               {/* Dynamic 4-Player Squad VS Preview */}
@@ -542,7 +555,7 @@ export default function StudentFriendlyMatchHubPage() {
           </Card>
 
           {/* Navigation Tabs */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-sky-100 pb-2">
+          <div className="grid grid-cols-2 gap-2 border-b border-sky-100 pb-2.5 sm:flex sm:flex-wrap sm:items-center">
             {[
               { id: "create", label: "Create Arena", icon: Swords },
               {
@@ -551,8 +564,8 @@ export default function StudentFriendlyMatchHubPage() {
                 icon: Users,
                 badge: activeAlertsCount,
               },
-              { id: "history", label: "Winning & Match History", icon: History },
-              { id: "leaderboard", label: "Arena Leaderboard", icon: Trophy },
+              { id: "history", label: "Match History", icon: History },
+              { id: "leaderboard", label: "Leaderboard", icon: Trophy },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -561,14 +574,14 @@ export default function StudentFriendlyMatchHubPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-all sm:text-sm ${
+                  className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all sm:justify-start sm:px-4 sm:text-sm ${
                     isActive
                       ? "bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-sm"
                       : "border border-sky-100 bg-white text-slate-600 hover:border-sky-300 hover:text-sky-900"
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{tab.label}</span>
+                  <span className="truncate">{tab.label}</span>
                   {tab.badge > 0 && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-extrabold ${
@@ -1213,7 +1226,8 @@ export default function StudentFriendlyMatchHubPage() {
                   Ranked by Arena Points (Gold = 100 pts, Silver = 60 pts, Bronze = 30 pts, Match = 5 pts).
                 </p>
               </div>
-              <div className="overflow-x-auto">
+              {/* Desktop / Tablet Arena Table */}
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[680px] text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
                     <tr>
@@ -1276,6 +1290,61 @@ export default function StudentFriendlyMatchHubPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Mobile Arena Leaderboard Cards */}
+              <div className="divide-y divide-sky-100 md:hidden">
+                {(historyData?.leaderboard || []).map((row) => (
+                  <div
+                    key={row.student_id}
+                    className={`space-y-2.5 p-4 ${row.is_current_user ? "bg-sky-50/70" : "bg-white"}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 font-mono text-xs font-extrabold text-sky-800">
+                          #{row.rank}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                row.is_online ? "bg-emerald-500" : "bg-slate-300"
+                              }`}
+                            />
+                            <Link
+                              to={`/student/leaderboard/${row.student_id}`}
+                              className="truncate text-sm font-extrabold text-slate-900 hover:text-sky-700"
+                            >
+                              {row.name}
+                              {row.is_current_user && " (You)"}
+                            </Link>
+                          </div>
+                          <div className="mt-1">
+                            <TierBadge tier={row.tier_label} />
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-xl border border-sky-200 bg-white px-2.5 py-1 font-mono text-xs font-extrabold text-sky-800">
+                        {row.rating_points} pts
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5 text-center font-mono text-[11px] font-bold">
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/60 py-1 text-amber-800">
+                        🥇 {row.gold_count}
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 py-1 text-slate-700">
+                        🥈 {row.silver_count}
+                      </div>
+                      <div className="rounded-lg border border-orange-200 bg-orange-50/60 py-1 text-orange-800">
+                        🥉 {row.bronze_count}
+                      </div>
+                      <div className="rounded-lg border border-rose-200 bg-rose-50/60 py-1 text-rose-700">
+                        ✕ {row.loss_count}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </Card>
           )}

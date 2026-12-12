@@ -88,7 +88,7 @@ export default function StudentAllResultsPage() {
       ) : (
         <div className="space-y-6">
           {/* Hero Summary Banner */}
-          <Card className="overflow-hidden border-sky-200/80 bg-gradient-to-r from-white via-sky-50/70 to-blue-50/80 p-5 sm:p-6">
+          <Card className="hero-mesh overflow-hidden border-sky-200/80 p-5 sm:p-6">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
               <div className="space-y-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-white px-3 py-1 text-xs font-semibold text-sky-800 shadow-sm">

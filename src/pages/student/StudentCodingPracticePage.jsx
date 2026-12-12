@@ -661,7 +661,7 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
                   onChange={(e) => setSelectedDifficulty(e.target.value)}
                   className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 focus:border-sky-500 focus:outline-none sm:px-3"
                 >
-                  <option value="all">All Difficulties</option>
+                  <option value="all">All Levels</option>
                   <option value="Easy">Easy (10 min)</option>
                   <option value="Medium">Medium (20 min)</option>
                   <option value="Hard">Hard (50 min)</option>

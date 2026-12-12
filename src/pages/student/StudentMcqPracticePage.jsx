@@ -428,7 +428,7 @@ export default function StudentMcqPracticePage() {
       <div className="space-y-5">
         {/* Progress & Question Type Breakdown */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_1.4fr]">
-          <Card className="p-5">
+          <Card className="hero-mesh border-sky-200/80 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 rounded-lg bg-sky-100/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-sky-800">
@@ -453,27 +453,27 @@ export default function StudentMcqPracticePage() {
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-2.5 py-2 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+              <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/60 px-2 py-2 text-center">
+                <p className="truncate text-[9.5px] font-bold uppercase tracking-wide text-emerald-700">
                   Solved
                 </p>
                 <p className="font-mono text-base font-extrabold text-emerald-800">{solvedQ}</p>
               </div>
-              <div className="rounded-xl border border-purple-200 bg-purple-50/70 px-2.5 py-2 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-purple-700">
+              <div className="min-w-0 rounded-xl border border-purple-200 bg-purple-50/70 px-2 py-2 text-center">
+                <p className="truncate text-[9.5px] font-bold uppercase tracking-wide text-purple-700">
                   Revisit
                 </p>
                 <p className="font-mono text-base font-extrabold text-purple-800">{revisitQ}</p>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-2.5 py-2 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
+              <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/60 px-2 py-2 text-center">
+                <p className="truncate text-[9.5px] font-bold uppercase tracking-wide text-amber-800">
                   Attempted
                 </p>
                 <p className="font-mono text-base font-extrabold text-amber-900">{attemptedQ}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Unanswered
+              <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-center">
+                <p className="truncate text-[9.5px] font-bold uppercase tracking-wide text-slate-500">
+                  Unsolved
                 </p>
                 <p className="font-mono text-base font-extrabold text-slate-800">{unansweredQ}</p>
               </div>
@@ -481,7 +481,7 @@ export default function StudentMcqPracticePage() {
           </Card>
 
           {/* Clickable Type Filter Tiles */}
-          <Card className="p-5">
+          <Card className="hero-mesh border-sky-200/80 p-5">
             <div className="mb-3 flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Practice by Question Format
@@ -606,15 +606,15 @@ export default function StudentMcqPracticePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-6">
             {/* Search */}
-            <div className="relative col-span-2 lg:col-span-1">
+            <div className="relative col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
                 value={searchTerm}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Search prompt, subject, topic..."
+                placeholder="Search question, subject, topic..."
                 className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none"
               />
             </div>

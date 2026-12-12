@@ -98,6 +98,12 @@ export default function StudentFriendlyMatchRoomPage() {
   const answerByQidRef = useRef({});
   const [, setAnswerSyncVersion] = useState(0);
 
+  // Track live match transition so all players automatically exit once everyone finishes
+  const wasLiveMatchRef = useRef(false);
+  const autoExitStartedRef = useRef(false);
+  const leaveVoiceRef = useRef(null);
+  const [autoLeaveSec, setAutoLeaveSec] = useState(null);
+
   const loadMatch = useCallback(
     async ({ silent = false } = {}) => {
       if (!silent) setLoading(true);
@@ -150,6 +156,9 @@ export default function StudentFriendlyMatchRoomPage() {
   useEffect(() => {
     answerByQidRef.current = {};
     confettiShownRef.current = false;
+    wasLiveMatchRef.current = false;
+    autoExitStartedRef.current = false;
+    setAutoLeaveSec(null);
     setShowConfetti(false);
     setReviewProblemsMode(false);
     setActiveQuestionIdx(0);
@@ -279,13 +288,59 @@ export default function StudentFriendlyMatchRoomPage() {
     [loadMatch, myStudentId, addToast]
   );
 
+  const handleWsMatchCompleted = useCallback(() => {
+    loadMatch({ silent: true });
+  }, [loadMatch]);
+
   const comms = useFriendlyMatchComms({
     matchId,
     myStudentId,
     enabled: Boolean(match && match.status !== "cancelled"),
     onAnnouncement: handleSolveAnnouncement,
+    onMatchCompleted: handleWsMatchCompleted,
     onVoiceError: (msg) => addToast(msg, "error"),
   });
+
+  useEffect(() => {
+    leaveVoiceRef.current = comms.leaveVoice;
+  }, [comms.leaveVoice]);
+
+  useEffect(() => {
+    if (!match) return;
+    if (match.status === "waiting" || match.status === "in_progress") {
+      wasLiveMatchRef.current = true;
+    } else if (
+      match.status === "completed" &&
+      wasLiveMatchRef.current &&
+      !autoExitStartedRef.current
+    ) {
+      autoExitStartedRef.current = true;
+      setReviewProblemsMode(false);
+      setAutoLeaveSec(6);
+    }
+  }, [match?.status]);
+
+  useEffect(() => {
+    if (autoLeaveSec === null) return undefined;
+    if (autoLeaveSec <= 0) {
+      try {
+        leaveVoiceRef.current?.();
+      } catch {
+        // ignore voice cleanup failure
+      }
+      addToast(
+        "All players completed the match! Returning everyone to Friendly Match Arena.",
+        "success",
+        3500
+      );
+      navigate("/student/friendly-match", { replace: true });
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      setAutoLeaveSec((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [autoLeaveSec, navigate, addToast]);
 
   useEffect(() => {
     const curCount = comms.messages.length;
@@ -367,6 +422,12 @@ export default function StudentFriendlyMatchRoomPage() {
               `All ${updated.questions.length} problems solved! You claimed ${medalMeta.shortLabel}!`,
               "success",
               4500
+            );
+          } else if (me?.all_solved_at) {
+            addToast(
+              `All ${updated.questions.length} problems solved! Finished #${me.finish_rank || ""}.`,
+              "info",
+              4000
             );
           } else {
             addToast(
@@ -820,24 +881,62 @@ export default function StudentFriendlyMatchRoomPage() {
               {isStillRacing && (
                 <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
                   <Sparkles className="h-3.5 w-3.5 animate-spin" />
-                  Other players still racing ({formatCountdown(remainingSec)} left)
+                  Waiting for remaining players to finish ({formatCountdown(remainingSec)} left)
                 </span>
               )}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setReviewProblemsMode(true)}
-              >
-                Review Match Problems
-              </Button>
+              {autoLeaveSec === null && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setReviewProblemsMode(true)}
+                >
+                  Review Match Problems
+                </Button>
+              )}
             </div>
           </div>
 
           {renderCommsOverlays()}
 
+          {/* Auto-exit banner once all players finish solving */}
+          {autoLeaveSec !== null && (
+            <Card className="border-emerald-200 bg-gradient-to-r from-emerald-50 via-sky-50 to-indigo-50 p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-emerald-900">
+                    All players finished solving! Leaving room in{" "}
+                    <span className="font-mono text-base text-sky-700">{autoLeaveSec}s</span>...
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Everyone is automatically returning to the Friendly Match Arena.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    try {
+                      leaveVoiceRef.current?.();
+                    } catch {
+                      // ignore
+                    }
+                    navigate("/student/friendly-match", { replace: true });
+                  }}
+                >
+                  Leave Room Now
+                </Button>
+              </div>
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-emerald-200/70">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-500 transition-all duration-1000"
+                  style={{ width: `${Math.min(100, Math.round((autoLeaveSec / 6) * 100))}%` }}
+                />
+              </div>
+            </Card>
+          )}
+
           {/* Celebration Card */}
-          <Card className="overflow-hidden border-sky-200 bg-gradient-to-br from-white via-sky-50/75 to-indigo-50/50 p-6 text-center sm:p-8">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 text-white shadow-md">
+          <Card className="hero-mesh overflow-hidden border-sky-200 p-5 text-center sm:p-8">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 text-white shadow-md shadow-amber-400/30">
               <Trophy className="h-7 w-7" />
             </div>
             <div className="flex justify-center">
@@ -847,7 +946,7 @@ export default function StudentFriendlyMatchRoomPage() {
               {match.title} — Podium Results
             </h1>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Room {match.match_code} • {totalQ} Problems ({match.question_mode.toUpperCase()})
+              Room {match.match_code} • {totalQ} {totalQ === 1 ? "Problem" : "Problems"} ({match.question_mode.toUpperCase()})
             </p>
           </Card>
 
@@ -969,7 +1068,7 @@ export default function StudentFriendlyMatchRoomPage() {
           </div>
 
           {/* Center/Right: Live 4-Player Race Scoreboard + Mic/Chat + Typing Profiles */}
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
             {joinedPlayers.map((p) => {
               const pct = Math.round((p.solved_count / totalQ) * 100);
               const tInfo = typingByStudentId.get(Number(p.student_id));
@@ -1052,8 +1151,8 @@ export default function StudentFriendlyMatchRoomPage() {
           </div>
         </div>
 
-        {/* Question Selector Bar */}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+          {/* Question Selector Bar */}
+          <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 pt-2 sm:flex-wrap sm:overflow-visible">
           {activeQuestions.map((q, idx) => {
             const isSel = idx === activeQuestionIdx;
             const isSolved = myParticipant?.solved_question_ids?.includes(q.id);

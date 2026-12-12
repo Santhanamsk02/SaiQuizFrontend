@@ -262,7 +262,7 @@ export function FriendlyMatchChatDrawer({
       />
 
       {/* Drawer Sheet */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-sky-200 bg-white shadow-2xl">
+      <aside className="relative z-10 flex h-full w-full flex-col border-l border-sky-200 bg-white shadow-2xl sm:max-w-md">
         {/* Drawer Header */}
         <div className="border-b border-sky-100 bg-gradient-to-r from-sky-50/90 via-white to-indigo-50/60 px-4 py-3">
           <div className="flex items-center justify-between gap-2">

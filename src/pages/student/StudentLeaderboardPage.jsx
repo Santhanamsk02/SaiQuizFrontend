@@ -385,14 +385,14 @@ export default function StudentLeaderboardPage() {
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-sky-100 bg-sky-50/40 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        <th scope="col" className="px-5 py-3">Rank</th>
-                        <th scope="col" className="px-5 py-3">Student</th>
-                        <th scope="col" className="px-4 py-3">Problems Solved</th>
-                        <th scope="col" className="px-4 py-3">Difficulty</th>
-                        <th scope="col" className="px-4 py-3">Max Streak</th>
-                        <th scope="col" className="px-4 py-3">Active Days</th>
-                        <th scope="col" className="px-4 py-3">Quiz Avg</th>
-                        <th scope="col" className="px-5 py-3 text-right">Profile</th>
+                        <th scope="col" className="px-3 py-3 xl:px-4">Rank</th>
+                        <th scope="col" className="px-3 py-3 xl:px-4">Student</th>
+                        <th scope="col" className="px-3 py-3">Solved</th>
+                        <th scope="col" className="px-3 py-3">Difficulty</th>
+                        <th scope="col" className="px-3 py-3">Streak</th>
+                        <th scope="col" className="hidden px-3 py-3 xl:table-cell">Days</th>
+                        <th scope="col" className="px-3 py-3">Quiz Avg</th>
+                        <th scope="col" className="px-3 py-3 text-right xl:px-4">Profile</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -409,7 +409,7 @@ export default function StudentLeaderboardPage() {
                                 : "hover:bg-sky-50/40"
                             }`}
                           >
-                            <td className="px-5 py-3.5">
+                            <td className="px-3 py-3 xl:px-4">
                               <span
                                 className={`inline-flex min-w-[2.25rem] items-center justify-center rounded-lg border px-2 py-1 font-mono text-xs font-extrabold ${vis.badge}`}
                               >
@@ -417,16 +417,16 @@ export default function StudentLeaderboardPage() {
                               </span>
                             </td>
 
-                            <td className="px-5 py-3.5">
-                              <div className="flex items-center gap-3">
+                            <td className="px-3 py-3 xl:px-4">
+                              <div className="flex items-center gap-2.5">
                                 <div
                                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-mono text-xs font-extrabold text-white shadow-2xs ${vis.avatar}`}
                                 >
                                   {getInitials(entry.name)}
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <span className="truncate text-sm font-bold text-slate-900">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="max-w-[140px] truncate text-sm font-bold text-slate-900 xl:max-w-[200px]">
                                       {entry.name}
                                     </span>
                                     {entry.is_current_user && <Badge variant="info">You</Badge>}
@@ -446,8 +446,8 @@ export default function StudentLeaderboardPage() {
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <div className="flex items-center gap-1.5 font-mono text-sm font-extrabold text-emerald-700">
+                            <td className="whitespace-nowrap px-3 py-3">
+                              <div className="flex items-center gap-1 font-mono text-sm font-extrabold text-emerald-700">
                                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                                 <span>{entry.total_solved}</span>
                                 <span className="text-xs font-semibold text-slate-400">
@@ -456,8 +456,8 @@ export default function StudentLeaderboardPage() {
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] font-bold">
+                            <td className="whitespace-nowrap px-3 py-3">
+                              <div className="flex items-center gap-1 font-mono text-[10px] font-bold">
                                 <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 border border-emerald-200/80">
                                   E:{entry.easy_solved}
                                 </span>
@@ -470,25 +470,25 @@ export default function StudentLeaderboardPage() {
                               </div>
                             </td>
 
-                            <td className="px-4 py-3.5">
-                              <div className="inline-flex items-center gap-1 rounded-lg border border-amber-200/80 bg-amber-50/70 px-2.5 py-1 font-mono font-bold text-amber-800">
-                                <Flame className="h-3.5 w-3.5 text-amber-500" />
-                                <span>{entry.max_streak} days</span>
+                            <td className="whitespace-nowrap px-3 py-3">
+                              <div className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-200/80 bg-amber-50/70 px-2 py-1 font-mono font-bold text-amber-800">
+                                <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                                <span>{entry.max_streak}d</span>
                               </div>
                               {entry.current_streak > 0 && (
-                                <p className="mt-0.5 font-mono text-[10px] font-semibold text-sky-700">
-                                  {entry.current_streak}d active now
+                                <p className="mt-0.5 whitespace-nowrap font-mono text-[10px] font-semibold text-sky-700">
+                                  {entry.current_streak}d active
                                 </p>
                               )}
                             </td>
 
-                            <td className="px-4 py-3.5 font-mono font-semibold text-slate-700">
+                            <td className="hidden whitespace-nowrap px-3 py-3 font-mono font-semibold text-slate-700 xl:table-cell">
                               {entry.active_days}
                             </td>
 
-                            <td className="px-4 py-3.5">
+                            <td className="whitespace-nowrap px-3 py-3">
                               <div className="inline-flex items-center gap-1 font-mono font-bold text-slate-800">
-                                <GraduationCap className="h-3.5 w-3.5 text-sky-600" />
+                                <GraduationCap className="h-3.5 w-3.5 shrink-0 text-sky-600" />
                                 {entry.quiz_avg_percentage}%
                               </div>
                               <p className="text-[10px] text-slate-400">
@@ -497,13 +497,13 @@ export default function StudentLeaderboardPage() {
                             </td>
 
                             <td
-                              className="px-5 py-3.5 text-right"
+                              className="whitespace-nowrap px-3 py-3 text-right xl:px-4"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <Link to={profileUrl}>
                                 <Button variant="secondary" size="sm">
                                   <Sparkles className="h-3.5 w-3.5 text-sky-600" />
-                                  View Profile
+                                  Profile
                                 </Button>
                               </Link>
                             </td>
