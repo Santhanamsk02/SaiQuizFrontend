@@ -36,10 +36,19 @@ export default function StudentCodingSolvePage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
 
-  const queueIds = useMemo(() => {
+  const stateQueueIds = useMemo(() => {
     const raw = location.state?.queueIds;
-    return Array.isArray(raw) ? raw : [];
+    return Array.isArray(raw) && raw.length > 0 ? raw : null;
   }, [location.state]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [problem, setProblem] = useState(null);
+
+  const queueIds = useMemo(() => {
+    if (stateQueueIds) return stateQueueIds;
+    return Array.isArray(problem?.queue_ids) ? problem.queue_ids : [];
+  }, [stateQueueIds, problem?.queue_ids]);
 
   const currentQueueIdx = queueIds.findIndex((id) => String(id) === String(bankItemId));
   const prevQuestionId = currentQueueIdx > 0 ? queueIds[currentQueueIdx - 1] : null;
@@ -47,10 +56,6 @@ export default function StudentCodingSolvePage() {
     currentQueueIdx !== -1 && currentQueueIdx < queueIds.length - 1
       ? queueIds[currentQueueIdx + 1]
       : null;
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [problem, setProblem] = useState(null);
   const [answer, setAnswer] = useState({});
   const [progress, setProgress] = useState(null);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -461,6 +466,11 @@ export default function StudentCodingSolvePage() {
                   <ChevronLeft className="h-4 w-4" />
                   <span className="hidden md:inline">Prev</span>
                 </button>
+                {currentQueueIdx !== -1 && (
+                  <span className="hidden bg-sky-50/70 px-2 font-mono text-[11px] font-bold text-sky-800 sm:inline-flex sm:h-full sm:items-center">
+                    {currentQueueIdx + 1}/{queueIds.length}
+                  </span>
+                )}
                 <button
                   type="button"
                   aria-label="Next problem"

@@ -146,6 +146,11 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify({ item_ids: itemIds }),
     }),
+  updatePracticeOrder: (orderedIds) =>
+    request("/api/admin/question-bank/practice-order", {
+      method: "POST",
+      body: JSON.stringify({ ordered_ids: orderedIds }),
+    }),
   uploadBankFile: (
     file,
     defaultSubject = "General",

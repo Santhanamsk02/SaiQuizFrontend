@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckSquare,
   ChevronDown,
@@ -11,6 +13,7 @@ import {
   Download,
   ExternalLink,
   FolderOpen,
+  GripVertical,
   Layers,
   Lightbulb,
   Pencil,
@@ -289,20 +292,70 @@ function BankQuestionCard({
   onEdit,
   onTogglePractice,
   onDelete,
+  orderPosition = null,
+  canMoveUp = false,
+  canMoveDown = false,
+  onMoveUp = null,
+  onMoveDown = null,
+  draggable = false,
+  isDragOver = false,
+  onDragStart = null,
+  onDragOver = null,
+  onDrop = null,
+  onDragEnd = null,
 }) {
   const isCodingOrSql = item.question_type === "coding" || item.question_type === "sql";
   const diff = isCodingOrSql ? normalizeDifficulty(item.payload?.difficulty) : null;
 
   return (
     <div
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
       className={`rounded-2xl border p-4 shadow-xs transition-all ${
-        isSelected
+        isDragOver
+          ? "border-indigo-400 bg-indigo-50/50 ring-2 ring-indigo-300"
+          : isSelected
           ? "border-sky-400 bg-sky-50/40 shadow-sky-500/10"
           : "border-slate-200/90 bg-white hover:border-sky-200"
       }`}
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 flex-1 items-start gap-3">
+          {orderPosition !== null && (
+            <div className="mt-0.5 flex shrink-0 flex-col items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/90 p-1">
+              <div className="flex items-center gap-0.5 px-1 text-slate-400" title="Drag to reorder">
+                <GripVertical className="h-3.5 w-3.5 cursor-grab active:cursor-grabbing" />
+                <span className="font-mono text-[10px] font-extrabold text-slate-700">
+                  #{orderPosition}
+                </span>
+              </div>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  disabled={!canMoveUp}
+                  onClick={onMoveUp}
+                  title="Move up in practice order"
+                  aria-label="Move question up"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!canMoveDown}
+                  onClick={onMoveDown}
+                  title="Move down in practice order"
+                  aria-label="Move question down"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <ArrowDown className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          )}
           <input
             type="checkbox"
             checked={isSelected}
@@ -403,6 +456,9 @@ export default function AdminQuestionBankPage() {
   const [newQuestion, setNewQuestion] = useState(() => createDefaultQuestion("mcq"));
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [dragState, setDragState] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [savingOrderGroup, setSavingOrderGroup] = useState(null);
 
   const loadBank = useCallback(async () => {
     setLoading(true);
@@ -416,7 +472,7 @@ export default function AdminQuestionBankPage() {
         isPractice: practiceFilter,
         search,
         page,
-        pageSize: groupMode === "difficulty" ? 150 : 50,
+        pageSize: groupMode === "difficulty" ? 500 : 50,
       });
       setData(res);
     } catch (err) {
@@ -518,6 +574,16 @@ export default function AdminQuestionBankPage() {
         const topicList = Array.from(buckets[key].values()).sort((a, b) =>
           a.topic.localeCompare(b.topic)
         );
+        topicList.forEach((tg) => {
+          tg.items.sort((a, b) => {
+            const oa = Number(a.practice_order || 0);
+            const ob = Number(b.practice_order || 0);
+            if (oa > 0 && ob > 0 && oa !== ob) return oa - ob;
+            if (oa > 0 && ob <= 0) return -1;
+            if (ob > 0 && oa <= 0) return 1;
+            return a.id - b.id;
+          });
+        });
         const allItems = topicList.flatMap((t) => t.items);
         return {
           key,
@@ -629,6 +695,47 @@ export default function AdminQuestionBankPage() {
       addToast(err.message || "Bulk delete failed.", "error");
     } finally {
       setBulkDeleting(false);
+    }
+  };
+
+  const handleReorderGroup = async (groupKey, groupItems, fromIdx, toIdx, groupLabel) => {
+    if (
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= groupItems.length ||
+      toIdx >= groupItems.length ||
+      fromIdx === toIdx
+    ) {
+      return;
+    }
+
+    const reordered = [...groupItems];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    const orderedIds = reordered.map((q) => q.id);
+
+    const rankById = new Map(orderedIds.map((qid, idx) => [qid, idx + 1]));
+    setData((prev) => {
+      if (!prev?.items) return prev;
+      return {
+        ...prev,
+        items: prev.items.map((row) =>
+          rankById.has(row.id)
+            ? { ...row, practice_order: rankById.get(row.id) }
+            : row
+        ),
+      };
+    });
+
+    setSavingOrderGroup(groupKey);
+    try {
+      await adminApi.updatePracticeOrder(orderedIds);
+      addToast(`Saved student practice order for ${groupLabel}.`, "success", 2000);
+    } catch (err) {
+      addToast(err.message || "Failed to update practice order.", "error");
+      loadBank();
+    } finally {
+      setSavingOrderGroup(null);
     }
   };
 
@@ -1037,6 +1144,11 @@ export default function AdminQuestionBankPage() {
                       </button>
                       <Badge variant="violet">{sec.topics.length} Topic(s)</Badge>
                       <Badge variant="info">{sec.totalCount} Qs</Badge>
+                      {sec.key !== "Standard" && (
+                        <span className="hidden rounded-lg border border-sky-200/80 bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-600 sm:inline-flex">
+                          Drag or ↑↓ to reorder practice sequence
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1070,19 +1182,81 @@ export default function AdminQuestionBankPage() {
                             </div>
 
                             <div className="space-y-3">
-                              {topicGroup.items.map((item) => (
-                                <BankQuestionCard
-                                  key={item.id}
-                                  item={item}
-                                  isSelected={selectedIds.has(item.id)}
-                                  isDetailsOpen={expandedDetails.has(item.id)}
-                                  onToggleSelect={toggleSelectItem}
-                                  onToggleDetails={toggleDetailAccordion}
-                                  onEdit={openEditQuestion}
-                                  onTogglePractice={handleTogglePractice}
-                                  onDelete={handleDeleteItem}
-                                />
-                              ))}
+                              {topicGroup.items.map((item, qIdx) => {
+                                const groupKey = `${sec.key}|||${topicGroup.key}`;
+                                const canReorder =
+                                  sec.key !== "Standard" && topicGroup.items.length > 1;
+                                const groupLabel = `${topicGroup.topic} (${sec.key})`;
+                                return (
+                                  <BankQuestionCard
+                                    key={item.id}
+                                    item={item}
+                                    isSelected={selectedIds.has(item.id)}
+                                    isDetailsOpen={expandedDetails.has(item.id)}
+                                    onToggleSelect={toggleSelectItem}
+                                    onToggleDetails={toggleDetailAccordion}
+                                    onEdit={openEditQuestion}
+                                    onTogglePractice={handleTogglePractice}
+                                    onDelete={handleDeleteItem}
+                                    orderPosition={sec.key !== "Standard" ? qIdx + 1 : null}
+                                    canMoveUp={canReorder && qIdx > 0 && savingOrderGroup !== groupKey}
+                                    canMoveDown={
+                                      canReorder &&
+                                      qIdx < topicGroup.items.length - 1 &&
+                                      savingOrderGroup !== groupKey
+                                    }
+                                    onMoveUp={() =>
+                                      handleReorderGroup(
+                                        groupKey,
+                                        topicGroup.items,
+                                        qIdx,
+                                        qIdx - 1,
+                                        groupLabel
+                                      )
+                                    }
+                                    onMoveDown={() =>
+                                      handleReorderGroup(
+                                        groupKey,
+                                        topicGroup.items,
+                                        qIdx,
+                                        qIdx + 1,
+                                        groupLabel
+                                      )
+                                    }
+                                    draggable={canReorder}
+                                    isDragOver={
+                                      dragOverId === item.id && dragState?.groupKey === groupKey
+                                    }
+                                    onDragStart={() => {
+                                      if (!canReorder) return;
+                                      setDragState({ itemId: item.id, groupKey, fromIdx: qIdx });
+                                    }}
+                                    onDragOver={(e) => {
+                                      if (!canReorder || dragState?.groupKey !== groupKey) return;
+                                      e.preventDefault();
+                                      if (dragOverId !== item.id) setDragOverId(item.id);
+                                    }}
+                                    onDrop={(e) => {
+                                      if (!canReorder || dragState?.groupKey !== groupKey) return;
+                                      e.preventDefault();
+                                      const fromIdx = dragState.fromIdx;
+                                      setDragState(null);
+                                      setDragOverId(null);
+                                      handleReorderGroup(
+                                        groupKey,
+                                        topicGroup.items,
+                                        fromIdx,
+                                        qIdx,
+                                        groupLabel
+                                      );
+                                    }}
+                                    onDragEnd={() => {
+                                      setDragState(null);
+                                      setDragOverId(null);
+                                    }}
+                                  />
+                                );
+                              })}
                             </div>
                           </div>
                         );

@@ -305,16 +305,6 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
 
   const visibleQuestions = useMemo(() => data.questions || [], [data.questions]);
 
-  const queueIds = useMemo(() => visibleQuestions.map((q) => q.id), [visibleQuestions]);
-
-  const nextUnsolvedQuestion = useMemo(() => {
-    return (
-      visibleQuestions.find((q) => q.status !== "solved") ||
-      visibleQuestions[0] ||
-      null
-    );
-  }, [visibleQuestions]);
-
   const groupedByTopic = useMemo(() => {
     const map = new Map();
     for (const q of visibleQuestions) {
@@ -325,6 +315,32 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
     }
     return Array.from(map.entries());
   }, [visibleQuestions]);
+
+  // Exact queue order matching visual layout:
+  // By Topic -> each Topic ordered Easy -> Medium -> Hard -> Admin practice_order
+  // All Problems -> displayed table order (also canonical Topic -> Easy/Medium/Hard -> practice_order)
+  const orderedQuestions = useMemo(() => {
+    if (viewMode === "list") return visibleQuestions;
+    const list = [];
+    for (const [, items] of groupedByTopic) {
+      for (const diff of ["Easy", "Medium", "Hard"]) {
+        for (const q of items) {
+          if (q.difficulty === diff) list.push(q);
+        }
+      }
+    }
+    return list;
+  }, [viewMode, visibleQuestions, groupedByTopic]);
+
+  const queueIds = useMemo(() => orderedQuestions.map((q) => q.id), [orderedQuestions]);
+
+  const nextUnsolvedQuestion = useMemo(() => {
+    return (
+      orderedQuestions.find((q) => q.status !== "solved") ||
+      orderedQuestions[0] ||
+      null
+    );
+  }, [orderedQuestions]);
 
   const baseSolveRoute = isSqlMode ? "/student/sql-practice" : "/student/practice";
 
