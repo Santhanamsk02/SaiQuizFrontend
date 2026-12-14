@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   Check,
   CheckSquare,
   ChevronDown,
@@ -459,6 +460,13 @@ export default function AdminQuestionBankPage() {
   const [dragState, setDragState] = useState(null);
   const [dragOverId, setDragOverId] = useState(null);
   const [savingOrderGroup, setSavingOrderGroup] = useState(null);
+  const [topicOrderOpen, setTopicOrderOpen] = useState(false);
+  const [topicOrderLoading, setTopicOrderLoading] = useState(false);
+  const [topicOrderTrack, setTopicOrderTrack] = useState("coding");
+  const [topicOrderData, setTopicOrderData] = useState({ coding: [], sql: [] });
+  const [savingTopicOrder, setSavingTopicOrder] = useState(false);
+  const [topicDragIdx, setTopicDragIdx] = useState(null);
+  const [topicDragOverIdx, setTopicDragOverIdx] = useState(null);
 
   const loadBank = useCallback(async () => {
     setLoading(true);
@@ -568,12 +576,37 @@ export default function AdminQuestionBankPage() {
       buckets[bucketKey].get(subTopicKey).items.push(item);
     });
 
+    const topicOrderMaps = {
+      coding: new Map(
+        (data?.practice_topic_orders?.coding || []).map((name, idx) => [
+          String(name).trim().toLowerCase(),
+          idx,
+        ])
+      ),
+      sql: new Map(
+        (data?.practice_topic_orders?.sql || []).map((name, idx) => [
+          String(name).trim().toLowerCase(),
+          idx,
+        ])
+      ),
+    };
+
+    const getTopicRank = (tg) => {
+      const sampleType = tg.items[0]?.question_type === "sql" ? "sql" : "coding";
+      const map = topicOrderMaps[sampleType];
+      const idx = map?.get(String(tg.topic || "").trim().toLowerCase());
+      return idx !== undefined ? idx : Number.MAX_SAFE_INTEGER;
+    };
+
     const orderedKeys = [...DIFFICULTY_LEVELS, "Standard"];
     return orderedKeys
       .map((key) => {
-        const topicList = Array.from(buckets[key].values()).sort((a, b) =>
-          a.topic.localeCompare(b.topic)
-        );
+        const topicList = Array.from(buckets[key].values()).sort((a, b) => {
+          const ra = getTopicRank(a);
+          const rb = getTopicRank(b);
+          if (ra !== rb) return ra - rb;
+          return a.topic.localeCompare(b.topic);
+        });
         topicList.forEach((tg) => {
           tg.items.sort((a, b) => {
             const oa = Number(a.practice_order || 0);
@@ -594,7 +627,7 @@ export default function AdminQuestionBankPage() {
         };
       })
       .filter((sec) => sec.totalCount > 0);
-  }, [pageItems]);
+  }, [pageItems, data?.practice_topic_orders]);
 
   const openEditQuestion = (item) => {
     const orderedIds =
@@ -739,6 +772,69 @@ export default function AdminQuestionBankPage() {
     }
   };
 
+  const openTopicOrderModal = async () => {
+    setTopicOrderTrack(typeFilter === "sql" ? "sql" : "coding");
+    setTopicOrderOpen(true);
+    setTopicOrderLoading(true);
+    try {
+      const res = await adminApi.getPracticeTopicOrders();
+      setTopicOrderData({
+        coding: Array.isArray(res?.coding) ? res.coding : [],
+        sql: Array.isArray(res?.sql) ? res.sql : [],
+      });
+    } catch (err) {
+      addToast(err.message || "Failed to load practice topics.", "error");
+    } finally {
+      setTopicOrderLoading(false);
+    }
+  };
+
+  const handleReorderTopics = async (track, fromIdx, toIdx) => {
+    const current = topicOrderData[track] || [];
+    if (
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= current.length ||
+      toIdx >= current.length ||
+      fromIdx === toIdx
+    ) {
+      return;
+    }
+
+    const nextList = [...current];
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.splice(toIdx, 0, moved);
+    const orderedNames = nextList.map((entry) => entry.topic);
+
+    setTopicOrderData((prev) => ({ ...prev, [track]: nextList }));
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            practice_topic_orders: {
+              ...(prev.practice_topic_orders || {}),
+              [track]: orderedNames,
+            },
+          }
+        : prev
+    );
+
+    setSavingTopicOrder(true);
+    try {
+      await adminApi.updatePracticeTopicOrder(track, orderedNames);
+      addToast(
+        `Saved ${track === "sql" ? "SQL" : "Java Coding"} topic order for students.`,
+        "success",
+        2000
+      );
+    } catch (err) {
+      addToast(err.message || "Failed to save topic order.", "error");
+      openTopicOrderModal();
+    } finally {
+      setSavingTopicOrder(false);
+    }
+  };
+
   const handleTogglePractice = async (item) => {
     const nextVal = !(item.is_practice !== false);
     try {
@@ -880,35 +976,45 @@ export default function AdminQuestionBankPage() {
               })}
             </div>
 
-            {/* Grouping Mode Switch (Subject & Topic vs Group by Difficulty) */}
-            <div className="inline-flex rounded-xl border border-sky-200 bg-sky-50/60 p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setGroupMode("subject");
-                  setPage(1);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                  groupMode === "subject"
-                    ? "bg-white text-sky-900 shadow-2xs ring-1 ring-sky-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+            {/* Grouping Mode Switch (Subject & Topic vs Group by Difficulty + Order Topics) */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-sky-200 bg-sky-50/60 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGroupMode("subject");
+                    setPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
+                    groupMode === "subject"
+                      ? "bg-white text-sky-900 shadow-2xs ring-1 ring-sky-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-sky-600" />
+                  By Subject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchToDifficultyGrouping(null)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
+                    groupMode === "difficulty"
+                      ? "bg-white text-sky-900 shadow-2xs ring-1 ring-sky-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5 text-indigo-600" />
+                  Group by Difficulty (Java / SQL)
+                </button>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={openTopicOrderModal}
               >
-                <FolderOpen className="h-3.5 w-3.5 text-sky-600" />
-                By Subject
-              </button>
-              <button
-                type="button"
-                onClick={() => switchToDifficultyGrouping(null)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-all ${
-                  groupMode === "difficulty"
-                    ? "bg-white text-sky-900 shadow-2xs ring-1 ring-sky-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5 text-indigo-600" />
-                Group by Difficulty (Java / SQL)
-              </button>
+                <ArrowUpDown className="h-3.5 w-3.5 text-indigo-600" />
+                Order Topics
+              </Button>
             </div>
           </div>
 
@@ -1539,6 +1645,146 @@ export default function AdminQuestionBankPage() {
             </div>
           </div>
         </form>
+      </Modal>
+
+      {/* Order Student Practice Topics Modal */}
+      <Modal
+        open={topicOrderOpen}
+        onClose={() => setTopicOrderOpen(false)}
+        title="Order Student Practice Topics"
+        subtitle="Drag topics or use arrows to set the topic display and Next/Prev progression order for Java Coding & SQL Practice."
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 pb-3">
+            <div className="inline-flex rounded-xl border border-sky-200 bg-sky-50/70 p-1">
+              <button
+                type="button"
+                onClick={() => setTopicOrderTrack("coding")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                  topicOrderTrack === "coding"
+                    ? "bg-white text-sky-900 shadow-2xs ring-1 ring-sky-200"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5 text-sky-600" />
+                Java Coding ({(topicOrderData.coding || []).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTopicOrderTrack("sql")}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                  topicOrderTrack === "sql"
+                    ? "bg-white text-sky-900 shadow-2xs ring-1 ring-sky-200"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Database className="h-3.5 w-3.5 text-indigo-600" />
+                SQL Coding ({(topicOrderData.sql || []).length})
+              </button>
+            </div>
+
+            {savingTopicOrder && (
+              <span className="text-xs font-semibold text-sky-700">Saving order...</span>
+            )}
+          </div>
+
+          {topicOrderLoading ? (
+            <Spinner label="Loading practice topics..." />
+          ) : (topicOrderData[topicOrderTrack] || []).length === 0 ? (
+            <EmptyState
+              icon={Layers}
+              title={`No ${topicOrderTrack === "sql" ? "SQL" : "Java Coding"} topics found`}
+              description="Add coding or SQL problems to the Question Bank to order their topics."
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {(topicOrderData[topicOrderTrack] || []).map((entry, idx, arr) => (
+                <div
+                  key={entry.topic}
+                  draggable={arr.length > 1}
+                  onDragStart={() => setTopicDragIdx(idx)}
+                  onDragOver={(e) => {
+                    if (topicDragIdx === null) return;
+                    e.preventDefault();
+                    if (topicDragOverIdx !== idx) setTopicDragOverIdx(idx);
+                  }}
+                  onDrop={(e) => {
+                    if (topicDragIdx === null) return;
+                    e.preventDefault();
+                    const from = topicDragIdx;
+                    setTopicDragIdx(null);
+                    setTopicDragOverIdx(null);
+                    handleReorderTopics(topicOrderTrack, from, idx);
+                  }}
+                  onDragEnd={() => {
+                    setTopicDragIdx(null);
+                    setTopicDragOverIdx(null);
+                  }}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 transition-all ${
+                    topicDragOverIdx === idx
+                      ? "border-indigo-400 bg-indigo-50/50 ring-2 ring-indigo-300"
+                      : "border-slate-200 bg-white hover:border-sky-200"
+                  }`}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div
+                      className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs font-extrabold text-slate-700"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="h-3.5 w-3.5 cursor-grab text-slate-400 active:cursor-grabbing" />
+                      #{idx + 1}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">{entry.topic}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-semibold">
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 border border-emerald-200/70">
+                          E: {entry.easy}
+                        </span>
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 border border-amber-200/70">
+                          M: {entry.medium}
+                        </span>
+                        <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-700 border border-rose-200/70">
+                          H: {entry.hard}
+                        </span>
+                        <span className="text-slate-400">({entry.total} total)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={idx === 0 || savingTopicOrder}
+                      onClick={() => handleReorderTopics(topicOrderTrack, idx, idx - 1)}
+                      aria-label={`Move topic ${entry.topic} up`}
+                      title="Move topic up"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === arr.length - 1 || savingTopicOrder}
+                      onClick={() => handleReorderTopics(topicOrderTrack, idx, idx + 1)}
+                      aria-label={`Move topic ${entry.topic} down`}
+                      title="Move topic down"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-900 disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex justify-end border-t border-slate-100 pt-3">
+            <Button variant="secondary" onClick={() => setTopicOrderOpen(false)}>
+              Done
+            </Button>
+          </div>
+        </div>
       </Modal>
     </PortalLayout>
   );
