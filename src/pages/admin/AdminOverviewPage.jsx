@@ -15,7 +15,7 @@ import {
 import PortalLayout from "../../components/layout/PortalLayout";
 import { Badge, Button, Card, EmptyState, Spinner, StatCard } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
-import { adminApi } from "../../services/api";
+import { adminApi, singaariApi } from "../../services/api";
 import { formatDateTime, statusMeta } from "../../utils/formatters";
 import AttemptDetailModal from "../../components/admin/AttemptDetailModal";
 
@@ -23,6 +23,7 @@ export default function AdminOverviewPage() {
   const { addToast } = useToast();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
+  const [llmStatus, setLlmStatus] = useState(null);
   const [inspectAttemptId, setInspectAttemptId] = useState(null);
 
   useEffect(() => {
@@ -31,6 +32,10 @@ export default function AdminOverviewPage() {
       .then(setData)
       .catch((err) => addToast(err.message || "Failed to load overview", "error"))
       .finally(() => setLoading(false));
+    singaariApi
+      .adminGetLlmStatus()
+      .then(setLlmStatus)
+      .catch(() => {});
   }, [addToast]);
 
   const stats = data?.stats || {};
@@ -296,6 +301,78 @@ export default function AdminOverviewPage() {
               </>
             )}
           </Card>
+
+          {/* Singaari LLM Key Health (read-only, masked keys) */}
+          {llmStatus && (
+            <Card className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4 sm:px-6">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Singaari LLM Key Health</h2>
+                  <p className="text-xs text-slate-500">
+                    Strategy: <strong className="uppercase">{llmStatus.strategy}</strong> | {llmStatus.total_keys} configured key(s) (masked)
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => singaariApi.adminGetLlmStatus().then(setLlmStatus).catch(() => {})}
+                >
+                  Refresh
+                </Button>
+              </div>
+              {llmStatus.keys?.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead className="bg-slate-50 text-left font-semibold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-5 py-2.5">Slot</th>
+                        <th className="px-5 py-2.5">Provider / Model</th>
+                        <th className="px-5 py-2.5">Key</th>
+                        <th className="px-5 py-2.5">Status</th>
+                        <th className="px-5 py-2.5">Success / Fail</th>
+                        <th className="px-5 py-2.5">Last Error</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {llmStatus.keys.map((k) => (
+                        <tr key={k.slot}>
+                          <td className="px-5 py-2.5 font-mono font-bold text-slate-700">#{k.slot}</td>
+                          <td className="px-5 py-2.5">
+                            <p className="font-semibold text-slate-900">{k.label || k.provider}</p>
+                            <p className="font-mono text-[11px] text-slate-500">{k.model}</p>
+                          </td>
+                          <td className="px-5 py-2.5 font-mono text-slate-600">{k.masked_key}</td>
+                          <td className="px-5 py-2.5">
+                            <Badge
+                              variant={
+                                k.status === "healthy"
+                                  ? "success"
+                                  : k.status === "cooling_down"
+                                  ? "warning"
+                                  : "danger"
+                              }
+                            >
+                              {k.status}
+                            </Badge>
+                          </td>
+                          <td className="px-5 py-2.5 font-mono text-slate-700">
+                            {k.success_count} / {k.failure_count}
+                          </td>
+                          <td className="px-5 py-2.5 text-slate-500">
+                            {k.last_error_code ? `HTTP ${k.last_error_code}` : "None"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-5 text-xs text-slate-500">
+                  No LLM API keys configured in backend environment. Singaari will use her rule-based fallback replies.
+                </div>
+              )}
+            </Card>
+          )}
         </div>
       )}
 

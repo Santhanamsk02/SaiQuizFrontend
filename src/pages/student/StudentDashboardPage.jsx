@@ -24,6 +24,7 @@ import { Badge, Button, Card, EmptyState, Spinner } from "../../components/ui/Co
 import { useToast } from "../../components/ui/ToastContext";
 import { studentApi } from "../../services/api";
 import { formatDateTime, statusMeta } from "../../utils/formatters";
+import { SingaariGoalCard } from "../../singaari/GoalTracker";
 
 const CARD_ACCENTS = [
   "from-brand-500 to-violet-500",
@@ -70,7 +71,10 @@ export default function StudentDashboardPage() {
       }
     >
       {/* Hero Proctoring & Quick-Launch Banner */}
-      <div className="hero-mesh mb-5 overflow-hidden rounded-2xl border border-sky-200/80 p-4 text-slate-900 shadow-sm sm:mb-6 sm:p-6">
+      <div
+        data-singaari-tour="dashboard"
+        className="hero-mesh mb-5 overflow-hidden rounded-2xl border border-sky-200/80 p-4 text-slate-900 shadow-sm sm:mb-6 sm:p-6"
+      >
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="flex items-start gap-3">
             <div className="shrink-0 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 p-2.5 text-white shadow-md shadow-sky-500/25">
@@ -135,6 +139,9 @@ export default function StudentDashboardPage() {
           })}
         </div>
       </div>
+
+      {/* Singaari Daily Goal Card */}
+      <SingaariGoalCard />
 
       {loading ? (
         <Spinner label="Loading allotted quizzes..." />

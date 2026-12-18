@@ -38,8 +38,10 @@ import { Badge, Button, Card, Modal, Spinner } from "../../components/ui/Common"
 import ConfettiBurst from "../../components/ui/ConfettiBurst";
 import { useToast } from "../../components/ui/ToastContext";
 import { useAuth } from "../../context/AuthContext";
+import { useSingaari } from "../../singaari/SingaariContext";
 import { useFriendlyMatchComms } from "../../hooks/useFriendlyMatchComms";
-import { friendlyMatchApi } from "../../services/api";
+import { friendlyMatchApi, singaariApi } from "../../services/api";
+import { sanitizeSingaariText } from "../../singaari/sanitizer";
 import { formatCountdown } from "../../utils/formatters";
 
 function formatElapsed(sec) {
@@ -60,6 +62,11 @@ export default function StudentFriendlyMatchRoomPage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
   const { user } = useAuth();
+  const { state: singaariState, emitEvent } = useSingaari();
+  const singaariReplyLang = singaariState?.settings?.tanglish_enabled ? "ta" : "en";
+  const singaariMatchNotifiedRef = useRef(false);
+  const [matchRecap, setMatchRecap] = useState({ loading: false, data: null, error: "" });
+  const recapFetchedRef = useRef(false);
 
   const [loading, setLoading] = useState(true);
   const [match, setMatch] = useState(null);
@@ -277,6 +284,19 @@ export default function StudentFriendlyMatchRoomPage() {
   );
   const myStudentId = myParticipant?.student_id || user?.id;
 
+  useEffect(() => {
+    const shouldFetch = Boolean(
+      match?.id && (match.status === "completed" || myParticipant?.all_solved_at)
+    );
+    if (!shouldFetch || recapFetchedRef.current) return;
+    recapFetchedRef.current = true;
+    setMatchRecap({ loading: true, data: null, error: "" });
+    singaariApi
+      .getMatchRecap(match.id, singaariReplyLang)
+      .then((res) => setMatchRecap({ loading: false, data: res, error: "" }))
+      .catch(() => setMatchRecap({ loading: false, data: null, error: "" }));
+  }, [match?.id, match?.status, myParticipant?.all_solved_at, singaariReplyLang]);
+
   const handleSolveAnnouncement = useCallback(
     (msg) => {
       // Immediately refresh match scoreboard when any friend solves a question
@@ -417,6 +437,10 @@ export default function StudentFriendlyMatchRoomPage() {
               confettiShownRef.current = true;
               setShowConfetti(true);
             }
+            if (!singaariMatchNotifiedRef.current) {
+              singaariMatchNotifiedRef.current = true;
+              emitEvent(updated.my_medal === "gold" ? "match_win" : "match_loss");
+            }
             const medalMeta = getMedalMeta(updated.my_medal);
             addToast(
               `All ${updated.questions.length} problems solved! You claimed ${medalMeta.shortLabel}!`,
@@ -424,6 +448,10 @@ export default function StudentFriendlyMatchRoomPage() {
               4500
             );
           } else if (me?.all_solved_at) {
+            if (!singaariMatchNotifiedRef.current) {
+              singaariMatchNotifiedRef.current = true;
+              emitEvent("match_loss");
+            }
             addToast(
               `All ${updated.questions.length} problems solved! Finished #${me.finish_rank || ""}.`,
               "info",
@@ -440,7 +468,7 @@ export default function StudentFriendlyMatchRoomPage() {
         addToast(err.message || "Could not submit match score.", "error");
       }
     },
-    [matchId, match?.started_at, addToast, comms]
+    [matchId, match?.started_at, addToast, comms, emitEvent]
   );
 
   const joinedPlayers = useMemo(
@@ -1000,6 +1028,67 @@ export default function StudentFriendlyMatchRoomPage() {
               );
             })}
           </div>
+
+          {/* Singaari Match Recap */}
+          {(matchRecap.loading || matchRecap.data) && (
+            <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50/60 via-white to-sky-50/60 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  <h2 className="text-sm font-extrabold text-indigo-950">
+                    Singaari Match Recap
+                  </h2>
+                </div>
+                <Link
+                  to="/student/singaari"
+                  className="text-xs font-bold text-indigo-700 hover:text-indigo-900"
+                >
+                  Open Singaari Buddy
+                </Link>
+              </div>
+              {matchRecap.loading ? (
+                <p className="mt-2 text-xs text-slate-600">
+                  Singaari is preparing your post-match practice recap...
+                </p>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  <p className="text-xs leading-relaxed text-slate-700">
+                    {sanitizeSingaariText(matchRecap.data?.summary_line || "")}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {(matchRecap.data?.players || []).map((pl) => (
+                      <div
+                        key={pl.student_id}
+                        className="rounded-xl border border-indigo-100 bg-white/90 p-3 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-slate-900">{pl.name}</span>
+                          <span className="font-mono text-[11px] font-bold text-slate-600">
+                            {pl.solved_count}/{pl.total_questions} solved
+                          </span>
+                        </div>
+                        {pl.missed_topics?.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {pl.missed_topics.map((t) => (
+                              <span
+                                key={t}
+                                className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
+                          {sanitizeSingaariText(pl.suggestion || "")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Card>
+          )}
         </div>
       </div>
     );

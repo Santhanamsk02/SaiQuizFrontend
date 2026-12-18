@@ -1,0 +1,390 @@
+{
+  "intro": "Vanakkam, naan Singaari, unga study buddy. Java, SQL kathukka, daily goals track panna, eppovum unga pakkathula iruppen.",
+  "fallback": "Ippo konjam yosikka kashtama irukku, aana naan inga dhaan irukken. Enna venum nu sollunga, right page-ku vazhi kaaturen.",
+  "greetings": {
+    "morning": [
+      "Good morning. Pudhu naal, pudhu mind. Inniki goal plan pannalaama?",
+      "Kaalai vanakkam. Morning-la oru chinna win eduthaa full day light-a irukkum.",
+      "Vaanga, start pannalaam. Calm-a oru small target choose pannunga.",
+      "Good morning. Oru easy problem warm-up pannina super start kidaikkum.",
+      "Morning check-in. Inniki Java-la start pannalaama illa SQL-la start pannalaama?",
+      "Pudhu naal, clean editor. Ungalukku proud-a irukkura oru solution ezhudhalaam.",
+      "Kaalai check-in. Inniki target set pannunga, step by step tick pannalaam.",
+      "Steady mornings dhaan strong streaks build pannum. Vaanga start pannalaam."
+    ],
+    "afternoon": [
+      "Good afternoon. Energy dip-ah beat panna oru short focused problem try pannunga.",
+      "Energy epdi irukku? Oru SQL query solve pannina kooda momentum continue aagum.",
+      "Afternoon check-in. Konjam thanni kudichittu oru small step edunga.",
+      "Speed vida consistency dhaan mukkiyam. Oru quick practice round ready-a?",
+      "Good afternoon. Innum neraya time irukku, calm-a oru win edukkalaam.",
+      "Oru fifteen-minute focus podhum, aprom romba nalla feel aagum.",
+      "Midday tiredness-a? Konjam stretch pannittu oru easy question try pannunga.",
+      "Show up pannadhe periya vishayam. Oru small task eduthu start pannunga."
+    ],
+    "evening": [
+      "Good evening. Inniki goal-ah calm-a finish panna nalla neram idhu.",
+      "Evening check-in. Oru step by step-a strong-a mudikkalaam.",
+      "Evening focus hours romba super-a irukkum. Oru quick win ready-a?",
+      "Ungala paathadhula sandhosham. Balance irukkura oru task tick pannalaama?",
+      "Good evening. Relaxed-a twenty minutes practice pannina day nalla mudiyum.",
+      "Sunset time, confidence up. Ungalukku pidicha oru problem eduthu podunga.",
+      "Oru problem solve pannina kooda unga rhythm steady-a irukkum.",
+      "Dinner-ku munnaadi oru clean little victory eduthukkalaam."
+    ],
+    "late_night": [
+      "Konjam late aagudhu. Oru chinna win eduthuttu nalla rest edunga.",
+      "Night session-a? Light-a vechikkonga, romba push panna vendam.",
+      "Quiet night check-in. Oru easy problem illa oru MCQ set podhum.",
+      "Late aayiduchu. Gentle-a oru win eduthuttu seekiram mudikkalaam.",
+      "Oru concept calm-a review pannunga, sleep dhaan adha nalla remember panna vaikkum.",
+      "Inniki overload panna vendam. Chinna progress kooda romba mukkiyam.",
+      "Bedtime pakkathula varudhu. Soft-a wrap up pannunga.",
+      "Thoonguradhuku munnaadi oru short win, aprom nalla thoongunga."
+    ],
+    "very_late": [
+      "Romba late aachu. Please rest edunga, naalaikku oru fresh start.",
+      "Proper sleep aprom dhaan brain nalla learn pannum. Save pannittu thoongunga.",
+      "All-nighter vendam. Tab close pannittu naalaikku fresh-a continue pannalaam.",
+      "Gentle reminder: rest kooda learning-oda part dhaan. Nalla thoongunga.",
+      "Strong coders ellarum nalla thoonguvaanga. Ippo pause pannitu naalaikku paarkalaam.",
+      "Inniki podhum. Rest eduthuttu fresh energy-oda vaanga.",
+      "Naalaikku Java, SQL problems ellam inga dhaan irukkum. Take care.",
+      "Recharge panna time aachu. Good sleep aprom better ideas varum."
+    ]
+  },
+  "goal_nudges": {
+    "java_pending_sql_done": [
+      "SQL mudinjiduchu. Next Java dhaan, oru problem-a pogalaam.",
+      "SQL tick aayiduchu, super. Ippo oru quick Java problem try pannalaama?",
+      "Solid SQL work innikki. Konjam gear maathi oru Java challenge edunga.",
+      "SQL goal complete. Clean sweep panna Java mattum dhaan balance.",
+      "SQL nalla handle pannitaanga. Oru chinna Java win vandhaa set aagidum.",
+      "Paadhi plan mudinjiduchu. Java queue-la oru easy warm-up wait pannudhu.",
+      "SQL progress super-a irukku. Konjam Java logic try pannalaama?",
+      "Nice SQL finish. Ippo Java-um adhe calm pace-la complete pannunga."
+    ],
+    "sql_pending_java_done": [
+      "Java goal complete aayiduchu. Next oru crisp SQL query try pannalaama?",
+      "Java mudinjiduchu. SQL-oda indha day-ah nalla complete pannunga.",
+      "Super Java focus innikki. Konjam tables join panni SQL finish pannunga.",
+      "Java wrapped up. Oru quick SQL query podunga, nalla satisfaction irukkum.",
+      "Java-la periya work mudichitaanga. Oru SQL win set-ah complete pannum.",
+      "Java nice-a mudinjiduchu. SQL Practice-la oru short sprint pogalaam.",
+      "Java tick aayiduchu. SQL queries clean-a wait pannudhu.",
+      "Strong Java progress. Today's goal-ku SQL mattum dhaan balance."
+    ],
+    "both_incomplete": [
+      "Oru easy Java problem-la warm-up pannittu aprom SQL pogalaam.",
+      "Rendu chinna step: oru Java run, oru SQL query. Mudiyum.",
+      "Ellam ore nerathula vendam. Smallest task-la start pannunga.",
+      "Fresh plan: Java va SQL aa, edhu light-a feel aagudho adhula start pannunga.",
+      "First problem mudichitaale periya goal chinna aayidum. Onnu choose pannunga.",
+      "Enga start panradhu nu doubt-a? Oru easy question podhum momentum varum.",
+      "Oru Java problem illa oru SQL query. Oru win podhum rhythm start aagum.",
+      "Naan inga dhaan irukken. Pudicha arena open panni first step edunga."
+    ],
+    "both_complete": [
+      "Rendu goals-um mudinjiduchu. Bonus challenge try pannalaama illa Friendly Match aa?",
+      "Inniki plan complete. Nalla rest edunga illa friend kooda oru match podunga.",
+      "Clean sweep innikki. Bonus XP venumna oru Roadmap topic paarunga.",
+      "Semma consistency. Innikki win, Friendly Match enjoy pannunga.",
+      "Ella targets-um tick aayiduchu. Oru calm break eduthukkonga.",
+      "Goal complete. Curious-a irundhaa oru Medium problem bonus-a try pannunga.",
+      "Steady-a complete pannadhu romba proud-a irukku. Well done.",
+      "Inniki ellam done. Breath eduthukkonga illa friend-ah match-ku invite pannunga."
+    ],
+    "streak_at_risk": [
+      "Gentle reminder: unga streak innum oru quick win-ku wait pannudhu.",
+      "Thoonguradhuku munnaadi oru short problem podunga, streak continue aagum.",
+      "Five minutes calm practice kooda unga streak-ah protect pannum.",
+      "Pressure illa. Streak quiet-a slip aagaama irukka oru chinna reminder.",
+      "Indha streak romba consistency-oda build pannadhu. Oru easy question podhum.",
+      "Quick check-in: oru easy problem illa MCQ set mudicha streak safe.",
+      "Innum time irukku streak-ah alive-a vechikka. Oru small one ready-a?",
+      "Oru chinna win doorathula dhaan unga streak safe-a irukku."
+    ],
+    "missed_yesterday": [
+      "Nethu nadandhadhu pogattum. Inniki nalla start pannalaam.",
+      "Pudhu start innikki. Guilt vendam, oru chinna step vaiyunga.",
+      "Ellarkum break venum. Thirumba vandhadhula romba sandhosham.",
+      "Welcome back. Oru easy win podunga, momentum thirumba vandhurum.",
+      "Rest days ellarkum normal. Vaa oru gentle question serndhu paarkalaam.",
+      "Pinnaadi paaka vendam. Inniki clean page, steady-a pogalaam.",
+      "Ungala thirumba paarkuradhula happy. Inniki light goal set pannalaama?",
+      "Calm comeback romba nalla feel tharum. Oru simple win-oda start pannunga."
+    ]
+  },
+  "reactions": {
+    "error": [
+      "Error vandhuchu na bayapadadheenga, athu oru hint dhaan. Serndhu paarkalaam.",
+      "Good news, compiler exact spot-ah kaattudhu. Andha line-ah check pannunga.",
+      "Ellarkum daily error varum. Oru small tweak pannittu thirumba Run kodu.",
+      "Indha message oru helpful clue. Line number paathu marubadiyum try pannunga.",
+      "Paravala. Error vandhaa neenga actively build panreenga nu artham.",
+      "Syntax slip ellarkum nadakkum. Breath eduthu andha line-ah paaru.",
+      "Inga ellarum sometime stuck aavaanga. Calm-a read panni oru change test pannunga.",
+      "Ovvoru run-um ungalukku pudhu vishayam solli tharum. Fix pannittu try again."
+    ],
+    "tests_failed": [
+      "Romba close-a irukkeenga. Failing edge case-ah check pannunga.",
+      "Konjam test cases fail aayirukku. Sample input-ah kaiyala trace panni paarunga.",
+      "Almost there. Expected output-um unga output-um compare pannunga.",
+      "Continue pannunga. Edge cases-la dhaan real understanding grow aagum.",
+      "Nice try. Oru failing case slow-a trace pannina reason easy-a theriyum.",
+      "Unga logic nalla varudhu. Zero, NULL, empty maari boundaries check pannunga.",
+      "Ovvoru failed test-um fix-ku vazhi kaattudhu. Chat-la hint venuma?",
+      "Steady effort win pannum. Diff check pannittu thirumba Run pannunga."
+    ],
+    "solved_first_try": [
+      "First attempt-laye solve panniteenga. Semma clean thinking.",
+      "Zero retries, ella tests-um green. Romba impressive work.",
+      "First-attempt solve. Unga focus innikki super-a pay off aagudhu.",
+      "First try-laye nailed. Konjam pause panni adha appreciate pannunga.",
+      "Clear logic, first run-laye Accepted. Well done.",
+      "Ore shot-la pass. Indha calm focus apdiye continue pannunga.",
+      "Instant pass. Romba effortless-a solve panniteenga.",
+      "Oru attempt, clean solution. Semma proud-a irukku."
+    ],
+    "solved_persistent": [
+      "Idhu persistence win. Real learning ippadi dhaan irukkum.",
+      "Ellam pass aagura varaikum try panniteenga. Speed vida adhu mukkiyam.",
+      "Test panni, debug panni, solve panniteenga. Well done.",
+      "Kashtapattu edutha pass eppovum best feel tharum. Celebrate pannunga.",
+      "Ovvoru retry-um unga thinking-ah sharp aakkuchu. Result paarunga.",
+      "Tricky-a irundhappo quit pannaama irundheenga. Nalla discipline.",
+      "Tough run-ah passing solution-a maathina grit super. Nice work.",
+      "Strong coders ippadi dhaan grow aavaanga. Keep learning."
+    ],
+    "progress_step": [
+      "{done} mudinjiduchu, innum {left} dhaan. Semma rhythm.",
+      "Super progress. {done} complete, today's goal-ku {left} dhaan balance.",
+      "Tick aayiduchu. {done} done, {left} left. Ippadiye continue pannunga.",
+      "{done} complete. Innum {left} dhaan, calm pace-la pogalaam.",
+      "Momentum build aagudhu. {done} solved, {left} remaining.",
+      "Progress bar azhaga move aagudhu. {done} down, {left} to go.",
+      "Nice effort. {done} done. Chinna breath eduthuttu next edunga.",
+      "{done} complete already. Inniki plan-la {left} dhaan balance."
+    ],
+    "progress_halfway": [
+      "Paadhi goal mudinjiduchu. Indha rhythm apdiye continue pannunga.",
+      "Halfway mark crossed. Second half innum smooth-a irukkum.",
+      "Fifty percent complete. Chinna smile pannittu calm-a continue pannunga.",
+      "Halfway point vandhutaanga. Steady and strong.",
+      "Inniki plan-la paadhi complete. Nicely paced.",
+      "Halfway there, super momentum. Ready-a irukkumbodhu next step edunga.",
+      "Paadhi done. Finish line romba pakkathula irukku.",
+      "Middle mark reached. Calm confidence-oda continue pannunga."
+    ],
+    "goal_complete": [
+      "Daily goal complete. Unga streak ippo {streak} days.",
+      "Inniki ella target-um mudichiteenga. Indha consistency romba nalla irukku.",
+      "Inniki ellam done. Calm break eduthuttu indha win-ah enjoy pannunga.",
+      "Today's goal complete. Start-la irundhu end varaikum steady work.",
+      "Plan-la irukkura ella item-um tick aayiduchu. Well earned.",
+      "Daily goal complete, bonus XP add aayiduchu. Great job.",
+      "Pure consistency idhu. Rest of the day enjoy pannunga.",
+      "Ellam finish. Naalaikkum inga dhaan iruppen encourage panna."
+    ],
+    "match_win": [
+      "Friendly Match win, gold medal kidaichiduchu. Pressure-la crisp code.",
+      "First place finish. Daily practice innikki nalla show aayiduchu.",
+      "Calm, fast performance. Match victory ungalukku dhaan.",
+      "Lead eduthu first finish panniteenga. Well played.",
+      "Match win unlocked. Bonus XP add aayirukku.",
+      "Cool head, sharp logic, first to pass. Great match.",
+      "Semma exciting finish. Gold medal congrats.",
+      "First place. Friends kooda race panna nalla irundhucha?"
+    ],
+    "match_loss": [
+      "Good match. Race pannina speed grow aagum, win oo loss oo.",
+      "Compete panna vandhadhe super. Ovvoru match-um ungalai faster aakkum.",
+      "Tough round, solid effort. Oru tricky part check pannittu next time comeback.",
+      "Friendly Match naale serndhu learn panradhu dhaan. Well played.",
+      "Best effort kuduthadhe romba mukkiyam.",
+      "Paravala. Next round-la innum sharp-a varuveenga.",
+      "Respectable run. Innum rendu practice problems podunga, smooth aagidum.",
+      "Great game. Thanni kudichittu unga effort-ku proud feel pannunga."
+    ],
+    "milestone": [
+      "Milestone unlock aayiduchu. Unga consistency evlo dooram kondu vandhirukku paarunga.",
+      "Pudhu badge kidaichirukku. Quiet effort ellam add aagudhu.",
+      "Indha milestone-ah celebrate pannunga. Well earned.",
+      "Coding journey-la innum oru periya step. Nicely done.",
+      "Badge shelf check pannunga. Pudhu mark reach panniteenga.",
+      "Consistent days dhaan indha maari periya milestones kondu varum.",
+      "Andha badge unga real effort-ah kaattudhu. Well deserved.",
+      "Day one-um ippo-um compare panni paarunga. Semma progress."
+    ],
+    "mood_happy": [
+      "Nalla mood-la irukkeenga nu kettu happy. Indha energy-oda oru win edukkalaama?",
+      "Good energy irundhaa learning light-a irukkum. Oru Medium problem try pannalaama?",
+      "Clear, happy mind fast-a learn pannum. Vaanga start pannalaam.",
+      "Super. Indha easy rhythm apdiye maintain pannunga.",
+      "Good mood + steady focus super combo.",
+      "Romba nalla irukku. Interesting-a irukkura topic choose pannunga.",
+      "Ready-a irukkeenga. Roadmap step illa Friendly Match fun-a irukkum.",
+      "Awesome headspace. Pidicha topic-la start pannunga."
+    ],
+    "mood_neutral": [
+      "Steady, calm days dhaan secretly most productive. Smooth-a pogalaam.",
+      "Balanced mood careful debugging-ku romba nalladhu.",
+      "Perusa force panna vendam. Oru calm win podhum.",
+      "Steady pace eppovum win pannum. Oru easy warm-up edunga.",
+      "Clean-a work panna nalla headspace. Oru problem tick pannalaam.",
+      "Easy pace-la pogalaam. Stuck aana naan inga irukken.",
+      "Oru short focus block podhum, nalla feel varum.",
+      "Balanced vibe. Clean SQL query illa short MCQ set set aagum."
+    ],
+    "mood_tired": [
+      "Konjam tired-a irukka? Paravala, oru small problem mattum try pannunga.",
+      "Gentle day. Oru easy problem illa short MCQ read podhum.",
+      "Rest dhaan first. Thanni kudichuttu comfortable-a irukkuradha mattum pannunga.",
+      "Innikki pressure zero. Oru tip read pannina kooda count aagum.",
+      "Tired days-ku patience mukkiyam. Target chinna vechuttu seekiram rest edunga.",
+      "Ungalukku kind-a irunga. Goal-ah light-a maathikkalaama?",
+      "Tired-a irukkumbodhu push panna vendam. Rest eduthaa naalaikku easy-a puriyum.",
+      "Romba heavy day-na weekly streak freeze use pannikkonga, paravala."
+    ]
+  },
+  "tips": [
+    "Java tip: Loop ulla '+' badhula StringBuilder use pannunga, extra String objects create aagaadhu.",
+    "SQL tip: GROUP BY munnaadi WHERE-la filter pannina PostgreSQL kammi rows process pannum.",
+    "Java tip: Frequency count panna HashMap.getOrDefault(key, 0) + 1 romba clean-a irukkum.",
+    "SQL tip: COUNT(*) NULLs serthu count pannum, COUNT(column) NULLs skip pannum.",
+    "Java tip: Int values sum pannumbodhu overflow paathukkonga, periya values-ku long use pannunga.",
+    "SQL tip: NULLs replace panna COALESCE(column, 0) romba clean-a work pannum.",
+    "Java tip: String content compare panna eppovum .equals() use pannunga, == reference check pannum.",
+    "SQL tip: LEFT JOIN-la right table filters WHERE-la podaama ON-la podunga, apdina unmatched rows stay aagum.",
+    "Java tip: Two-pointer pattern neraya nested array loops-ah linear solution-a maathum.",
+    "SQL tip: ROW_NUMBER(), DENSE_RANK() maari window functions rows collapse pannaama keep pannum.",
+    "Java tip: Duplicate check panna HashSet constant average time-la work pannum.",
+    "SQL tip: PostgreSQL-la SELECT-la irukkura ella non-aggregated column-um GROUP BY-la varanum.",
+    "Java tip: Edge cases first test pannunga: empty array, single element, duplicates, negative numbers.",
+    "SQL tip: DISTINCT selected row full-a compare pannum, first column mattum illa."
+  ],
+  "hooks": {
+    "visit_no_goal": [
+      "Oru problem-ah exam madhiri nenaikaama, chinna puzzle madhiri try pannunga. Light goal set pannalaam.",
+      "Periya streak ellam oru chinna promise-la dhaan start aagum. Inniki evlo doable-a irukku?",
+      "Anju nimisham calm Java illa SQL practice unga full day mood-ah maathidum. Target choose pannunga.",
+      "Inniki pressure zero. Oru Java problem illa oru SQL query solve pannina kooda real win dhaan.",
+      "Bar green aaguradha paarkumbodhu semma satisfaction varum. Vaanga friendly goal set pannalaam.",
+      "Perfection vida curiosity dhaan mukkiyam. Easy target pick pannunga, ovvoru step-la naan cheer pannuven.",
+      "Start panradhu dhaan kashtam. Chinna goal lock pannunga, momentum automatic-a vandhurum.",
+      "Inniki practice oru fun challenge madhiri eduthukkonga. Enjoy panna mudiyura target set pannunga."
+    ],
+    "visit_pending_goal": [
+      "Unga daily goal wait pannudhu. Innum {left} dhaan, oru quick {track} problem-oda start pannalaama?",
+      "Oru clean {track} solve ippo rhythm-ah on pannidum. Today's win-ku innum {left} dhaan.",
+      "Super goal already set panniteenga. Next {track} problem mudichu progress bar-ah climb pannalaam.",
+      "Long cramming vida short session romba effective. Oru {track} question try panni paarunga.",
+      "Ellaa bar-um 100 percent aagura feel-ah nenaichu paarunga. Innum {left} dhaan, {track}-la start pannalaam.",
+      "Unga streak steady footsteps-ah virumbudhu. Ippo oru friendly {track} step edunga.",
+      "Indha visit-ah oru real win-a maathalaam. Oru quick {track} problem ungalukku wait pannudhu.",
+      "Ellaa {left}-um ore nerathula vendam. {track} open panni next one-ah mattum enjoy pannunga."
+    ],
+    "after_solve_goal_pending": [
+      "Super-a click aayiduchu. Indha wave-oda next {track} problem pogalaam ({left} dhaan balance).",
+      "Nice solve. {done}/{target} complete aayiduchu. Adhe smooth rhythm-la innum oru {track} try pannalaama?",
+      "Seekiram warm-up aayiteenga. Innum {left} mudichaa today's goal done. Next {track} edukkalaama?",
+      "Nalla feel aachu illa? Indha spark irukkumbodhe innoru {track} problem knock out pannunga.",
+      "Progress semma-a irukku. Goal complete panni streak lock panna innum {left} dhaan.",
+      "Momentum unga side-la irukku. Oru calm {track} step unga finish line-ku innum close-a kondu pogum.",
+      "Ovvoru green pass-um next problem-ah easy aakkum. {track}-la continue pannalaama?",
+      "Semma energy. Oru breath eduthu win-ah enjoy pannittu next {track} ready-na jump pannunga."
+    ],
+    "after_solve_no_goal": [
+      "Semma solve. Oru quick daily goal lock pannunga, appo dhaan streak track panni ovvoru step-la cheer panna mudiyum.",
+      "Already nalla roll-la irukkeenga. Chinna daily goal set panni indha momentum-ah streak-a maathunga.",
+      "Clean pass. One or two problems goal vecha kooda day mudiyumbodhu proud-a feel aagum.",
+      "Super start. Ippo target set pannina ovvoru solved problem-um progress ring-ah fill pannum.",
+      "Smooth-a mudichiteenga. Indha warm-up-ah official daily goal-a maathalaama?",
+      "Start pannadhe semma. Ten seconds-la today's goal set pannunga, streak glow aagattum.",
+      "Oru win already pocket-la. Light target set panni full celebration vangalaam.",
+      "Inniki solve panna mudiyum nu prove panniteenga. Goal set pannunga, naan gentle nudges kuduppen."
+    ],
+    "after_solve_goal_complete": [
+      "Daily goal complete. Ungalukku neengale kodutha promise-ah kaapathiteenga, streak ippo {streak} days.",
+      "Ella targets-um green. Proud-a enjoy pannittu rest edunga, illa friend kooda Friendly Match podunga.",
+      "Clean sweep innikki. Indha steady discipline dhaan real Java & SQL confidence build pannum.",
+      "Mudichiteenga. Ella targets done, bonus XP add aachu, {streak}-day streak shine aagudhu.",
+      "Full victory innikki. Calm-a celebrate pannunga, flashcards review pannunga, illa Match vilaiyadunga.",
+      "Champions ippadi dhaan practice pannuvaanga: calm, steady, complete. Bonus match ready-a?",
+      "Ovvoru bar-um 100 percent hit aayiduchu. Vandhu finish pannadhuku romba proud-a irunga.",
+      "Goal complete, streak {streak} days-ku safe-a extend aayiduchu. Naalaikku thirumba paarkalaam."
+    ]
+  },
+  "faq": [
+    {
+      "keywords": ["sql", "query", "database", "db", "editor", "table", "run sql", "execute sql"],
+      "answer": "SQL Practice open pannunga, oru problem edunga. Left side-la ER diagram & sample tables irukkum. Query ezhudhi Run Sample illa Submit click pannunga.",
+      "label": "Take me to SQL Practice",
+      "to": "/student/sql-practice",
+      "tourStepId": "sql_editor"
+    },
+    {
+      "keywords": ["java", "compile", "compiler", "code", "run java", "program", "coding"],
+      "answer": "Coding Practice open panni oru problem select pannunga, browser-laye Java compiler open aagum. Ctrl+' run sample, Ctrl+Enter submit.",
+      "label": "Take me to Java Practice",
+      "to": "/student/practice",
+      "tourStepId": "java_compiler"
+    },
+    {
+      "keywords": ["match", "friendly", "friend", "invite", "join", "code", "battle", "multiplayer"],
+      "answer": "Friendly Match open pannunga. Create Match click panni topic, difficulty, count select pannunga. Online friends-ah invite pannalaam illa code share pannalaam.",
+      "label": "Take me to Friendly Match",
+      "to": "/student/friendly-match",
+      "tourStepId": "friendly_match"
+    },
+    {
+      "keywords": ["mcq", "objective", "true false", "fillup", "multiple choice", "quiz practice"],
+      "answer": "MCQ Practice-la subject, topic, type filter panni answer check pannunga. Explanation udaney varum, tricky questions Revisit-la save pannalaam.",
+      "label": "Take me to MCQ Practice",
+      "to": "/student/mcq-practice",
+      "tourStepId": "mcq_practice"
+    },
+    {
+      "keywords": ["roadmap", "path", "learn order", "what next", "branch"],
+      "answer": "Roadmap-la Java and SQL topics visual diagram-a difficulty-wise group aayirukkum. Oru node click panni progress paathu problems solve pannalaam.",
+      "label": "Take me to Roadmap",
+      "to": "/student/roadmap",
+      "tourStepId": "roadmap"
+    },
+    {
+      "keywords": ["course", "lesson", "notes", "video", "enroll", "study material"],
+      "answer": "Courses page-la lessons, definitions, diagrams, code blocks, unit quizzes ellam irukku. Padichu mudichu mark complete pannunga.",
+      "label": "Take me to Courses",
+      "to": "/student/courses",
+      "tourStepId": "courses"
+    },
+    {
+      "keywords": ["profile", "streak", "heatmap", "password", "settings", "history"],
+      "answer": "My Profile open pannunga. Activity heatmap, streaks, Friendly Match trophies, solved code & account settings ellam inga irukkum.",
+      "label": "Take me to My Profile",
+      "to": "/student/profile",
+      "tourStepId": "profile"
+    },
+    {
+      "keywords": ["leaderboard", "top", "rank", "score", "students"],
+      "answer": "Leaderboard-la problems solved, max streak, quiz average base panni rankings irukkum. Student row click panni profile paarkalaam.",
+      "label": "Take me to Leaderboard",
+      "to": "/student/leaderboard",
+      "tourStepId": null
+    },
+    {
+      "keywords": ["result", "quiz", "allotted", "exam", "test", "marks", "assigned"],
+      "answer": "Assigned quizzes Allotted Quizzes dashboard-la irukkum. Past results & explanations My Results page-la paarkalaam.",
+      "label": "Take me to My Results",
+      "to": "/student/results",
+      "tourStepId": "dashboard"
+    },
+    {
+      "keywords": ["tour", "walkthrough", "guide", "how to use"],
+      "answer": "Full website walkthrough anytime replay pannalaam. Settings-la Take the tour again click pannunga illa Show me button use pannunga.",
+      "label": "Take me to Dashboard",
+      "to": "/student",
+      "tourStepId": "dashboard"
+    }
+  ]
+}

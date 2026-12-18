@@ -21,6 +21,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Square,
   Table2,
   Terminal,
@@ -30,13 +31,17 @@ import {
 } from "lucide-react";
 import { usePGlite } from "../../hooks/usePGlite";
 import { sqlEngine } from "../../engine/sqlEngine";
-import { sqlApi } from "../../services/api";
+import { sqlApi, singaariApi } from "../../services/api";
 import { formatSql } from "../../utils/sqlFormatter";
 import { Badge, Button, Modal } from "../ui/Common";
 import ConfettiBurst from "../ui/ConfettiBurst";
 import { DatabaseTableViewer } from "./DatabaseTableViewer";
 import InteractiveSchemaVisualizer from "./InteractiveSchemaVisualizer";
 import { SqlDataGrid } from "./SqlDataGrid";
+import HintLadderPanel from "../../singaari/HintLadderPanel";
+import { sanitizeSingaariText } from "../../singaari/sanitizer";
+import { getLocalDateKey } from "../../singaari/storage";
+import { useSingaari } from "../../singaari/SingaariContext";
 
 function defineLightSqlTheme(monaco) {
   if (!monaco?.editor) return;
@@ -108,6 +113,11 @@ export default function SqlExamWorkspace({
 
   const code = typeof answer?.code === "string" ? answer.code : starterCode;
   const { runtime, isReady, isBusy, retryInit, stopExecution } = usePGlite(true);
+  const { state: singaariState, setEditorTyping, setEditorSnapshot, emitEvent } = useSingaari();
+  const singaariAttemptsRef = useRef(0);
+  const singaariReplyLang = singaariState?.settings?.tanglish_enabled ? "ta" : "en";
+  const [errorHelp, setErrorHelp] = useState({ loading: false, text: "", error: "" });
+  const [codeReviewTip, setCodeReviewTip] = useState({ loading: false, text: "" });
 
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
@@ -155,6 +165,37 @@ export default function SqlExamWorkspace({
   const [predefinedDb, setPredefinedDb] = useState(null);
   const effectiveSchemaTitle =
     predefinedDb?.name || payload.database_name || payload.title || "Database Schema";
+
+  useEffect(() => {
+    setErrorHelp({ loading: false, text: "", error: "" });
+    setCodeReviewTip({ loading: false, text: "" });
+    singaariAttemptsRef.current = 0;
+  }, [question.id]);
+
+  const handleExplainSqlError = async (errMsg) => {
+    if (!errMsg) return;
+    setErrorHelp({ loading: true, text: "", error: "" });
+    try {
+      const res = await singaariApi.explainError({
+        code,
+        error_message: String(errMsg),
+        language: "sql",
+        reply_language: singaariReplyLang,
+        problem_title: payload.title || question.prompt?.slice(0, 80) || "SQL problem",
+      });
+      setErrorHelp({
+        loading: false,
+        text: sanitizeSingaariText(res?.explanation || ""),
+        error: "",
+      });
+    } catch (e) {
+      setErrorHelp({
+        loading: false,
+        text: "",
+        error: e?.message || "Could not load explanation right now.",
+      });
+    }
+  };
 
   useEffect(() => {
     if (!dbKey) {
@@ -340,6 +381,7 @@ export default function SqlExamWorkspace({
 
   const handleCodeEdit = (nextVal) => {
     const updatedCode = nextVal ?? "";
+    setEditorTyping(true);
     const sameAsEvaluated = answer?.evaluated_code === updatedCode;
     onAnswerChange({
       code: updatedCode,
@@ -350,6 +392,39 @@ export default function SqlExamWorkspace({
       evaluated_code: sameAsEvaluated ? answer?.evaluated_code : null,
     });
   };
+
+  useEffect(() => {
+    const schemaSummary = Array.isArray(inspection?.tables) && inspection.tables.length > 0
+      ? inspection.tables
+          .map((t) => {
+            const cols = (t.columns || []).map((c) => `${c.name}${c.type ? ` ${c.type}` : ""}`).join(", ");
+            return `${t.name}(${cols})`;
+          })
+          .join("\n")
+      : String(effectiveBaseSchemaSql || "").slice(0, 1400);
+    setEditorSnapshot({
+      code,
+      language: "sql",
+      lastError: localRunState?.error?.message || "",
+      problemTitle: payload.title || question.prompt || "SQL Problem",
+      problemStatement: payload.description || question.prompt || "",
+      problemTopic: question.topic || payload.topic || "",
+      problemType: "sql",
+      schemaSummary,
+    });
+    return () => setEditorSnapshot(null);
+  }, [
+    code,
+    localRunState,
+    inspection,
+    effectiveBaseSchemaSql,
+    payload.title,
+    payload.description,
+    payload.topic,
+    question.prompt,
+    question.topic,
+    setEditorSnapshot,
+  ]);
 
   const handleReset = () => {
     setLocalRunState(null);
@@ -487,6 +562,14 @@ export default function SqlExamWorkspace({
       const firstFailIdx = visibleAfterRun.findIndex((r) => !r.passed);
       setSelectedCaseIdx(firstFailIdx >= 0 ? firstFailIdx : 0);
 
+      if (result.error) {
+        singaariAttemptsRef.current += 1;
+        emitEvent("sql_run_error", { attemptsCount: singaariAttemptsRef.current });
+      } else if (mode === "sample" && result.totalCount > 0 && result.passedCount < result.totalCount) {
+        singaariAttemptsRef.current += 1;
+        emitEvent("tests_failed", { attemptsCount: singaariAttemptsRef.current });
+      }
+
       if (mode === "all") {
         const mappedResults = (result.testResults || []).map((r) => ({
           index: r.index,
@@ -541,6 +624,51 @@ export default function SqlExamWorkspace({
         });
         if (allPassed) {
           setConfettiActive(true);
+          singaariAttemptsRef.current += 1;
+          emitEvent("sql_solved", { attemptsCount: singaariAttemptsRef.current });
+          setCodeReviewTip({ loading: true, text: "" });
+          singaariApi
+            .codeReview({
+              code,
+              language: "sql",
+              reply_language: singaariReplyLang,
+              problem_title: payload.title || question.prompt?.slice(0, 80) || "SQL problem",
+            })
+            .then((res) =>
+              setCodeReviewTip({ loading: false, text: sanitizeSingaariText(res?.tip || "") })
+            )
+            .catch(() => setCodeReviewTip({ loading: false, text: "" }));
+          if (practiceMode) {
+            singaariApi
+              .generateRevisionCards({
+                bank_item_id: question.id,
+                source_type: "sql",
+                topic: question.topic || payload.topic || "SQL",
+                title: payload.title || question.prompt?.slice(0, 120) || "SQL problem",
+                outcome: "solved",
+                due_date: getLocalDateKey(),
+                reply_language: singaariReplyLang,
+              })
+              .catch(() => {});
+          }
+        } else {
+          if (!result.error) {
+            singaariAttemptsRef.current += 1;
+            emitEvent("tests_failed", { attemptsCount: singaariAttemptsRef.current });
+          }
+          if (practiceMode) {
+            singaariApi
+              .generateRevisionCards({
+                bank_item_id: question.id,
+                source_type: "sql",
+                topic: question.topic || payload.topic || "SQL",
+                title: payload.title || question.prompt?.slice(0, 120) || "SQL problem",
+                outcome: "failed",
+                due_date: getLocalDateKey(),
+                reply_language: singaariReplyLang,
+              })
+              .catch(() => {});
+          }
         }
       }
     } catch (err) {
@@ -1093,6 +1221,9 @@ export default function SqlExamWorkspace({
                     )}
                   </div>
                 )}
+
+                {/* Singaari Progressive Hint Ladder (practice mode) */}
+                {practiceMode && <HintLadderPanel bankItemId={question.id} />}
               </div>
             )}
           </div>
@@ -1404,10 +1535,47 @@ export default function SqlExamWorkspace({
                     </div>
                   )}
 
+                  {submissionSummary && localRunState?.mode === "all" && submissionSummary.passed === submissionSummary.total && (codeReviewTip.loading || codeReviewTip.text) && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 px-3.5 py-2.5 text-xs text-indigo-950">
+                      <div className="flex items-center gap-1.5 font-extrabold text-indigo-800">
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                        Singaari Code Review Tip
+                      </div>
+                      <p className="mt-1 leading-relaxed">
+                        {codeReviewTip.loading
+                          ? "Singaari is looking over your query for one small polish tip..."
+                          : codeReviewTip.text}
+                      </p>
+                    </div>
+                  )}
+
                   {localRunState?.error?.message && (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-mono text-rose-800">
-                      <div className="font-bold">PostgreSQL Error</div>
+                    <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 font-mono text-rose-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold">PostgreSQL Error</div>
+                        <button
+                          type="button"
+                          disabled={errorHelp.loading}
+                          onClick={() => handleExplainSqlError(localRunState.error.message)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 font-sans text-[11px] font-bold text-indigo-700 shadow-2xs transition-colors hover:bg-indigo-50 disabled:opacity-60"
+                        >
+                          {errorHelp.loading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          Explain my error
+                        </button>
+                      </div>
                       <div className="mt-1 whitespace-pre-wrap">{localRunState.error.message}</div>
+                      {(errorHelp.text || errorHelp.error) && (
+                        <div className="rounded-lg border border-indigo-200 bg-white px-3 py-2 font-sans text-xs text-slate-800">
+                          <div className="font-extrabold text-indigo-800">Singaari says</div>
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+                            {errorHelp.error || errorHelp.text}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1589,9 +1757,32 @@ export default function SqlExamWorkspace({
                       </Button>
                     </div>
                   ) : scratchState.error ? (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-mono text-rose-800">
-                      <div className="font-bold">PostgreSQL Error</div>
+                    <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 font-mono text-rose-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold">PostgreSQL Error</div>
+                        <button
+                          type="button"
+                          disabled={errorHelp.loading}
+                          onClick={() => handleExplainSqlError(scratchState.error.message)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 font-sans text-[11px] font-bold text-indigo-700 shadow-2xs transition-colors hover:bg-indigo-50 disabled:opacity-60"
+                        >
+                          {errorHelp.loading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          Explain my error
+                        </button>
+                      </div>
                       <div className="mt-1 whitespace-pre-wrap">{scratchState.error.message}</div>
+                      {(errorHelp.text || errorHelp.error) && (
+                        <div className="rounded-lg border border-indigo-200 bg-white px-3 py-2 font-sans text-xs text-slate-800">
+                          <div className="font-extrabold text-indigo-800">Singaari says</div>
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+                            {errorHelp.error || errorHelp.text}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -1627,8 +1818,36 @@ export default function SqlExamWorkspace({
                   ) : (
                     <>
                       {(localRunState?.error || scratchState?.error) && (
-                        <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-rose-800">
-                          {(localRunState?.error || scratchState?.error).message}
+                        <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-rose-800">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-sans text-[11px] font-bold">PostgreSQL Error</span>
+                            <button
+                              type="button"
+                              disabled={errorHelp.loading}
+                              onClick={() =>
+                                handleExplainSqlError((localRunState?.error || scratchState?.error).message)
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 font-sans text-[11px] font-bold text-indigo-700 shadow-2xs transition-colors hover:bg-indigo-50 disabled:opacity-60"
+                            >
+                              {errorHelp.loading ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-3.5 w-3.5" />
+                              )}
+                              Explain my error
+                            </button>
+                          </div>
+                          <div className="whitespace-pre-wrap">
+                            {(localRunState?.error || scratchState?.error).message}
+                          </div>
+                          {(errorHelp.text || errorHelp.error) && (
+                            <div className="rounded-lg border border-indigo-200 bg-white px-3 py-2 font-sans text-xs text-slate-800">
+                              <div className="font-extrabold text-indigo-800">Singaari says</div>
+                              <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+                                {errorHelp.error || errorHelp.text}
+                              </p>
+                            </div>
+                          )}
                         </div>
                       )}
                       {(localRunState?.messages || scratchState?.messages || []).map((m, i) => (

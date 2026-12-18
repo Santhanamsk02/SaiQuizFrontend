@@ -16,13 +16,15 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
-import { studentApi } from "../../services/api";
+import { studentApi, singaariApi } from "../../services/api";
 import PortalLayout from "../../components/layout/PortalLayout";
 import ObjectiveQuestionRenderer, {
   objectiveTypeLabel,
 } from "../../components/student/ObjectiveQuestionRenderer";
 import { Badge, Button, Card, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
+import { getLocalDateKey } from "../../singaari/storage";
+import { useSingaari } from "../../singaari/SingaariContext";
 
 const PAGE_SIZE = 25;
 
@@ -122,6 +124,7 @@ function StatusControlButtons({ question, updating, onStatusChange }) {
 
 export default function StudentMcqPracticePage() {
   const { addToast } = useToast();
+  const { state: singaariState, emitEvent } = useSingaari();
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
@@ -325,6 +328,7 @@ export default function StudentMcqPracticePage() {
         .catch(() => {});
 
       if (res.is_correct) {
+        emitEvent("mcq_completed", { isCorrect: true });
         addToast(
           res.status === "revisit"
             ? "Correct answer! Kept in Revisit list."
@@ -332,6 +336,18 @@ export default function StudentMcqPracticePage() {
           "success"
         );
       } else {
+        emitEvent("mcq_completed", { isCorrect: false });
+        singaariApi
+          .generateRevisionCards({
+            bank_item_id: question.id,
+            source_type: "mcq",
+            topic: question.topic || question.subject || "MCQ",
+            title: String(question.prompt || "MCQ Question").slice(0, 120),
+            outcome: "wrong_mcq",
+            due_date: getLocalDateKey(),
+            reply_language: singaariState?.settings?.tanglish_enabled ? "ta" : "en",
+          })
+          .catch(() => {});
         addToast("Incorrect answer — review the correct key shown below.", "warning");
       }
     } catch (err) {

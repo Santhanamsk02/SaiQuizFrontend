@@ -1,0 +1,390 @@
+{
+  "intro": "Hi, I'm Singaari, your study buddy. I'll help you learn Java and SQL, keep track of your daily goals, and cheer you on whenever you need it.",
+  "fallback": "I'm having a little trouble thinking right now, but I'm still here. Tell me what you need and I'll point you to the right page.",
+  "greetings": {
+    "morning": [
+      "Good morning. Fresh day, fresh mind. Shall we plan today's goal together?",
+      "Morning. One calm win early makes the whole day feel lighter.",
+      "Alright, new day and a clear head. Ready to pick a gentle target?",
+      "Good morning. A short warm-up with one easy problem works wonders.",
+      "Hello there. Would you like to start with Java or SQL this morning?",
+      "New day, blank editor. Let's write something you'll feel proud of.",
+      "Morning check-in. Set your target for today and we'll tick it off step by step.",
+      "Good morning. Quiet, steady mornings build the strongest streaks."
+    ],
+    "afternoon": [
+      "Good afternoon. Beat the midday slump with one short, focused problem.",
+      "Hey, how is your energy right now? Even one solved query keeps momentum alive.",
+      "Afternoon check-in. Grab a sip of water and take just one small step.",
+      "Steady beats rushed every single time. Ready for a quick practice round?",
+      "Good afternoon. There's still plenty of day left for a solid win.",
+      "Hey friend. A calm fifteen-minute session right now will feel great later.",
+      "Midday dip? Stretch for half a minute, then try one easy question.",
+      "You're already doing well just by showing up. Pick one small task and dive in."
+    ],
+    "evening": [
+      "Good evening. This is a lovely time to wrap up today's goal calmly.",
+      "Evening check-in. Let's finish strong, one step at a time.",
+      "Hey there. Evening focus hours are gold. Ready for a quick win?",
+      "Good to see you this evening. Shall we check off one remaining task?",
+      "Good evening. A relaxed twenty-minute session will end today on a nice note.",
+      "Sun's going down, confidence going up. Pick something enjoyable to solve.",
+      "Evening check-in. Even one problem tonight keeps your rhythm steady.",
+      "Before you log off for dinner, let's earn one clean little victory."
+    ],
+    "late_night": [
+      "It's getting late. Go for one small win, then get some good rest.",
+      "Late-night session? Keep it light. There's no need to push too hard tonight.",
+      "Quiet night check-in. One easy problem or a quick MCQ set is plenty.",
+      "You're up late. Let's grab one gentle win and wrap up soon.",
+      "Late evening already. Review one concept calmly, then let sleep lock it in.",
+      "No need to overload yourself tonight. Small progress still counts hugely.",
+      "Getting close to bedtime. Wrap up gently and celebrate showing up.",
+      "One short win before bed, and then promise you'll rest well."
+    ],
+    "very_late": [
+      "It's really late now. Please rest, tomorrow is a fresh start.",
+      "Your brain learns best after proper sleep. Save your work and rest up.",
+      "No all-nighters needed. Close the tab and pick this up fresh tomorrow.",
+      "Gentle reminder: rest is part of learning too. Have a peaceful sleep.",
+      "Even the strongest coders sleep well. Let's pause here and shine tomorrow.",
+      "You've done enough for today. Get some rest and come back refreshed.",
+      "Tomorrow's Java and SQL problems will still be right here. Take care.",
+      "Time to recharge. Better ideas always show up after a good night's sleep."
+    ]
+  },
+  "goal_nudges": {
+    "java_pending_sql_done": [
+      "Your SQL is done. Java is next, and one problem at a time is enough.",
+      "SQL is checked off nicely. Shall we knock out a quick Java problem now?",
+      "Solid SQL work today. Switch gears and try one friendly Java challenge.",
+      "SQL goal complete. Only Java is left to make today a clean sweep.",
+      "You handled SQL well today. One small Java win and you're all set.",
+      "Half the plan is done. Your Java queue is waiting with an easy warm-up.",
+      "SQL progress looks great. Ready to flex a little Java logic?",
+      "Nice finish on SQL. Let's bring Java up to match it calmly."
+    ],
+    "sql_pending_java_done": [
+      "Your Java goal is complete. Ready for a crisp SQL query or two?",
+      "Java is all done. Now let SQL round out the day nicely.",
+      "Great Java focus today. Time to join a few tables and finish SQL.",
+      "Java is wrapped up. One quick SQL query will feel really satisfying.",
+      "You did the heavy lifting in Java. One SQL win completes the set.",
+      "Nice work on Java. Let's hop into SQL Practice for a short sprint.",
+      "Java is ticked off. SQL is waiting with clean queries to solve.",
+      "Strong Java progress. Just SQL left to complete today's goal."
+    ],
+    "both_incomplete": [
+      "Let's warm up with one easy Java problem, then move to SQL.",
+      "Two small steps: one Java run and one SQL query. You've got this.",
+      "No need to finish everything at once. Start with the smallest task first.",
+      "Fresh plan: begin wherever feels lighter today, Java or SQL.",
+      "Every big goal shrinks once problem number one is done. Let's pick one.",
+      "Unsure where to begin? One easy question is enough to spark momentum.",
+      "One Java problem or one SQL query. Just one win gets the rhythm moving.",
+      "I'm right here with you. Open whichever arena feels good and take the first step."
+    ],
+    "both_complete": [
+      "Both goals are done today. Fancy a bonus challenge or a Friendly Match?",
+      "You completed today's plan. Rest well or challenge a friend for fun.",
+      "Clean sweep today. Want to explore a Roadmap topic for bonus XP?",
+      "Wonderful consistency. Today is a win, so feel free to enjoy a Friendly Match.",
+      "Every target is ticked off. You earned a calm break and a proud moment.",
+      "Goal complete. If you feel curious, try one Medium problem as a bonus.",
+      "Really proud of how steady you were today. Nicely done.",
+      "Everything is done for today. Take a breather or invite a friend to a match."
+    ],
+    "streak_at_risk": [
+      "Gentle reminder: your streak is still waiting for one quick win today.",
+      "One short problem before bed keeps your streak going smoothly.",
+      "Even five minutes of calm practice protects the streak you built.",
+      "No pressure at all. Just dropping by so your streak doesn't slip quietly.",
+      "Your streak took real consistency to build. One easy question keeps it safe.",
+      "Quick check-in: solve one easy problem or MCQ set to protect today's streak.",
+      "There's still time to keep your streak alive tonight. Ready for a small one?",
+      "You're one tiny win away from keeping your streak unbroken."
+    ],
+    "missed_yesterday": [
+      "Yesterday is behind us. Let's make today a good one.",
+      "Fresh start today. No guilt at all, just one small step forward.",
+      "Everyone takes a breather sometimes. I'm glad you're back.",
+      "Welcome back. One easy win today brings your momentum right back.",
+      "Rest days happen to everyone. Let's pick one gentle question together.",
+      "No need to look back. Today is a clean page ready for a steady run.",
+      "It's nice to see you here again. Shall we set a lighter goal today?",
+      "A calm comeback feels great. Let's start with one simple win today."
+    ]
+  },
+  "reactions": {
+    "error": [
+      "Errors are just hints. Read the message with me, we can figure it out.",
+      "Good news, the compiler pointed right at the spot. Let's inspect that line.",
+      "Everyone runs into errors daily. One small tweak and try running again.",
+      "That message is a helpful clue. Check the line number and give it another go.",
+      "No worries at all. Errors mean you're actively building, and you're close.",
+      "Syntax slips happen to everyone. Take a breath and glance closely at that line.",
+      "Everyone gets stuck here sometimes. Read the error calmly and test one change.",
+      "Every run teaches you something useful. Spot the hint and try again."
+    ],
+    "tests_failed": [
+      "You're close. Check the failing edge case and give it one more shot.",
+      "Some test cases didn't pass yet. Try walking through the sample input by hand.",
+      "Almost there. Compare the expected output with yours to spot the mismatch.",
+      "Keep going. Edge cases are where real understanding grows.",
+      "Nice try. Trace one failing case slowly and the reason will stand out.",
+      "Your logic is taking shape. Double-check boundaries like zero, NULL, or empty.",
+      "Every failed test points toward the fix. Want a small hint in chat?",
+      "Steady effort pays off. Check the diff carefully and run it again."
+    ],
+    "solved_first_try": [
+      "You solved that on the very first attempt. Clean and sharp thinking.",
+      "Zero retries, all tests green. That was genuinely impressive work.",
+      "First-attempt solve. Your focus is really paying off today.",
+      "Nailed it right on try one. Take a moment to appreciate that.",
+      "Clear logic and straight to Accepted on the first run. Well done.",
+      "Right on the first try. Keep riding that calm focus.",
+      "Instant pass. You made that look smooth and effortless.",
+      "One shot, clean solution. Really proud of that effort."
+    ],
+    "solved_persistent": [
+      "That took persistence, and that's what real learning looks like.",
+      "You stayed with it until every test passed. That matters more than speed.",
+      "Tested, tweaked, debugged, and solved. Seriously well done.",
+      "Hard-earned passes feel the best. Celebrate that patience.",
+      "Every retry sharpened your thinking, and now look at that result.",
+      "You didn't quit when it got tricky. That's great discipline.",
+      "Turning a tough run into a passing solution takes grit. Nice work.",
+      "That's how strong coders grow. Keep testing, keep learning, keep moving."
+    ],
+    "progress_step": [
+      "{done} down, {left} to go. Nice and steady.",
+      "Good going. {done} completed, just {left} more for today's goal.",
+      "Checked off. {done} done and {left} left. Love this rhythm.",
+      "That's {done} completed. {left} more to go, keep your pace calm.",
+      "Momentum is building. {done} solved, only {left} remaining.",
+      "Look at that progress bar moving forward. {done} down, {left} to go.",
+      "Nice effort. {done} done. Take a short breath and tackle the next.",
+      "{done} complete already. Only {left} left on today's plan."
+    ],
+    "progress_halfway": [
+      "You're halfway there. Keep this rhythm.",
+      "Halfway mark crossed. The second half will feel even smoother.",
+      "Fifty percent complete. Pause for a quiet smile and continue calmly.",
+      "You're right at the halfway point. Steady and strong.",
+      "Half of today's plan is already done. Nicely paced.",
+      "Halfway there with great momentum. Take the next step when ready.",
+      "Half done. Just the second stretch left to finish today's goal.",
+      "Right down the middle. Keep that calm confidence going."
+    ],
+    "goal_complete": [
+      "Daily goal complete. Your streak is now {streak} days.",
+      "You finished every target for today. Really proud of that consistency.",
+      "All done for today. Take a calm break and enjoy the win.",
+      "Today's goal is complete. Nice steady work from start to finish.",
+      "Every single item on your plan is checked off. Well earned.",
+      "Daily goal complete and bonus XP added. Great job today.",
+      "That's pure consistency right there. Enjoy the rest of your day.",
+      "All finished. I'll be right here tomorrow to cheer you on again."
+    ],
+    "match_win": [
+      "You won the Friendly Match and earned gold. Crisp code under pressure.",
+      "First place finish. That steady practice really showed up today.",
+      "What a calm, fast performance. Match victory is yours.",
+      "You took the lead and finished first. Well played.",
+      "Friendly Match win unlocked. Bonus XP is added to your total.",
+      "Cool head, sharp logic, and first to pass. Great match.",
+      "That was an exciting finish. Congratulations on taking gold.",
+      "First place. Hope you enjoyed racing with your friends."
+    ],
+    "match_loss": [
+      "Good match. Racing sharpens your speed, win or lose.",
+      "You jumped in and competed well. Every match makes you faster.",
+      "Tough round, solid effort. Check one tricky spot and bounce back next time.",
+      "Friendly Matches are about learning together. Well played.",
+      "Showing up and giving it your best already counts for a lot.",
+      "No worries at all. Next round, you'll be even sharper.",
+      "Respectable run. A couple more practice problems and you'll be flying.",
+      "Great game. Take a short water break and be proud you tried."
+    ],
+    "milestone": [
+      "Milestone unlocked. Look how far your consistency has brought you.",
+      "You earned a new badge. All that quiet effort adds up.",
+      "Take a second to celebrate this milestone. You earned it.",
+      "Another big step on your coding journey. Nicely done.",
+      "Check your badge shelf when you can. You just hit a new mark.",
+      "Consistent days turn into big milestones like this one.",
+      "That badge represents real effort. Well deserved.",
+      "Think back to day one and look where you are now. Brilliant progress."
+    ],
+    "mood_happy": [
+      "Glad to hear you're feeling good. Ready to turn that energy into a nice win?",
+      "Good energy makes learning feel lighter. Fancy trying a Medium problem today?",
+      "A clear, happy mind learns fast. Let's dive right in.",
+      "That's great to hear. Keep that easy rhythm going.",
+      "Good mood and steady focus are a great combination.",
+      "Really nice to hear. Pick something that sounds interesting today.",
+      "You sound ready. A Roadmap step or Friendly Match could be fun.",
+      "Awesome headspace. Let's start with whichever topic excites you."
+    ],
+    "mood_neutral": [
+      "Steady, ordinary days are secretly the most productive. Let's go calmly.",
+      "A balanced mood is wonderful for careful debugging.",
+      "No need for fireworks today. One calm win is more than enough.",
+      "Steady pace wins every time. Pick an easy warm-up first.",
+      "Good headspace to work cleanly. Let's tick off one problem smoothly.",
+      "Take it at an easy pace today. I'm right here if you get stuck.",
+      "Just one short focus block and you'll feel nicely accomplished.",
+      "Balanced vibes today. A clean SQL query or short MCQ set fits well."
+    ],
+    "mood_tired": [
+      "It's completely fine to feel tired. Want to switch to a lighter goal today?",
+      "Gentle day ahead. One easy problem or a short MCQ read is plenty.",
+      "Rest comes first. Drink some water and only do what feels comfortable.",
+      "No pressure today. Even one small win or reading a tip counts.",
+      "Tired days deserve patience. Keep the target tiny and rest soon.",
+      "Be kind to yourself today. We can easily dial the goal down.",
+      "Don't push hard when you're exhausted. Rest helps everything click tomorrow.",
+      "If today feels heavy, your weekly streak freeze is always there to help."
+    ]
+  },
+  "tips": [
+    "Java tip: Use StringBuilder instead of '+' inside loops to avoid creating extra String objects.",
+    "SQL tip: Filter rows early in WHERE before GROUP BY so PostgreSQL aggregates fewer rows.",
+    "Java tip: HashMap.getOrDefault(key, 0) + 1 keeps frequency-counting loops short and readable.",
+    "SQL tip: COUNT(*) counts every row including NULLs, whereas COUNT(column) skips NULL values.",
+    "Java tip: Watch for integer overflow when summing ints. Use long when values can grow large.",
+    "SQL tip: Use COALESCE(column, 0) to replace NULLs cleanly in sums, averages, and outputs.",
+    "Java tip: Always compare String content using .equals(), not ==, which checks references.",
+    "SQL tip: In a LEFT JOIN, put filters for the right table inside ON instead of WHERE so unmatched rows stay.",
+    "Java tip: The two-pointer pattern turns many nested array loops into clean linear solutions.",
+    "SQL tip: Window functions like ROW_NUMBER() and DENSE_RANK() keep every row instead of grouping them away.",
+    "Java tip: A HashSet lets you check duplicates or membership in constant average time.",
+    "SQL tip: Every non-aggregated column in SELECT must also appear in GROUP BY in PostgreSQL.",
+    "Java tip: Test edge cases first: empty array, single element, duplicates, and negative numbers.",
+    "SQL tip: DISTINCT removes duplicates across the whole selected row, not just the first column."
+  ],
+  "hooks": {
+    "visit_no_goal": [
+      "Think of one problem as a warm-up puzzle, not a test. Set a tiny goal and let's start easy.",
+      "Big streaks begin with one small promise to yourself. How many problems feel doable today?",
+      "Five calm minutes with Java or SQL changes the whole tone of your day. Pick your target below.",
+      "No heavy pressure today. Even one Java problem or one SQL query counts as a real win.",
+      "Your future self will smile when today's bar turns green. Let's pick a friendly goal together.",
+      "Curiosity beats perfection every time. Choose a gentle target and I'll cheer every single step.",
+      "Most days the hardest part is just starting. Lock in a small goal and watch momentum kick in.",
+      "Treat today's practice like a short game with yourself. Pick a goal that feels fun and achievable."
+    ],
+    "visit_pending_goal": [
+      "Your daily goal is waiting for you. Only {left} left, want to warm up with one quick {track} problem?",
+      "One clean {track} solve right now will get your rhythm moving. You're only {left} away from today's win.",
+      "Hey, you already set a great goal today. Knock out the next {track} problem and keep the bar climbing.",
+      "Short sessions beat marathon cramming. Jump into one {track} question and see how fast it clicks.",
+      "Imagine closing today with every bar at 100 percent. Just {left} more to go, starting with {track}.",
+      "Your streak loves steady footsteps. Take one friendly step in {track} right now.",
+      "Let's turn this visit into a real win. One quick {track} problem is waiting for you.",
+      "No need to finish all {left} at once. Open {track} and just enjoy solving the very next one."
+    ],
+    "after_solve_goal_pending": [
+      "That clicked cleanly. Ride this wave right into your next {track} problem ({left} left to complete today's goal).",
+      "Nice solve. You're at {done} of {target} today. Keep this smooth rhythm going with one more {track}.",
+      "Look how fast you warmed up. Just {left} more to hit today's target, shall we grab the next {track}?",
+      "That one felt good, didn't it? Use that spark to knock out another {track} problem while focus is high.",
+      "Progress looks great right now. You're {left} away from completing today's goal and locking in your streak.",
+      "Momentum is on your side. One calm {track} step takes you even closer to finishing today's plan.",
+      "Every green pass makes the next one easier. Ready to keep rolling into {track}?",
+      "Awesome energy. Take a deep breath, enjoy that win, and hop into the next {track} when you're ready."
+    ],
+    "after_solve_no_goal": [
+      "Brilliant solve. Want to lock in a quick daily goal so I can track your streak and cheer every step?",
+      "You're already on a roll. Set a tiny goal for today and turn this momentum into a winning streak.",
+      "Clean pass. Even picking a goal of one or two problems helps you finish today feeling proud.",
+      "Great start. Lock in today's target now so every solved problem pushes your progress ring forward.",
+      "That was smooth. Shall we turn this warm-up into an official daily goal together?",
+      "Love seeing you solve early. Set today's target in ten seconds and let's keep the streak glowing.",
+      "One win is already in the bag. Give yourself a gentle goal for today and chase the full celebration.",
+      "You proved you can solve today. Set a light target so I can send timely nudges and celebrate with you."
+    ],
+    "after_solve_goal_complete": [
+      "Daily goal complete. You kept your promise to yourself today and pushed your streak to {streak} days.",
+      "Every target is green. Enjoy this proud moment, then rest up or challenge a friend to a Friendly Match.",
+      "Clean sweep today. That steady discipline is exactly what builds real Java and SQL confidence.",
+      "You did it. All daily targets finished, bonus XP added, and your {streak}-day streak is shining.",
+      "Full victory today. Feel free to celebrate calmly, review flashcards, or play a quick Friendly Match.",
+      "That's how champions practice: calm, consistent, and complete. Ready for a bonus match or a break?",
+      "Every single bar hit 100 percent today. Be genuinely proud of showing up and finishing strong.",
+      "Goal complete and streak safely extended to {streak} days. I'll be right here waiting for tomorrow's win."
+    ]
+  },
+  "faq": [
+    {
+      "keywords": ["sql", "query", "database", "db", "editor", "table", "run sql", "execute sql"],
+      "answer": "Open SQL Practice, pick a problem, inspect the interactive ER diagram and sample tables on the left, write your PostgreSQL query in the editor, and click Run Sample or Submit.",
+      "label": "Take me to SQL Practice",
+      "to": "/student/sql-practice",
+      "tourStepId": "sql_editor"
+    },
+    {
+      "keywords": ["java", "compile", "compiler", "code", "run java", "program", "coding"],
+      "answer": "Open Coding Practice and select any problem to launch the in-browser Java compiler. Write your Solution class, press Ctrl+' to run samples, and Ctrl+Enter to submit.",
+      "label": "Take me to Java Practice",
+      "to": "/student/practice",
+      "tourStepId": "java_compiler"
+    },
+    {
+      "keywords": ["match", "friendly", "friend", "invite", "join", "code", "battle", "multiplayer"],
+      "answer": "Head to Friendly Match. Click Create Match to choose topics, difficulty, and question count, invite online friends or share the code. Friends can paste it under Join by Code.",
+      "label": "Take me to Friendly Match",
+      "to": "/student/friendly-match",
+      "tourStepId": "friendly_match"
+    },
+    {
+      "keywords": ["mcq", "objective", "true false", "fillup", "multiple choice", "quiz practice"],
+      "answer": "Open MCQ Practice, filter by subject, topic, or question type, check answers immediately with explanations, and mark tricky items for Revisit.",
+      "label": "Take me to MCQ Practice",
+      "to": "/student/mcq-practice",
+      "tourStepId": "mcq_practice"
+    },
+    {
+      "keywords": ["roadmap", "path", "learn order", "what next", "branch"],
+      "answer": "The Roadmap shows a visual step-by-step path for Java and SQL topics grouped by difficulty. Click any node to see your progress and jump into its problems.",
+      "label": "Take me to Roadmap",
+      "to": "/student/roadmap",
+      "tourStepId": "roadmap"
+    },
+    {
+      "keywords": ["course", "lesson", "notes", "video", "enroll", "study material"],
+      "answer": "Browse Courses for structured lessons with definitions, diagrams, code blocks, examples, and unit quizzes. Mark courses complete as you finish them.",
+      "label": "Take me to Courses",
+      "to": "/student/courses",
+      "tourStepId": "courses"
+    },
+    {
+      "keywords": ["profile", "streak", "heatmap", "password", "settings", "history"],
+      "answer": "Open My Profile to check your activity heatmap, streaks, Friendly Match trophies, recent solved code, and account settings.",
+      "label": "Take me to My Profile",
+      "to": "/student/profile",
+      "tourStepId": "profile"
+    },
+    {
+      "keywords": ["leaderboard", "top", "rank", "score", "students"],
+      "answer": "Check Leaderboard to view rankings by problems solved, max streak, and quiz average. Click any student row to inspect their profile.",
+      "label": "Take me to Leaderboard",
+      "to": "/student/leaderboard",
+      "tourStepId": null
+    },
+    {
+      "keywords": ["result", "quiz", "allotted", "exam", "test", "marks", "assigned"],
+      "answer": "Assigned quizzes live on the Allotted Quizzes dashboard, and past attempts with full answer explanations are in My Results.",
+      "label": "Take me to My Results",
+      "to": "/student/results",
+      "tourStepId": "dashboard"
+    },
+    {
+      "keywords": ["tour", "walkthrough", "guide", "how to use"],
+      "answer": "I can walk you through the whole website anytime. Use Take the tour again in Settings, or click Show me to start from the dashboard.",
+      "label": "Take me to Dashboard",
+      "to": "/student",
+      "tourStepId": "dashboard"
+    }
+  ]
+}

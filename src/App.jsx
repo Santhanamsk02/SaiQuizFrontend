@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ToastProvider } from "./components/ui/ToastContext";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
 import { Spinner } from "./components/ui/Common";
+import { SingaariProvider } from "./singaari/SingaariContext";
+import SingaariWidget from "./singaari/SingaariWidget";
 
 import LoginPage from "./pages/LoginPage";
 import AdminOverviewPage from "./pages/admin/AdminOverviewPage";
@@ -30,6 +32,7 @@ import StudentFriendlyMatchHubPage from "./pages/student/StudentFriendlyMatchHub
 import StudentFriendlyMatchRoomPage from "./pages/student/StudentFriendlyMatchRoomPage";
 import StudentLeaderboardPage from "./pages/student/StudentLeaderboardPage";
 import StudentProfilePage from "./pages/student/StudentProfilePage";
+import StudentSingaariPage from "./pages/student/StudentSingaariPage";
 import StudentExamPage from "./pages/student/StudentExamPage";
 import StudentResultPage from "./pages/student/StudentResultPage";
 
@@ -70,6 +73,7 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <BrowserRouter>
+          <SingaariProvider>
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />
@@ -326,6 +330,14 @@ export default function App() {
               }
             />
             <Route
+              path="/student/singaari"
+              element={
+                <ProtectedRoute role="student">
+                  <StudentSingaariPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/student/result/:attemptId"
               element={
                 <ProtectedRoute role="student">
@@ -336,6 +348,8 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <SingaariWidget />
+          </SingaariProvider>
         </BrowserRouter>
       </ToastProvider>
     </AuthProvider>

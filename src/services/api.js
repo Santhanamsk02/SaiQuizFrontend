@@ -569,3 +569,139 @@ export const friendlyMatchApi = {
     return `${baseWs}/api/student/friendly-matches/${matchId}/ws?token=${encodeURIComponent(token)}`;
   },
 };
+
+export const singaariApi = {
+  getState: (dateKey, tzOffset) =>
+    request(`/api/student/singaari/state?date_key=${encodeURIComponent(dateKey)}&tz_offset=${encodeURIComponent(tzOffset)}`),
+  setGoals: (payload, tzOffset) =>
+    request(`/api/student/singaari/goals?tz_offset=${encodeURIComponent(tzOffset)}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  resetGoals: (dateKey, tzOffset) =>
+    request(`/api/student/singaari/goals/reset?tz_offset=${encodeURIComponent(tzOffset)}`, {
+      method: "POST",
+      body: JSON.stringify({ date_key: dateKey }),
+    }),
+  setMood: (dateKey, mood, tzOffset) =>
+    request(`/api/student/singaari/mood?tz_offset=${encodeURIComponent(tzOffset)}`, {
+      method: "POST",
+      body: JSON.stringify({ date_key: dateKey, mood }),
+    }),
+  updateSettings: (payload) =>
+    request("/api/student/singaari/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  useStreakFreeze: (dateKey, tzOffset) =>
+    request(`/api/student/singaari/streak-freeze?tz_offset=${encodeURIComponent(tzOffset)}`, {
+      method: "POST",
+      body: JSON.stringify({ date_key: dateKey }),
+    }),
+  recordEvent: (payload) =>
+    request("/api/student/singaari/event", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  clearChatHistory: () =>
+    request("/api/student/singaari/chat/history", {
+      method: "DELETE",
+    }),
+  getWeeklySummaryMessage: (dateKey, tzOffset, language = "en") =>
+    request(
+      `/api/student/singaari/weekly-summary/message?date_key=${encodeURIComponent(dateKey)}&tz_offset=${encodeURIComponent(tzOffset)}&language=${encodeURIComponent(language)}`
+    ),
+  adminGetLlmStatus: () => request("/api/admin/singaari/llm-status"),
+  // Part 7: Everyday titled chat sessions
+  listSessions: () => request("/api/student/singaari/sessions"),
+  createSession: (payload) =>
+    request("/api/student/singaari/sessions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getSession: (sessionId) => request(`/api/student/singaari/sessions/${sessionId}`),
+  renameSession: (sessionId, title) =>
+    request(`/api/student/singaari/sessions/${sessionId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    }),
+  deleteSession: (sessionId) =>
+    request(`/api/student/singaari/sessions/${sessionId}`, {
+      method: "DELETE",
+    }),
+  // Learning support
+  explainError: (payload) =>
+    request("/api/student/singaari/explain-error", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  codeReview: (payload) =>
+    request("/api/student/singaari/code-review", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  explainSimply: (payload) =>
+    request("/api/student/singaari/explain-simply", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getHints: (bankItemId) => request(`/api/student/singaari/hints/${bankItemId}`),
+  unlockHint: (bankItemId, replyLanguage = "en") =>
+    request(`/api/student/singaari/hints/${bankItemId}/unlock`, {
+      method: "POST",
+      body: JSON.stringify({ reply_language: replyLanguage }),
+    }),
+  revealSolution: (bankItemId) =>
+    request(`/api/student/singaari/hints/${bankItemId}/reveal-solution`, {
+      method: "POST",
+    }),
+  // Revision cards & spaced repetition
+  listRevisionCards: (dateKey) =>
+    request(`/api/student/singaari/revision-cards?date_key=${encodeURIComponent(dateKey)}`),
+  generateRevisionCards: (payload) =>
+    request("/api/student/singaari/revision-cards/generate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  reviewRevisionCard: (queueId, remembered, todayDate) =>
+    request(`/api/student/singaari/revision-cards/${queueId}/review`, {
+      method: "POST",
+      body: JSON.stringify({ remembered, today_date: todayDate }),
+    }),
+  // Social: Match recap
+  getMatchRecap: (matchId, replyLanguage = "en") =>
+    request(`/api/student/singaari/match-recap/${matchId}?reply_language=${encodeURIComponent(replyLanguage)}`),
+  // Wardrobe, study plans, reflections, feedback, custom milestones
+  getWardrobe: () => request("/api/student/singaari/wardrobe"),
+  listStudyPlans: () => request("/api/student/singaari/study-plans"),
+  createStudyPlan: (payload) =>
+    request("/api/student/singaari/study-plans", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteStudyPlan: (id) =>
+    request(`/api/student/singaari/study-plans/${id}`, {
+      method: "DELETE",
+    }),
+  listReflections: () => request("/api/student/singaari/reflections"),
+  addReflection: (payload) =>
+    request("/api/student/singaari/reflections", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  submitFeedback: (payload) =>
+    request("/api/student/singaari/feedback", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  listMilestones: () => request("/api/student/singaari/milestones"),
+  createMilestone: (payload) =>
+    request("/api/student/singaari/milestones", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteMilestone: (id) =>
+    request(`/api/student/singaari/milestones/${id}`, {
+      method: "DELETE",
+    }),
+};

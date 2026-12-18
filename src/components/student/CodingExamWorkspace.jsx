@@ -20,6 +20,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   Square,
   Terminal,
   Type,
@@ -37,6 +38,11 @@ import {
 } from "../admin/CodingQuestionEditor";
 import { Badge, Button, Modal } from "../ui/Common";
 import ConfettiBurst from "../ui/ConfettiBurst";
+import { singaariApi } from "../../services/api";
+import HintLadderPanel from "../../singaari/HintLadderPanel";
+import { sanitizeSingaariText } from "../../singaari/sanitizer";
+import { getLocalDateKey } from "../../singaari/storage";
+import { useSingaari } from "../../singaari/SingaariContext";
 
 function defineLightMonacoTheme(monaco) {
   if (!monaco?.editor) return;
@@ -111,6 +117,11 @@ export default function CodingExamWorkspace({
 
   const code = typeof answer?.code === "string" ? answer.code : starterCode;
   const { runtime, isReady, isBusy, retryInit, stopExecution } = useCheerpJ();
+  const { state: singaariState, setEditorTyping, setEditorSnapshot, emitEvent } = useSingaari();
+  const singaariAttemptsRef = useRef(0);
+  const singaariReplyLang = singaariState?.settings?.tanglish_enabled ? "ta" : "en";
+  const [errorHelp, setErrorHelp] = useState({ loading: false, text: "", error: "" });
+  const [codeReviewTip, setCodeReviewTip] = useState({ loading: false, text: "" });
 
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
@@ -159,6 +170,12 @@ export default function CodingExamWorkspace({
   }, [runningMode]);
 
   useEffect(() => () => onExecStateRef.current?.(false), []);
+
+  useEffect(() => {
+    setErrorHelp({ loading: false, text: "", error: "" });
+    setCodeReviewTip({ loading: false, text: "" });
+    singaariAttemptsRef.current = 0;
+  }, [question.id]);
 
   // Pre-compute missing hidden testcase expected outputs IMMEDIATELY when JVM is ready
   // so Submit only compiles & runs student code (custom inputs still compute live against reference).
@@ -270,6 +287,22 @@ export default function CodingExamWorkspace({
 
   const handleCodeEdit = (nextVal) => {
     const updatedCode = nextVal ?? "";
+    setEditorTyping(true);
+    const sigSummary = methodDef?.methodName
+      ? `public ${methodDef.returnType || "void"} ${methodDef.methodName}(${(methodDef.params || [])
+          .map((p) => `${p.type || ""} ${p.name || ""}`.trim())
+          .join(", ")})`
+      : "";
+    setEditorSnapshot({
+      code: updatedCode,
+      language: "java",
+      lastError: localRunState?.errorMessage || localRunState?.compileResult?.diagnostics?.[0]?.message || "",
+      problemTitle: payload.title || question.prompt || "Java Problem",
+      problemStatement: payload.description || question.prompt || "",
+      problemTopic: question.topic || payload.topic || "",
+      problemType: "java",
+      schemaSummary: sigSummary,
+    });
     const sameAsEvaluated = answer?.evaluated_code === updatedCode;
     onAnswerChange({
       code: updatedCode,
@@ -280,6 +313,35 @@ export default function CodingExamWorkspace({
       evaluated_code: sameAsEvaluated ? answer?.evaluated_code : null,
     });
   };
+
+  useEffect(() => {
+    const sigSummary = methodDef?.methodName
+      ? `public ${methodDef.returnType || "void"} ${methodDef.methodName}(${(methodDef.params || [])
+          .map((p) => `${p.type || ""} ${p.name || ""}`.trim())
+          .join(", ")})`
+      : "";
+    setEditorSnapshot({
+      code,
+      language: "java",
+      lastError: localRunState?.errorMessage || localRunState?.compileResult?.diagnostics?.[0]?.message || "",
+      problemTitle: payload.title || question.prompt || "Java Problem",
+      problemStatement: payload.description || question.prompt || "",
+      problemTopic: question.topic || payload.topic || "",
+      problemType: "java",
+      schemaSummary: sigSummary,
+    });
+    return () => setEditorSnapshot(null);
+  }, [
+    code,
+    localRunState,
+    methodDef,
+    payload.title,
+    payload.description,
+    payload.topic,
+    question.prompt,
+    question.topic,
+    setEditorSnapshot,
+  ]);
 
   const handleReset = () => {
     setLocalRunState(null);
@@ -338,6 +400,11 @@ export default function CodingExamWorkspace({
 
       if (result.compileResult && !result.compileResult.success) {
         setConsoleTab("output");
+        singaariAttemptsRef.current += 1;
+        emitEvent("java_run_error", { attemptsCount: singaariAttemptsRef.current });
+      } else if (mode === "sample" && result.totalCount > 0 && result.passedCount < result.totalCount) {
+        singaariAttemptsRef.current += 1;
+        emitEvent("tests_failed", { attemptsCount: singaariAttemptsRef.current });
       }
 
       if (mode === "all") {
@@ -389,6 +456,51 @@ export default function CodingExamWorkspace({
         });
         if (allPassed) {
           setConfettiActive(true);
+          singaariAttemptsRef.current += 1;
+          emitEvent("java_solved", { attemptsCount: singaariAttemptsRef.current });
+          setCodeReviewTip({ loading: true, text: "" });
+          singaariApi
+            .codeReview({
+              code,
+              language: "java",
+              reply_language: singaariReplyLang,
+              problem_title: payload.title || question.prompt?.slice(0, 80) || "Java problem",
+            })
+            .then((res) =>
+              setCodeReviewTip({ loading: false, text: sanitizeSingaariText(res?.tip || "") })
+            )
+            .catch(() => setCodeReviewTip({ loading: false, text: "" }));
+          if (practiceMode) {
+            singaariApi
+              .generateRevisionCards({
+                bank_item_id: question.id,
+                source_type: "java",
+                topic: question.topic || payload.topic || "Java",
+                title: payload.title || question.prompt?.slice(0, 120) || "Java problem",
+                outcome: "solved",
+                due_date: getLocalDateKey(),
+                reply_language: singaariReplyLang,
+              })
+              .catch(() => {});
+          }
+        } else {
+          if (result.compileResult?.success !== false) {
+            singaariAttemptsRef.current += 1;
+            emitEvent("tests_failed", { attemptsCount: singaariAttemptsRef.current });
+          }
+          if (practiceMode) {
+            singaariApi
+              .generateRevisionCards({
+                bank_item_id: question.id,
+                source_type: "java",
+                topic: question.topic || payload.topic || "Java",
+                title: payload.title || question.prompt?.slice(0, 120) || "Java problem",
+                outcome: "failed",
+                due_date: getLocalDateKey(),
+                reply_language: singaariReplyLang,
+              })
+              .catch(() => {});
+          }
         }
       }
     } catch (err) {
@@ -889,6 +1001,9 @@ export default function CodingExamWorkspace({
                   )}
                 </div>
               )}
+
+              {/* Singaari Progressive Hint Ladder (practice mode) */}
+              {practiceMode && <HintLadderPanel bankItemId={question.id} />}
             </div>
 
             <div className="flex shrink-0 items-center justify-between rounded-b-2xl border-t border-sky-100 bg-sky-50/50 px-4 py-2 text-[11px] text-slate-500">
@@ -1279,6 +1394,21 @@ export default function CodingExamWorkspace({
                     </div>
                   </div>
 
+                  {/* Code Review Buddy Tip on Accepted submission */}
+                  {submissionSummary.failed === 0 && (codeReviewTip.loading || codeReviewTip.text) && (
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/80 px-3 py-2 font-sans text-xs text-indigo-950">
+                      <div className="flex items-center gap-1.5 font-extrabold text-indigo-800">
+                        <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                        Singaari Code Review Tip
+                      </div>
+                      <p className="mt-1 leading-relaxed">
+                        {codeReviewTip.loading
+                          ? "Singaari is looking over your solution for one small polish tip..."
+                          : codeReviewTip.text}
+                      </p>
+                    </div>
+                  )}
+
                   {/* When Show Answer is enabled, reveal the FIRST failed testcase (unlocked so student can fix & re-run) */}
                   {showAnswerEnabled && firstFailingCase && (
                     <div style={codeTextStyle} className="space-y-1.5 rounded-lg border border-rose-200 bg-white/95 p-3 text-rose-900">
@@ -1505,9 +1635,46 @@ export default function CodingExamWorkspace({
                 <div style={codeTextStyle} className="space-y-2">
                   {localRunState?.compileResult && !localRunState.compileResult.success ? (
                     <div className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5">
-                      <div className="flex items-center gap-1.5 font-semibold text-rose-800">
-                        <AlertTriangle className="h-4 w-4" />
-                        Java Compilation Failed
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-semibold text-rose-800">
+                          <AlertTriangle className="h-4 w-4" />
+                          Java Compilation Failed
+                        </div>
+                        <button
+                          type="button"
+                          disabled={errorHelp.loading}
+                          onClick={async () => {
+                            setErrorHelp({ loading: true, text: "", error: "" });
+                            try {
+                              const res = await singaariApi.explainError({
+                                code,
+                                error_message: String(localRunState.compileResult.rawOutput || ""),
+                                language: "java",
+                                reply_language: singaariReplyLang,
+                                problem_title: payload.title || question.prompt?.slice(0, 80) || "Java problem",
+                              });
+                              setErrorHelp({
+                                loading: false,
+                                text: sanitizeSingaariText(res?.explanation || ""),
+                                error: "",
+                              });
+                            } catch (e) {
+                              setErrorHelp({
+                                loading: false,
+                                text: "",
+                                error: e?.message || "Could not load explanation right now.",
+                              });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 font-sans text-[11px] font-bold text-indigo-700 shadow-2xs transition-colors hover:bg-indigo-50 disabled:opacity-60"
+                        >
+                          {errorHelp.loading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          Explain my error
+                        </button>
                       </div>
                       <pre
                         style={codeTextStyle}
@@ -1515,10 +1682,56 @@ export default function CodingExamWorkspace({
                       >
                         {localRunState.compileResult.rawOutput}
                       </pre>
+                      {(errorHelp.text || errorHelp.error) && (
+                        <div className="rounded-lg border border-indigo-200 bg-white px-3 py-2 font-sans text-xs text-slate-800">
+                          <div className="font-extrabold text-indigo-800">Singaari says</div>
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+                            {errorHelp.error || errorHelp.text}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ) : localRunState?.errorMessage ? (
-                    <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
-                      <div className="font-semibold text-amber-900">Runtime Output</div>
+                    <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-semibold text-amber-900">Runtime Output</div>
+                        <button
+                          type="button"
+                          disabled={errorHelp.loading}
+                          onClick={async () => {
+                            setErrorHelp({ loading: true, text: "", error: "" });
+                            try {
+                              const errStr = `${localRunState.errorMessage || ""}${localRunState.stackTrace ? `\n${localRunState.stackTrace}` : ""}`;
+                              const res = await singaariApi.explainError({
+                                code,
+                                error_message: errStr,
+                                language: "java",
+                                reply_language: singaariReplyLang,
+                                problem_title: payload.title || question.prompt?.slice(0, 80) || "Java problem",
+                              });
+                              setErrorHelp({
+                                loading: false,
+                                text: sanitizeSingaariText(res?.explanation || ""),
+                                error: "",
+                              });
+                            } catch (e) {
+                              setErrorHelp({
+                                loading: false,
+                                text: "",
+                                error: e?.message || "Could not load explanation right now.",
+                              });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 font-sans text-[11px] font-bold text-indigo-700 shadow-2xs transition-colors hover:bg-indigo-50 disabled:opacity-60"
+                        >
+                          {errorHelp.loading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5" />
+                          )}
+                          Explain my error
+                        </button>
+                      </div>
                       <pre
                         style={codeTextStyle}
                         className="max-h-48 overflow-auto whitespace-pre-wrap font-mono text-amber-900"
@@ -1526,6 +1739,14 @@ export default function CodingExamWorkspace({
                         {localRunState.errorMessage}
                         {localRunState.stackTrace ? `\n${localRunState.stackTrace}` : ""}
                       </pre>
+                      {(errorHelp.text || errorHelp.error) && (
+                        <div className="rounded-lg border border-indigo-200 bg-white px-3 py-2 font-sans text-xs text-slate-800">
+                          <div className="font-extrabold text-indigo-800">Singaari says</div>
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed">
+                            {errorHelp.error || errorHelp.text}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ) : localRunState?.stdout || localRunState?.stderr ? (
                     <pre

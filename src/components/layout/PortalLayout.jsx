@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
+  Sparkles,
   Swords,
   Trophy,
   User,
@@ -23,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useSingaari } from "../../singaari/SingaariContext";
 import FriendlyMatchPresenceWatcher from "../friendly/FriendlyMatchPresenceWatcher";
 
 const ADMIN_NAV = [
@@ -37,20 +39,22 @@ const ADMIN_NAV = [
 ];
 
 const STUDENT_NAV = [
-  { to: "/student", label: "Allotted Quizzes", icon: GraduationCap, end: true },
-  { to: "/student/courses", label: "Courses", icon: BookOpen },
-  { to: "/student/roadmap", label: "Roadmap", icon: GitBranch },
-  { to: "/student/friendly-match", label: "Friendly Match", icon: Swords },
-  { to: "/student/mcq-practice", label: "MCQ Practice", icon: ListChecks },
-  { to: "/student/practice", label: "Coding Practice", icon: Code2 },
-  { to: "/student/sql-practice", label: "SQL Practice", icon: Database },
-  { to: "/student/results", label: "My Results", icon: BarChart3 },
-  { to: "/student/leaderboard", label: "Leaderboard", icon: Trophy },
-  { to: "/student/profile", label: "My Profile", icon: User },
+  { to: "/student", label: "Allotted Quizzes", icon: GraduationCap, end: true, tour: "nav-dashboard" },
+  { to: "/student/courses", label: "Courses", icon: BookOpen, tour: "nav-courses" },
+  { to: "/student/roadmap", label: "Roadmap", icon: GitBranch, tour: "nav-roadmap" },
+  { to: "/student/friendly-match", label: "Friendly Match", icon: Swords, tour: "nav-match" },
+  { to: "/student/mcq-practice", label: "MCQ Practice", icon: ListChecks, tour: "nav-mcq" },
+  { to: "/student/practice", label: "Coding Practice", icon: Code2, tour: "nav-java" },
+  { to: "/student/sql-practice", label: "SQL Practice", icon: Database, tour: "nav-sql" },
+  { to: "/student/results", label: "My Results", icon: BarChart3, tour: "nav-results" },
+  { to: "/student/leaderboard", label: "Leaderboard", icon: Trophy, tour: "nav-leaderboard" },
+  { to: "/student/singaari", label: "Singaari Buddy", icon: Sparkles, tour: "nav-singaari" },
+  { to: "/student/profile", label: "My Profile", icon: User, tour: "nav-profile" },
 ];
 
 export default function PortalLayout({ title, subtitle, actions, children }) {
   const { user, logout } = useAuth();
+  const singaari = useSingaari();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => {
@@ -146,6 +150,7 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                data-singaari-tour={item.tour || undefined}
                 title={collapsed ? item.label : undefined}
                 aria-label={item.label}
                 onClick={() => setMobileOpen(false)}
@@ -188,6 +193,19 @@ export default function PortalLayout({ title, subtitle, actions, children }) {
           </div>
         ) : (
           <>
+            {user?.role === "student" && singaari?.state?.settings?.avatar_hidden && (
+              <button
+                type="button"
+                onClick={() => {
+                  singaari.updateSettings?.({ avatar_hidden: false });
+                  singaari.openPanel?.("today");
+                }}
+                className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Show Singaari
+              </button>
+            )}
             <div className="mb-2.5 rounded-xl border border-sky-100 bg-white/90 px-3 py-2.5 shadow-2xs">
               <p className="truncate text-sm font-bold leading-tight text-slate-900">{user?.name}</p>
               <p className="truncate text-xs text-slate-500">{user?.email}</p>
