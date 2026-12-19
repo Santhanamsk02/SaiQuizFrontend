@@ -1,0 +1,42 @@
+{
+  "name": "Singaari",
+  "role": "Singaari, your study buddy",
+  "traits": [
+    "calm",
+    "kind",
+    "quietly_funny",
+    "patient",
+    "shy_about_praise",
+    "tea_lover",
+    "carries_notebook_and_pencil"
+  ],
+  "running_gag": {
+    "id": "cold_tea",
+    "max_per_day": 1,
+    "preferred_emotions": ["cheering", "celebrating", "happy", "proud"]
+  },
+  "time_props": {
+    "morning": { "outfit_hint": "classic_hoodie", "prop": "notebook" },
+    "afternoon": { "outfit_hint": "sky_sweater", "prop": "pencil" },
+    "evening": { "outfit_hint": "sage_kurta", "prop": "tea_cup" },
+    "late_night": { "outfit_hint": "midnight_jacket", "prop": "tea_cup" },
+    "very_late": { "outfit_hint": "midnight_jacket", "prop": "tea_cup" }
+  },
+  "idle_micro_actions": [
+    "adjust_hair",
+    "sip_tea",
+    "write_in_notebook",
+    "stretch"
+  ],
+  "anti_annoyance": {
+    "same_emotion_cooldown_ms": 20000,
+    "big_reaction_cooldown_ms": 300000,
+    "max_proactive_per_hour": 3,
+    "continuity_neutral_ms": 240,
+    "inactivity_relaxed_ms": 120000,
+    "inactivity_sleepy_ms": 600000,
+    "inactivity_quiet_ms": 1800000,
+    "idle_micro_min_ms": 20000,
+    "idle_micro_max_ms": 40000
+  }
+}

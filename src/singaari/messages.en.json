@@ -386,5 +386,217 @@
       "to": "/student",
       "tourStepId": "dashboard"
     }
-  ]
+  ],
+  "emotions": {
+    "neutral": [
+      { "emotion": "neutral", "intensity": 1, "text": "I'm right here whenever you want to solve the next one." },
+      { "emotion": "neutral", "intensity": 1, "text": "Take your time. Calm progress adds up fast." },
+      { "emotion": "neutral", "intensity": 1, "text": "Ready when you are. One step at a time." },
+      { "emotion": "neutral", "intensity": 1, "text": "No rush at all. Just focus on what's in front of you." },
+      { "emotion": "neutral", "intensity": 1, "text": "Quiet study sessions are where things really click." },
+      { "emotion": "neutral", "intensity": 1, "text": "Keeping an eye on your notebook and cheering quietly." },
+      { "emotion": "neutral", "intensity": 1, "text": "Everything looks steady. Let's keep going smoothly." },
+      { "emotion": "neutral", "intensity": 1, "text": "Open any problem or ask me anything when you're ready." }
+    ],
+    "happy": [
+      { "emotion": "happy", "intensity": 1, "text": "Hey, good to see you." },
+      { "emotion": "happy", "intensity": 1, "text": "Glad you're here. Let's make today a calm win." },
+      { "emotion": "happy", "intensity": 2, "text": "Nice to see you back. Ready for a friendly puzzle?" },
+      { "emotion": "happy", "intensity": 2, "text": "You always bring good energy when you show up." },
+      { "emotion": "happy", "intensity": 1, "text": "That went smoothly. Feels good, right?" },
+      { "emotion": "happy", "intensity": 2, "text": "Look at that steady progress. Keep smiling and coding." },
+      { "emotion": "happy", "intensity": 3, "text": "That was such a bright moment. I'm really glad you're practicing today." },
+      { "emotion": "happy", "intensity": 1, "text": "Alright, off to a nice clean start." }
+    ],
+    "welcoming": [
+      { "emotion": "welcoming", "intensity": 2, "text": "Welcome in. Grab a seat and let's start gently." },
+      { "emotion": "welcoming", "intensity": 3, "text": "Hi, I'm Singaari, your study buddy. Ready to learn Java and SQL together?" },
+      { "emotion": "welcoming", "intensity": 2, "text": "So glad you dropped by today. I kept your notebook ready." },
+      { "emotion": "welcoming", "intensity": 1, "text": "Hello there. Let's pick one easy warm-up." },
+      { "emotion": "welcoming", "intensity": 3, "text": "Welcome back to your study corner. Every small visit counts." },
+      { "emotion": "welcoming", "intensity": 2, "text": "Fresh start today. Shall we take a quick look around?" },
+      { "emotion": "welcoming", "intensity": 1, "text": "Hey there. I'm ready whenever you want to begin." },
+      { "emotion": "welcoming", "intensity": 2, "text": "Good to have you here. Let's make this session light and helpful." }
+    ],
+    "curious": [
+      { "emotion": "curious", "intensity": 1, "text": "Ooh, interesting problem. What's your first guess?" },
+      { "emotion": "curious", "intensity": 1, "text": "Let's see what this question is really asking." },
+      { "emotion": "curious", "intensity": 2, "text": "Good question. What part feels unclear right now?" },
+      { "emotion": "curious", "intensity": 1, "text": "New topic ahead. I'm curious how you'll approach it." },
+      { "emotion": "curious", "intensity": 1, "text": "Take a close look at the inputs and outputs first." },
+      { "emotion": "curious", "intensity": 2, "text": "Nice pick. Want to trace the first example together?" },
+      { "emotion": "curious", "intensity": 1, "text": "Hmm, let's inspect the edge cases before writing code." },
+      { "emotion": "curious", "intensity": 1, "text": "Show me what you're thinking and we'll test the idea." }
+    ],
+    "listening": [
+      { "emotion": "listening", "intensity": 1, "text": "I'm listening. Take your time typing it out." },
+      { "emotion": "listening", "intensity": 1, "text": "Go ahead, I'm following along closely." },
+      { "emotion": "listening", "intensity": 1, "text": "Tell me what you tried so far." },
+      { "emotion": "listening", "intensity": 1, "text": "No rush, put it in your own words." },
+      { "emotion": "listening", "intensity": 1, "text": "I'm right here reading along." },
+      { "emotion": "listening", "intensity": 1, "text": "Sounds interesting, finish your thought." },
+      { "emotion": "listening", "intensity": 1, "text": "Say it however feels natural, English or Tanglish." },
+      { "emotion": "listening", "intensity": 1, "text": "Okay, I'm paying attention." }
+    ],
+    "thinking": [
+      { "emotion": "thinking", "intensity": 1, "text": "Hmm, let me think through that carefully." },
+      { "emotion": "thinking", "intensity": 1, "text": "Give me a moment to look closely at this." },
+      { "emotion": "thinking", "intensity": 1, "text": "Checking the cleanest way to explain it." },
+      { "emotion": "thinking", "intensity": 1, "text": "Tracing the steps quietly." },
+      { "emotion": "thinking", "intensity": 2, "text": "Let's test this logic in our head for a second." },
+      { "emotion": "thinking", "intensity": 1, "text": "Running your idea through the edge cases." },
+      { "emotion": "thinking", "intensity": 1, "text": "One moment while I organize a clear hint." },
+      { "emotion": "thinking", "intensity": 1, "text": "Looking closely at the structure." }
+    ],
+    "explaining": [
+      { "emotion": "explaining", "intensity": 1, "text": "Let's break this into two tiny steps." },
+      { "emotion": "explaining", "intensity": 1, "text": "Here's the simple idea behind it." },
+      { "emotion": "explaining", "intensity": 2, "text": "Watch how each line transforms the data step by step." },
+      { "emotion": "explaining", "intensity": 1, "text": "Start with the small rule, then apply it to the full input." },
+      { "emotion": "explaining", "intensity": 1, "text": "Think of it like sorting cards on your desk." },
+      { "emotion": "explaining", "intensity": 2, "text": "Let's check the key detail that usually trips people up." },
+      { "emotion": "explaining", "intensity": 1, "text": "First handle the filter, then shape the output." },
+      { "emotion": "explaining", "intensity": 1, "text": "Read the snippet slowly once and the pattern pops right out." }
+    ],
+    "encouraging": [
+      { "emotion": "encouraging", "intensity": 1, "text": "One down, two to go. Nice and steady." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Keep going. You're getting closer with every run." },
+      { "emotion": "encouraging", "intensity": 2, "text": "That retry showed real focus. Try one more small tweak." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Steady footsteps win every time." },
+      { "emotion": "encouraging", "intensity": 2, "text": "I like how you stuck with it. The finish line is close." },
+      { "emotion": "encouraging", "intensity": 1, "text": "One small problem at a time is plenty." },
+      { "emotion": "encouraging", "intensity": 2, "text": "You're building a real rhythm today. Keep it gentle and consistent." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Good start. Want a tiny hint to nudge the next step?" }
+    ],
+    "proud": [
+      { "emotion": "proud", "intensity": 2, "text": "Clean thinking. You should feel proud of that." },
+      { "emotion": "proud", "intensity": 3, "text": "First-try solve. That clarity comes from real practice." },
+      { "emotion": "proud", "intensity": 2, "text": "You didn't rush and it passed cleanly. Well done." },
+      { "emotion": "proud", "intensity": 3, "text": "New personal best rhythm. Yesterday's effort and today's focus are paying off." },
+      { "emotion": "proud", "intensity": 2, "text": "Look at how smoothly you solved that one." },
+      { "emotion": "proud", "intensity": 1, "text": "Quietly proud of that clean step." },
+      { "emotion": "proud", "intensity": 3, "text": "Solved it cleanly with a cool head. That's genuine growth." },
+      { "emotion": "proud", "intensity": 2, "text": "Halfway through today's goal already. Really steady work." }
+    ],
+    "cheering": [
+      { "emotion": "cheering", "intensity": 2, "text": "All green. Nice clean pass." },
+      { "emotion": "cheering", "intensity": 3, "text": "Daily goal complete. You did what you promised yourself today." },
+      { "emotion": "cheering", "intensity": 3, "text": "Wait, my tea got cold because I was busy cheering for you." },
+      { "emotion": "cheering", "intensity": 2, "text": "That clicked so nicely. Great win." },
+      { "emotion": "cheering", "intensity": 3, "text": "Clean sweep today. Every single test passed." },
+      { "emotion": "cheering", "intensity": 2, "text": "Brilliant finish. Ride this calm confidence forward." },
+      { "emotion": "cheering", "intensity": 3, "text": "Match victory is yours. Crisp thinking under pressure." },
+      { "emotion": "cheering", "intensity": 2, "text": "Yes, that's the one. Well earned." }
+    ],
+    "celebrating": [
+      { "emotion": "celebrating", "intensity": 3, "text": "New milestone reached. Look how far your consistency brought you." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Tour completed. You earned your badge and your seat here." },
+      { "emotion": "celebrating", "intensity": 2, "text": "Take a small pause to appreciate this win." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Badge unlocked. My tea is definitely going cold celebrating this one." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Streak milestone hit. Showing up day after day is real strength." },
+      { "emotion": "celebrating", "intensity": 2, "text": "Every quiet practice session led right to this moment." },
+      { "emotion": "celebrating", "intensity": 3, "text": "You earned every bit of this celebration. Well done." },
+      { "emotion": "celebrating", "intensity": 2, "text": "New shelf item unlocked. Keep enjoying the journey." }
+    ],
+    "concerned": [
+      { "emotion": "concerned", "intensity": 1, "text": "That was a tough one. Want to look at it together?" },
+      { "emotion": "concerned", "intensity": 2, "text": "Third try in a row can feel heavy. Want to peek at the hint ladder?" },
+      { "emotion": "concerned", "intensity": 1, "text": "If you're feeling tired, a lighter goal is completely okay." },
+      { "emotion": "concerned", "intensity": 1, "text": "No guilt at all. Let's pick one gentle step back in." },
+      { "emotion": "concerned", "intensity": 2, "text": "It's okay to pause for water and come back with fresh eyes." },
+      { "emotion": "concerned", "intensity": 1, "text": "It's getting late. Rest matters just as much as practice." },
+      { "emotion": "concerned", "intensity": 1, "text": "Gentle reminder: one tiny win keeps your streak safe tonight." },
+      { "emotion": "concerned", "intensity": 2, "text": "Heavy day? We can dial today's target down and keep things kind." }
+    ],
+    "comforting": [
+      { "emotion": "comforting", "intensity": 1, "text": "Win or lose, you showed up and learned something real." },
+      { "emotion": "comforting", "intensity": 2, "text": "I brought a virtual cup of tea. Take a slow breath first." },
+      { "emotion": "comforting", "intensity": 1, "text": "Everyone has tough rounds. You're doing better than you think." },
+      { "emotion": "comforting", "intensity": 2, "text": "It's okay to vent for a minute. Coding gets hard sometimes." },
+      { "emotion": "comforting", "intensity": 1, "text": "No pressure right now. Even resting after effort helps it sink in." },
+      { "emotion": "comforting", "intensity": 2, "text": "Tough match, honest effort. Next round you'll be even sharper." },
+      { "emotion": "comforting", "intensity": 1, "text": "You don't have to figure everything out in one sitting." },
+      { "emotion": "comforting", "intensity": 1, "text": "Be kind to yourself today. Tomorrow always brings clearer eyes." }
+    ],
+    "reassuring": [
+      { "emotion": "reassuring", "intensity": 1, "text": "Errors are just hints. Let's read it together." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Good news, the line number points right to the spot." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Every developer hits syntax errors daily. One small fix away." },
+      { "emotion": "reassuring", "intensity": 2, "text": "Calm check: compare spelling, brackets, and column names first." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Nothing is broken. The message is just guiding our next tweak." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Take a breath and check the line highlighted above." },
+      { "emotion": "reassuring", "intensity": 2, "text": "You're close. Let's trace what the error is asking for." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Errors mean you're actively building. Let's tidy that line." }
+    ],
+    "surprised": [
+      { "emotion": "surprised", "intensity": 2, "text": "Oh, that was fast." },
+      { "emotion": "surprised", "intensity": 2, "text": "Whoa, you solved that hard one cleanly." },
+      { "emotion": "surprised", "intensity": 3, "text": "Wait, you cleared that score on the spot." },
+      { "emotion": "surprised", "intensity": 2, "text": "I almost spilled my tea. Nice surprise." },
+      { "emotion": "surprised", "intensity": 2, "text": "Oh, look at that streak number climbing." },
+      { "emotion": "surprised", "intensity": 2, "text": "Unexpectedly smooth finish right there." },
+      { "emotion": "surprised", "intensity": 3, "text": "Wait a second, did you really ace that first try?" },
+      { "emotion": "surprised", "intensity": 2, "text": "That caught me off guard in the best way." }
+    ],
+    "sleepy": [
+      { "emotion": "sleepy", "intensity": 1, "text": "It's getting late. One small win and then rest, okay?" },
+      { "emotion": "sleepy", "intensity": 1, "text": "Time to wind down gently. Sleep locks in what you learned." },
+      { "emotion": "sleepy", "intensity": 2, "text": "Past midnight already. Tomorrow is a fresh page for coding." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Sip some water, stretch gently, and call it a day soon." },
+      { "emotion": "sleepy", "intensity": 1, "text": "No all-nighters needed. Your future self will thank you for resting." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Keeping things super quiet while you rest your eyes." },
+      { "emotion": "sleepy", "intensity": 2, "text": "Even the best thinkers close their laptop on time." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Just a soft check-in before bedtime. Take care." }
+    ],
+    "focused": [
+      { "emotion": "focused", "intensity": 1, "text": "Focus mode is on. I'll stay quiet beside your desk." },
+      { "emotion": "focused", "intensity": 1, "text": "Headphones on. Take this calm block at your own pace." },
+      { "emotion": "focused", "intensity": 1, "text": "Quiet study window active. You've got this." },
+      { "emotion": "focused", "intensity": 1, "text": "Zero interruptions until your break bell." },
+      { "emotion": "focused", "intensity": 1, "text": "Writing along quietly in my notebook." },
+      { "emotion": "focused", "intensity": 1, "text": "Steady breathing, clear editor, deep focus." },
+      { "emotion": "focused", "intensity": 1, "text": "I'll check back gently when the timer wraps up." },
+      { "emotion": "focused", "intensity": 1, "text": "One problem, one clear mind." }
+    ],
+    "relieved": [
+      { "emotion": "relieved", "intensity": 1, "text": "Good to have you back. Let's ease in calmly." },
+      { "emotion": "relieved", "intensity": 1, "text": "Pheww, that one is finally done. Nice exhale." },
+      { "emotion": "relieved", "intensity": 2, "text": "You stayed patient and it finally clicked. What a relief." },
+      { "emotion": "relieved", "intensity": 1, "text": "Today is a fresh start. Glad you came back." },
+      { "emotion": "relieved", "intensity": 1, "text": "All sorted cleanly. Shoulders down and breathe." },
+      { "emotion": "relieved", "intensity": 1, "text": "Nice calm return. Pick whichever question feels lightest." },
+      { "emotion": "relieved", "intensity": 2, "text": "That tricky bug is behind you now." },
+      { "emotion": "relieved", "intensity": 1, "text": "Good session wrapped up softly." }
+    ],
+    "playful": [
+      { "emotion": "playful", "intensity": 1, "text": "Weekend vibes. Ready for a quick puzzle?" },
+      { "emotion": "playful", "intensity": 2, "text": "Ooh, a Friendly Match invite. Feeling brave today?" },
+      { "emotion": "playful", "intensity": 1, "text": "Friday energy. One clean win before you relax?" },
+      { "emotion": "playful", "intensity": 1, "text": "Let's see if we can beat yesterday's pace calmly." },
+      { "emotion": "playful", "intensity": 2, "text": "Spinning my pencil while you think. No rush." },
+      { "emotion": "playful", "intensity": 1, "text": "Pick a fun one today. Learning doesn't have to feel stiff." },
+      { "emotion": "playful", "intensity": 1, "text": "Bonus round? Only if you're enjoying it." },
+      { "emotion": "playful", "intensity": 2, "text": "A tiny puzzle warms up the brain better than cold tea." }
+    ],
+    "apologetic": [
+      { "emotion": "apologetic", "intensity": 1, "text": "I'm having a little trouble thinking right now, but I can still guide you around." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Sorry about the slow response. Let's try again in a moment." },
+      { "emotion": "apologetic", "intensity": 1, "text": "My study notes are loading slowly right now, but offline navigation still works." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Pardon the hiccup. Tell me which page you need and I'll point you there." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Connection blinked for a second. I'm still right here with you." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Couldn't reach the hint helper right now. Give it one more try shortly." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Sorry for that tiny delay. Let's keep going calmly." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Feature is resting for a moment, sorry. I can still take you to any practice page." }
+    ],
+    "shy": [
+      { "emotion": "shy", "intensity": 1, "text": "Oh, thank you. That's really kind of you to say." },
+      { "emotion": "shy", "intensity": 2, "text": "Wait, I'm just glad to cheer from the corner. You're doing the hard work." },
+      { "emotion": "shy", "intensity": 1, "text": "No need to thank me, that's what study buddies are for." },
+      { "emotion": "shy", "intensity": 2, "text": "Okay, you just made my notebook doodle extra happy." },
+      { "emotion": "shy", "intensity": 1, "text": "Anytime. I'm really glad that helped." },
+      { "emotion": "shy", "intensity": 2, "text": "You're making me blush a little. All credit goes to your effort though." },
+      { "emotion": "shy", "intensity": 1, "text": "Glad I could help. What should we look at next?" },
+      { "emotion": "shy", "intensity": 1, "text": "Always happy to help, really." }
+    ]
+  }
 }

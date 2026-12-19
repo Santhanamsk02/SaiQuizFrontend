@@ -40,7 +40,6 @@ import InteractiveSchemaVisualizer from "./InteractiveSchemaVisualizer";
 import { SqlDataGrid } from "./SqlDataGrid";
 import HintLadderPanel from "../../singaari/HintLadderPanel";
 import { sanitizeSingaariText } from "../../singaari/sanitizer";
-import { getLocalDateKey } from "../../singaari/storage";
 import { useSingaari } from "../../singaari/SingaariContext";
 
 function defineLightSqlTheme(monaco) {
@@ -555,6 +554,7 @@ export default function SqlExamWorkspace({
         mode,
         ...result,
         overallStatus: displayStatus,
+        evaluatedCode: code,
       });
       const visibleAfterRun = (result.testResults || []).filter(
         (r) => r.is_sample !== false || (Boolean(showAnswerEnabled) && !r.passed)
@@ -638,36 +638,10 @@ export default function SqlExamWorkspace({
               setCodeReviewTip({ loading: false, text: sanitizeSingaariText(res?.tip || "") })
             )
             .catch(() => setCodeReviewTip({ loading: false, text: "" }));
-          if (practiceMode) {
-            singaariApi
-              .generateRevisionCards({
-                bank_item_id: question.id,
-                source_type: "sql",
-                topic: question.topic || payload.topic || "SQL",
-                title: payload.title || question.prompt?.slice(0, 120) || "SQL problem",
-                outcome: "solved",
-                due_date: getLocalDateKey(),
-                reply_language: singaariReplyLang,
-              })
-              .catch(() => {});
-          }
         } else {
           if (!result.error) {
             singaariAttemptsRef.current += 1;
             emitEvent("tests_failed", { attemptsCount: singaariAttemptsRef.current });
-          }
-          if (practiceMode) {
-            singaariApi
-              .generateRevisionCards({
-                bank_item_id: question.id,
-                source_type: "sql",
-                topic: question.topic || payload.topic || "SQL",
-                title: payload.title || question.prompt?.slice(0, 120) || "SQL problem",
-                outcome: "failed",
-                due_date: getLocalDateKey(),
-                reply_language: singaariReplyLang,
-              })
-              .catch(() => {});
           }
         }
       }
@@ -679,6 +653,7 @@ export default function SqlExamWorkspace({
         testResults: [],
         passedCount: 0,
         totalCount: targetCases.length,
+        evaluatedCode: code,
       });
       setConsoleTab("output");
     } finally {
@@ -748,6 +723,10 @@ export default function SqlExamWorkspace({
 
   const displayedSampleList = sampleResults.length > 0 ? sampleResults : sampleTestCases;
   const displayedCase = displayedSampleList[selectedCaseIdx] || displayedSampleList[0];
+
+  const resultsAreFromPreviousEdit = Boolean(
+    localRunState?.evaluatedCode && localRunState.evaluatedCode !== code
+  );
 
   const firstFailingCase = useMemo(() => {
     if (!showAnswerEnabled) return null;
@@ -916,7 +895,12 @@ export default function SqlExamWorkspace({
               </span>
             </span>
           </div>
-          <Badge variant="danger">Fix query &amp; resubmit</Badge>
+          <div className="flex items-center gap-1.5">
+            {resultsAreFromPreviousEdit && (
+              <Badge variant="warning">Last run (query edited)</Badge>
+            )}
+            <Badge variant="danger">Fix query &amp; resubmit</Badge>
+          </div>
         </div>
       )}
 

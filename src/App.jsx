@@ -33,6 +33,7 @@ import StudentFriendlyMatchRoomPage from "./pages/student/StudentFriendlyMatchRo
 import StudentLeaderboardPage from "./pages/student/StudentLeaderboardPage";
 import StudentProfilePage from "./pages/student/StudentProfilePage";
 import StudentSingaariPage from "./pages/student/StudentSingaariPage";
+import SingaariEmotionsPage from "./pages/student/SingaariEmotionsPage";
 import StudentExamPage from "./pages/student/StudentExamPage";
 import StudentResultPage from "./pages/student/StudentResultPage";
 
@@ -337,6 +338,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route path="/singaari-emotions" element={<SingaariEmotionsPage />} />
             <Route
               path="/student/result/:attemptId"
               element={

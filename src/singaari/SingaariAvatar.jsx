@@ -1,100 +1,293 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import "./emotionAnimations.css";
+import { getAvatarState } from "./avatarStates";
+import { SINGAARI_ACTIONS } from "./actions";
+import {
+  OUTFIT_STYLES,
+  renderBunAccessory,
+  renderEyeAccessory,
+  renderHeadTopAccessory,
+  renderOutfitOverlay,
+} from "./avatarWardrobe";
 
-const OUTFIT_STYLES = {
-  classic_hoodie: { c1: "#4F46E5", c2: "#0EA5E9", trim: "#E0E7FF", style: "hoodie" },
-  sage_kurta: { c1: "#059669", c2: "#14B8A6", trim: "#FEF3C7", style: "kurta" },
-  sky_sweater: { c1: "#0284C7", c2: "#38BDF8", trim: "#F0F9FF", style: "sweater" },
-  midnight_jacket: { c1: "#1E293B", c2: "#4338CA", trim: "#38BDF8", style: "jacket" },
-  royal_coder: { c1: "#6D28D9", c2: "#DB2777", trim: "#FDE68A", style: "blazer" },
-};
+const TALK_SHAPES = ["talk_a", "talk_e", "talk_o", "talk_rest"];
+
+function renderBrows(shape) {
+  const s = { stroke: "#2B1B30", strokeWidth: 1.85, strokeLinecap: "round", fill: "none" };
+  if (shape === "raised") {
+    return (
+      <g {...s}>
+        <path d="M35.4 41.2 Q40 38.4 44.6 41.2" />
+        <path d="M55.4 41.2 Q60 38.4 64.6 41.2" />
+      </g>
+    );
+  }
+  if (shape === "soft_concerned") {
+    return (
+      <g {...s}>
+        <path d="M35.8 43.8 Q40.2 41 44.4 44.4" />
+        <path d="M55.6 44.4 Q59.8 41 64.2 43.8" />
+      </g>
+    );
+  }
+  if (shape === "focused") {
+    return (
+      <g {...s} strokeWidth={2}>
+        <path d="M35.8 42.6 L44.2 43.8" />
+        <path d="M55.8 43.8 L64.2 42.6" />
+      </g>
+    );
+  }
+  if (shape === "playful") {
+    return (
+      <g {...s}>
+        <path d="M35.8 43 Q40 41.4 44.2 43" />
+        <path d="M55.6 40.4 Q60 38.1 64.4 41" />
+      </g>
+    );
+  }
+  return (
+    <g {...s}>
+      <path d="M35.8 43 Q40 41 44.2 43" />
+      <path d="M55.8 43 Q60 41 64.2 43" />
+    </g>
+  );
+}
+
+function renderMouth(shape) {
+  if (shape === "open_smile") {
+    return <path d="M43.8 58.2 Q50 66.2 56.2 58.2 Z" fill="#E11D48" stroke="#9F1239" strokeWidth="1" strokeLinejoin="round" />;
+  }
+  if (shape === "small_o" || shape === "talk_o") {
+    return <ellipse cx="50" cy="60.4" rx="2.7" ry="3.1" fill="#E11D48" stroke="#9F1239" strokeWidth="0.9" />;
+  }
+  if (shape === "talk_a") {
+    return <ellipse cx="50" cy="60.2" rx="4.2" ry="2.8" fill="#E11D48" stroke="#9F1239" strokeWidth="0.9" />;
+  }
+  if (shape === "talk_e") {
+    return <path d="M44.8 59.8 Q50 63 55.2 59.8 Q50 58.6 44.8 59.8 Z" fill="#E11D48" stroke="#9F1239" strokeWidth="0.9" />;
+  }
+  if (shape === "neutral" || shape === "talk_rest") {
+    return <path d="M46 60.2 Q50 60.9 54 60.2" stroke="#9F1239" strokeWidth="1.8" strokeLinecap="round" fill="none" />;
+  }
+  if (shape === "soft_frown") {
+    return <path d="M45.2 61.5 Q50 59 54.8 61.5" stroke="#9F1239" strokeWidth="1.85" strokeLinecap="round" fill="none" />;
+  }
+  if (shape === "yawn") {
+    return <ellipse cx="50" cy="60.6" rx="3.4" ry="4" fill="#E11D48" opacity="0.82" stroke="#9F1239" strokeWidth="0.9" />;
+  }
+  return <path d="M44.5 58.8 Q50 63.6 55.5 58.8" stroke="#9F1239" strokeWidth="2" strokeLinecap="round" fill="none" />;
+}
 
 /**
- * Modern, soft-shaded illustrated SVG avatar for Singaari, your study buddy.
- * Expressions:
- *   "neutral" | "happy" | "cheering" | "thinking" | "listening" |
- *   "encouraging" | "concerned" | "sleepy" | "celebrating"
- * Unlockable outfits:
- *   "classic_hoodie" | "sage_kurta" | "sky_sweater" | "midnight_jacket" | "royal_coder"
- * Unlockable accessories:
- *   "pencil_bun" | "glasses" | "headphones" | "sparkle_clip" | "cup" | "none"
+ * Layered, soft-shaded SVG character avatar for Singaari, your study buddy.
+ * Supports all 21 emotions, intensity scaling (1-3), reusable actions, gaze tracking,
+ * blinking, talking lip-flap, unlockable outfits/accessories, and reduced-motion mode.
  */
 export default function SingaariAvatar({
   expression = "happy",
+  intensity = 1,
+  action = null,
   outfit = "classic_hoodie",
   accessory = "pencil_bun",
   size = 56,
   waving = false,
+  speaking = false,
+  gazeTarget = null,
+  expressiveness = "full",
+  reducedMotion = false,
   progressPct = null,
   showRing = false,
+  announce = "",
   className = "",
 }) {
   const [blinking, setBlinking] = useState(false);
+  const [talkIdx, setTalkIdx] = useState(0);
+  const [pointerGaze, setPointerGaze] = useState({ x: 0, y: 0 });
+  const [tabHidden, setTabHidden] = useState(false);
+  const rootRef = useRef(null);
 
+  const state = getAvatarState(expression);
+  const safeIntensity = Math.max(1, Math.min(3, Number(intensity) || 1));
+  const isMinimal = expressiveness === "minimal";
+  const motionOff = Boolean(
+    reducedMotion ||
+      tabHidden ||
+      (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
+
+  // Pause all animations cleanly when tab is hidden
   useEffect(() => {
-    if (typeof window === "undefined") return undefined;
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (reduced || expression === "sleepy" || expression === "cheering" || expression === "celebrating") {
-      return undefined;
-    }
-    let blinkTimeout;
-    let nextTimer;
+    if (typeof document === "undefined") return undefined;
+    const onVis = () => setTabHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  // Random blinking (3-5s; faster when excited, slower when sleepy; occasional double blink)
+  useEffect(() => {
+    if (motionOff || state.eyes === "curved") return undefined;
+    let t1;
+    let t2;
+    let t3;
+    const [minMs, maxMs] = state.blinkMs || [3300, 5000];
     const schedule = () => {
-      const delay = 3300 + Math.random() * 1900;
-      nextTimer = window.setTimeout(() => {
+      t1 = window.setTimeout(() => {
         setBlinking(true);
-        blinkTimeout = window.setTimeout(() => {
+        t2 = window.setTimeout(() => {
           setBlinking(false);
-          schedule();
-        }, 150);
-      }, delay);
+          if (Math.random() < 0.16) {
+            t3 = window.setTimeout(() => {
+              setBlinking(true);
+              t2 = window.setTimeout(() => {
+                setBlinking(false);
+                schedule();
+              }, 115);
+            }, 120);
+          } else {
+            schedule();
+          }
+        }, 145);
+      }, minMs + Math.random() * Math.max(200, maxMs - minMs));
     };
     schedule();
     return () => {
-      window.clearTimeout(nextTimer);
-      window.clearTimeout(blinkTimeout);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
     };
-  }, [expression]);
+  }, [motionOff, state.id, state.eyes, state.blinkMs]);
+
+  // Talking lip-flap cycle while streaming replies (pauses during code blocks)
+  useEffect(() => {
+    if (!speaking || motionOff) {
+      setTalkIdx(3);
+      return undefined;
+    }
+    const id = window.setInterval(() => {
+      setTalkIdx((i) => (i + 1) % TALK_SHAPES.length);
+    }, 175);
+    return () => window.clearInterval(id);
+  }, [speaking, motionOff]);
+
+  // Clamped eye tracking toward cursor (disabled in reduced-motion or minimal expressiveness)
+  useEffect(() => {
+    if (motionOff || isMinimal || gazeTarget || size < 44 || typeof window === "undefined") {
+      setPointerGaze({ x: 0, y: 0 });
+      return undefined;
+    }
+    let raf = null;
+    const onMove = (e) => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = null;
+        const el = rootRef.current;
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        const dist = Math.hypot(dx, dy) || 1;
+        const mag = Math.min(2, dist / 90);
+        setPointerGaze({ x: (dx / dist) * mag, y: (dy / dist) * mag });
+      });
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [motionOff, isMinimal, gazeTarget, size]);
 
   const outfitMeta = OUTFIT_STYLES[outfit] || OUTFIT_STYLES.classic_hoodie;
-  const uid = `sg_${outfit}_${expression}`;
+  const uid = `sg_${outfit}_${state.id}_${size}`;
   const ringRadius = 46.5;
   const circumference = 2 * Math.PI * ringRadius;
   const clampedPct = Math.max(0, Math.min(100, Number(progressPct ?? 0)));
   const dashOffset = circumference - (clampedPct / 100) * circumference;
 
-  const isSleepy = expression === "sleepy";
-  const isCheering = expression === "cheering";
-  const isCelebrating = expression === "celebrating";
-  const isThinking = expression === "thinking";
-  const isListening = expression === "listening";
-  const isEncouraging = expression === "encouraging";
-  const isConcerned = expression === "concerned";
-  const isArmsUp = isCheering || isCelebrating;
+  const isNight = state.tone === "night";
+  const isBright = state.tone === "bright";
+  const isMuted = state.tone === "muted";
+  const resolvedAction = waving ? "wave" : isMinimal ? null : action;
+  const actionMeta = resolvedAction ? SINGAARI_ACTIONS[resolvedAction] : null;
+  const actionClass = !motionOff && actionMeta ? actionMeta.className : "";
 
-  const headTransform = isListening
-    ? "rotate(-6 50 54)"
-    : isThinking
-    ? "rotate(4 50 54)"
-    : undefined;
+  const activeProp =
+    resolvedAction === "write_in_notebook" || resolvedAction === "hide_behind_notebook"
+      ? "notebook"
+      : resolvedAction === "type_on_laptop"
+      ? "laptop"
+      : resolvedAction === "sip_tea"
+      ? "tea_cup"
+      : resolvedAction === "spin_pencil"
+      ? "pencil"
+      : state.prop !== "none"
+      ? state.prop
+      : accessory === "cup"
+      ? "tea_cup"
+      : "none";
+
+  const activeArms =
+    resolvedAction === "point_left" ||
+    resolvedAction === "point_right" ||
+    resolvedAction === "point_up" ||
+    resolvedAction === "point_down"
+      ? resolvedAction
+      : resolvedAction === "wave"
+      ? "wave"
+      : resolvedAction === "arms_up"
+      ? "arms_up"
+      : resolvedAction === "thumbs_up" || resolvedAction === "fist_pump_small"
+      ? "thumbs_up"
+      : resolvedAction === "hand_on_chin"
+      ? "hand_on_chin"
+      : resolvedAction === "hand_on_heart"
+      ? "hand_on_heart"
+      : resolvedAction === "palm_down_calm"
+      ? "palm_down"
+      : resolvedAction === "hand_behind_neck"
+      ? "hand_behind_neck"
+      : resolvedAction === "yawn"
+      ? "yawn_cover"
+      : state.arms;
+
+  const gazeX = gazeTarget ? gazeTarget.x : state.gaze.x + pointerGaze.x * 0.45;
+  const gazeY = gazeTarget ? gazeTarget.y : state.gaze.y + pointerGaze.y * 0.45;
+  const mouthShape = speaking && !motionOff ? TALK_SHAPES[talkIdx] : state.mouth;
+  const tiltDeg = isMinimal ? 0 : state.headTilt * (safeIntensity === 3 ? 1.2 : 1);
+  const breatheClass = motionOff
+    ? ""
+    : isMuted || isNight
+    ? "singaari-breathe-slow"
+    : "singaari-breathe";
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center select-none ${className}`}
+      ref={rootRef}
+      className={`relative inline-flex shrink-0 items-center justify-center select-none ${
+        motionOff ? "sg-reduced-motion" : ""
+      } ${className}`}
       style={{ width: size, height: size }}
     >
+      {announce && (
+        <span className="sr-only" aria-live="polite" aria-atomic="true">
+          {announce}
+        </span>
+      )}
+
       <svg
         viewBox="0 0 100 100"
         width={size}
         height={size}
-        className="overflow-visible singaari-breathe"
+        className={`overflow-visible sg-pose-crossfade ${breatheClass} ${tabHidden ? "singaari-paused" : ""}`}
         role="img"
-        aria-label="Singaari, your study buddy"
+        aria-label={`Singaari, your study buddy (${state.label})`}
       >
         <defs>
           <radialGradient id={`${uid}_bg`} cx="35%" cy="28%" r="72%">
-            <stop offset="0%" stopColor={isSleepy ? "#312E81" : isCelebrating ? "#FFFBEB" : "#F0F9FF"} />
-            <stop offset="58%" stopColor={isSleepy ? "#1E1B4B" : isCelebrating ? "#FCE7F3" : "#E0E7FF"} />
-            <stop offset="100%" stopColor={isSleepy ? "#0F172A" : isCelebrating ? "#DDD6FE" : "#BAE6FD"} />
+            <stop offset="0%" stopColor={isNight ? "#312E81" : isBright ? "#FFFBEB" : isMuted ? "#EEF2FF" : "#F0F9FF"} />
+            <stop offset="58%" stopColor={isNight ? "#1E1B4B" : isBright ? "#FCE7F3" : isMuted ? "#E2E8F0" : "#E0E7FF"} />
+            <stop offset="100%" stopColor={isNight ? "#0F172A" : isBright ? "#DDD6FE" : isMuted ? "#CBD5E1" : "#BAE6FD"} />
           </radialGradient>
           <linearGradient id={`${uid}_hair`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#3B2547" />
@@ -114,296 +307,274 @@ export default function SingaariAvatar({
           </clipPath>
         </defs>
 
-        {/* Soft ambient halo behind portrait */}
-        <circle
-          cx="50"
-          cy="50"
-          r="43"
-          fill="none"
-          stroke={isCelebrating ? "#F59E0B" : "#C7D2FE"}
-          strokeWidth="1"
-          opacity="0.45"
-        />
-
-        {/* Circular daily goal progress ring */}
-        {showRing && (
-          <>
-            <circle cx="50" cy="50" r={ringRadius} fill="none" stroke="#E2E8F0" strokeWidth="4.6" />
-            <circle
-              cx="50"
-              cy="50"
-              r={ringRadius}
-              fill="none"
-              stroke={clampedPct >= 100 ? "#10B981" : "#4F46E5"}
-              strokeWidth="4.6"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              transform="rotate(-90 50 50)"
-              style={{ transition: "stroke-dashoffset 450ms ease" }}
-            />
-          </>
-        )}
-
-        {/* Portrait circle */}
-        <circle cx="50" cy="50" r="41" fill={`url(#${uid}_bg)`} stroke="#FFFFFF" strokeWidth="2.6" />
+        {/* Layer: halo and progress ring */}
+        <g data-layer="bg-ring">
+          <circle cx="50" cy="50" r="43" fill="none" stroke={isBright ? "#F59E0B" : "#C7D2FE"} strokeWidth="1" opacity="0.45" />
+          {showRing && (
+            <>
+              <circle cx="50" cy="50" r={ringRadius} fill="none" stroke="#E2E8F0" strokeWidth="4.6" />
+              <circle
+                cx="50"
+                cy="50"
+                r={ringRadius}
+                fill="none"
+                stroke={clampedPct >= 100 ? "#10B981" : "#4F46E5"}
+                strokeWidth="4.6"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={dashOffset}
+                transform="rotate(-90 50 50)"
+                style={{ transition: "stroke-dashoffset 450ms ease" }}
+              />
+            </>
+          )}
+          <circle cx="50" cy="50" r="41" fill={`url(#${uid}_bg)`} stroke="#FFFFFF" strokeWidth="2.6" />
+        </g>
 
         {/* Subtle geometric night/celebration accents */}
-        {isSleepy && (
-          <g>
-            <circle cx="24" cy="24" r="1.7" fill="#FDE68A" opacity="0.9" />
-            <circle cx="77" cy="22" r="1.2" fill="#FEF08A" opacity="0.85" />
+        {isNight && (
+          <g data-layer="night-sky">
+            <circle cx="24" cy="24" r="1.6" fill="#FDE68A" opacity="0.88" />
+            <circle cx="77" cy="22" r="1.1" fill="#FEF08A" opacity="0.8" />
             <path d="M72 23 A5.8 5.8 0 1 0 78.6 29.8 A4.6 4.6 0 1 1 72 23 Z" fill="#FDE68A" />
           </g>
         )}
-        {isCelebrating && (
-          <g>
-            <polygon points="22,19 23.6,23.8 28.6,23.8 24.5,26.6 26,31.2 22,28.4 18,31.2 19.5,26.6 15.4,23.8 20.4,23.8" fill="#F59E0B" opacity="0.9" />
-            <circle cx="78" cy="22" r="2.2" fill="#0EA5E9" />
-            <rect x="73" y="15" width="3.4" height="3.4" rx="0.8" transform="rotate(24 74 17)" fill="#EC4899" />
+        {isBright && safeIntensity >= 3 && (
+          <g data-layer="soft-confetti" className="sg-soft-confetti">
+            <circle cx="20" cy="22" r="2.2" fill="#F59E0B" />
+            <rect x="75" y="16" width="3.5" height="3.5" rx="0.8" transform="rotate(24 76 18)" fill="#EC4899" />
+            <circle cx="80" cy="27" r="2" fill="#0EA5E9" />
           </g>
         )}
 
-        <g clipPath={`url(#${uid}_clip)`}>
-          {/* Cheering / Celebrating arms */}
-          {isArmsUp && (
-            <g>
-              <path d="M25 80 C19 67, 19 55, 22 49" stroke="#F4BE9A" strokeWidth="6.4" strokeLinecap="round" fill="none" />
-              <path d="M75 80 C81 67, 81 55, 78 49" stroke="#F4BE9A" strokeWidth="6.4" strokeLinecap="round" fill="none" />
-            </g>
-          )}
+        <g clipPath={`url(#${uid}_clip)`} className={actionClass}>
+          {/* Layer: arms behind body */}
+          <g data-layer="arms-back">
+            {activeArms === "arms_up" && (
+              <>
+                <path d="M25 80 C19 67, 19 55, 22 49" stroke="#F4BE9A" strokeWidth="6.2" strokeLinecap="round" fill="none" />
+                <path d="M75 80 C81 67, 81 55, 78 49" stroke="#F4BE9A" strokeWidth="6.2" strokeLinecap="round" fill="none" />
+              </>
+            )}
+          </g>
 
-          {/* Back hair */}
-          <path
-            d="M22 50 C18 72, 22 92, 28 96 L72 96 C78 92, 82 72, 78 50 C78 28, 66 17, 50 17 C34 17, 22 28, 22 50 Z"
-            fill={`url(#${uid}_hair)`}
-          />
+          {/* Layer: back hair */}
+          <g data-layer="hair-back">
+            <path
+              d="M22 50 C18 72, 22 92, 28 96 L72 96 C78 92, 82 72, 78 50 C78 28, 66 17, 50 17 C34 17, 22 28, 22 50 Z"
+              fill={`url(#${uid}_hair)`}
+            />
+          </g>
 
-          {/* Outfit body */}
-          <path d="M23 95 C26 75, 36 70, 50 70 C64 70, 74 75, 77 95 Z" fill={`url(#${uid}_top)`} />
-
-          {/* Outfit-specific details */}
-          {outfitMeta.style === "hoodie" && (
-            <g>
-              <path d="M40 71 Q50 81 60 71 L56 69 Q50 75 44 69 Z" fill="#FFFFFF" opacity="0.92" />
-              <line x1="45" y1="77" x2="45" y2="85" stroke={outfitMeta.trim} strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="55" y1="77" x2="55" y2="85" stroke={outfitMeta.trim} strokeWidth="1.5" strokeLinecap="round" />
-            </g>
-          )}
-          {outfitMeta.style === "kurta" && (
-            <g>
-              <path d="M43 70 L50 84 L57 70" fill="none" stroke={outfitMeta.trim} strokeWidth="2.1" strokeLinejoin="round" />
-              <circle cx="50" cy="81" r="1.2" fill={outfitMeta.trim} />
-              <circle cx="50" cy="85.5" r="1.2" fill={outfitMeta.trim} />
-            </g>
-          )}
-          {outfitMeta.style === "sweater" && (
-            <g>
-              <path d="M38 72 Q50 79 62 72" fill="none" stroke={outfitMeta.trim} strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M32 82 Q50 86 68 82" fill="none" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.4" />
-            </g>
-          )}
-          {outfitMeta.style === "jacket" && (
-            <g>
-              <path d="M42 70 L50 89 L58 70" fill="#E2E8F0" opacity="0.95" />
-              <path d="M42 70 L46 84" stroke={outfitMeta.trim} strokeWidth="1.8" strokeLinecap="round" />
-              <path d="M58 70 L54 84" stroke={outfitMeta.trim} strokeWidth="1.8" strokeLinecap="round" />
-            </g>
-          )}
-          {outfitMeta.style === "blazer" && (
-            <g>
-              <path d="M43 70 L50 87 L57 70" fill="#FFFFFF" opacity="0.96" />
-              <path d="M39 71 L48 86 M61 71 L52 86" stroke={outfitMeta.trim} strokeWidth="1.6" strokeLinecap="round" />
-              <circle cx="43" cy="82" r="1.3" fill={outfitMeta.trim} />
-            </g>
-          )}
-
-          {/* Headphones accessory around neck */}
-          {accessory === "headphones" && (
-            <g>
-              <path d="M35 72.5 Q50 84 65 72.5" stroke="#1E293B" strokeWidth="3" fill="none" strokeLinecap="round" />
-              <rect x="31.5" y="68.5" width="6.5" height="9" rx="2.8" fill="#0F172A" />
-              <rect x="62" y="68.5" width="6.5" height="9" rx="2.8" fill="#0F172A" />
-              <rect x="33" y="70.5" width="1.6" height="5" rx="0.8" fill="#38BDF8" />
-              <rect x="63.5" y="70.5" width="1.6" height="5" rx="0.8" fill="#38BDF8" />
-            </g>
-          )}
+          {/* Layer: body and outfit */}
+          <g data-layer="body">
+            <path d="M23 95 C26 75, 36 70, 50 70 C64 70, 74 75, 77 95 Z" fill={`url(#${uid}_top)`} />
+            {renderOutfitOverlay(outfitMeta)}
+            {(accessory === "headphones" || state.id === "focused") && (
+              <g data-layer="headphones">
+                <path d="M35 72.5 Q50 84 65 72.5" stroke="#1E293B" strokeWidth="3" fill="none" strokeLinecap="round" />
+                <rect x="31.5" y="68.5" width="6.5" height="9" rx="2.8" fill="#0F172A" />
+                <rect x="62" y="68.5" width="6.5" height="9" rx="2.8" fill="#0F172A" />
+                <rect x="33" y="70.5" width="1.6" height="5" rx="0.8" fill="#38BDF8" />
+                <rect x="63.5" y="70.5" width="1.6" height="5" rx="0.8" fill="#38BDF8" />
+              </g>
+            )}
+          </g>
 
           {/* Neck */}
           <rect x="44" y="62.5" width="12" height="11" rx="5" fill="#EDB089" />
-          <ellipse cx="50" cy="65" rx="5.5" ry="2.5" fill="#DC9872" opacity="0.35" />
 
-          {/* Head (tilts gently on listening / thinking) */}
-          <g transform={headTransform} style={{ transition: "transform 280ms ease" }}>
+          {/* Layer: head group */}
+          <g
+            data-layer="head"
+            style={{
+              transform: `rotate(${tiltDeg}deg)`,
+              transformOrigin: "50px 54px",
+              transition: motionOff ? "opacity 150ms ease" : "transform 260ms ease",
+            }}
+          >
             {/* Side bun */}
             <circle cx="72" cy="28.5" r="8.8" fill="#180F1E" />
-            <circle cx="69" cy="26" r="2.2" fill="#FFFFFF" opacity="0.12" />
+            {renderBunAccessory(accessory)}
 
-            {/* Study Pencil tucked in bun */}
-            {(accessory === "pencil_bun" || accessory === "none") && accessory === "pencil_bun" && (
-              <g transform="translate(65 24.5) rotate(-32)">
-                <rect x="0" y="0" width="17" height="3.2" rx="1" fill="#F59E0B" />
-                <polygon points="17,0 21,1.6 17,3.2" fill="#FDE68A" />
-                <polygon points="19.6,1.05 21,1.6 19.6,2.15" fill="#1E293B" />
-                <rect x="-2" y="0" width="2.5" height="3.2" rx="0.5" fill="#F43F5E" />
-              </g>
-            )}
-
-            {/* Starlight Clip accessory */}
-            {accessory === "sparkle_clip" && (
-              <g transform="translate(65 30) rotate(-12)">
-                <polygon points="0,-5 1.4,-1.4 5,0 1.4,1.4 0,5 -1.4,1.4 -5,0 -1.4,-1.4" fill="#FDE047" stroke="#F59E0B" strokeWidth="0.6" />
-              </g>
-            )}
-
-            {/* Ears & pearl studs */}
+            {/* Ears and studs */}
             <circle cx="28.2" cy="50.5" r="4.6" fill="#EDB089" />
             <circle cx="71.8" cy="50.5" r="4.6" fill="#EDB089" />
-            <circle cx="28.2" cy="53.6" r="1.5" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="0.4" />
-            <circle cx="71.8" cy="53.6" r="1.5" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="0.4" />
+            <circle cx="28.2" cy="53.6" r="1.4" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="0.4" />
+            <circle cx="71.8" cy="53.6" r="1.4" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="0.4" />
 
-            {/* Soft rounded face */}
+            {/* Face */}
             <ellipse cx="50" cy="49.5" rx="21.6" ry="20.6" fill={`url(#${uid}_skin)`} />
 
-            {/* Warm blush */}
-            <ellipse cx="36" cy="55" rx="4.4" ry="2.5" fill="#FB7185" opacity={isArmsUp ? "0.42" : "0.24"} />
-            <ellipse cx="64" cy="55" rx="4.4" ry="2.5" fill="#FB7185" opacity={isArmsUp ? "0.42" : "0.24"} />
+            {/* Layer: blush */}
+            <g data-layer="blush" opacity={state.blushOpacity} style={{ transition: "opacity 240ms ease" }}>
+              <ellipse cx="36" cy="55" rx="4.4" ry="2.5" fill="#FB7185" />
+              <ellipse cx="64" cy="55" rx="4.4" ry="2.5" fill="#FB7185" />
+            </g>
 
-            {/* Hair bangs with glossy arc */}
+            {/* Hair bangs and bindi */}
             <path
               d="M27 46.5 C27 28.5, 38 20.5, 50 20.5 C62 20.5, 73 28.5, 73 46.5 C68 37, 61 33, 54.5 34.5 C51.5 37.5, 48.5 38.2, 45.2 35.2 C38.5 35, 33 38.5, 27 46.5 Z"
               fill={`url(#${uid}_hair)`}
             />
-            <path d="M35 27 Q46 21.5 58 26.5" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.22" />
+            <path d="M35 27 Q46 21.5 58 26.5" fill="none" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" opacity="0.2" />
+            {renderHeadTopAccessory(accessory)}
+            <circle cx="50" cy="41.2" r="1.25" fill="#E11D48" />
 
-            {/* Small bindi */}
-            <circle cx="50" cy="41.2" r="1.3" fill="#E11D48" />
+            {/* Layer: brows (5 shapes) */}
+            <g data-layer="brows">{renderBrows(state.brows)}</g>
 
-            {/* Eyebrows */}
-            {isConcerned ? (
-              <g stroke="#2B1B30" strokeWidth="1.9" strokeLinecap="round" fill="none">
-                <path d="M35.8 43.6 Q40 41.2 44.2 44.5" />
-                <path d="M55.8 44.5 Q60 41.2 64.2 43.6" />
-              </g>
-            ) : isThinking ? (
-              <g stroke="#2B1B30" strokeWidth="1.9" strokeLinecap="round" fill="none">
-                <path d="M35.8 42.8 Q40 40.8 44.2 42.8" />
-                <path d="M55.8 40.6 Q60 38.6 64.2 41.2" />
-              </g>
-            ) : (
-              <g stroke="#2B1B30" strokeWidth="1.8" strokeLinecap="round" fill="none">
-                <path d="M35.8 43 Q40 40.8 44.2 43" />
-                <path d="M55.8 43 Q60 40.8 64.2 43" />
-              </g>
-            )}
+            {/* Layer: eyes and tracked pupils */}
+            <g data-layer="eyes">
+              {state.eyes === "half_closed" || blinking ? (
+                <g stroke="#2B1B30" strokeWidth="2.2" strokeLinecap="round" fill="none">
+                  <path d="M36 49.5 Q40 53 44 49.5" />
+                  <path d="M56 49.5 Q60 53 64 49.5" />
+                </g>
+              ) : state.eyes === "curved" ? (
+                <g stroke="#2B1B30" strokeWidth="2.35" strokeLinecap="round" fill="none">
+                  <path d="M36 51 Q40 45.8 44 51" />
+                  <path d="M56 51 Q60 45.8 64 51" />
+                </g>
+              ) : (
+                <g>
+                  <ellipse cx="40" cy="49.2" rx={state.eyes === "wide" ? 4.1 : 3.5} ry={state.eyes === "wide" ? 4.5 : 3.9} fill="#FFFFFF" stroke="#231429" strokeWidth="0.9" />
+                  <ellipse cx="60" cy="49.2" rx={state.eyes === "wide" ? 4.1 : 3.5} ry={state.eyes === "wide" ? 4.5 : 3.9} fill="#FFFFFF" stroke="#231429" strokeWidth="0.9" />
+                  <g
+                    data-layer="eyes-pupils"
+                    style={{
+                      transform: `translate(${gazeX.toFixed(2)}px, ${gazeY.toFixed(2)}px)`,
+                      transition: motionOff ? "none" : "transform 160ms ease-out",
+                    }}
+                  >
+                    <circle cx="40" cy="49.3" r={state.eyes === "wide" ? 2.6 : 2.3} fill="#231429" />
+                    <circle cx="60" cy="49.3" r={state.eyes === "wide" ? 2.6 : 2.3} fill="#231429" />
+                    <circle cx="39" cy="48.2" r="0.9" fill="#FFFFFF" />
+                    <circle cx="59" cy="48.2" r="0.9" fill="#FFFFFF" />
+                  </g>
+                  <path d="M35.8 47.4 Q40 44.5 44.2 47.4" stroke="#231429" strokeWidth="1.25" fill="none" strokeLinecap="round" />
+                  <path d="M55.8 47.4 Q60 44.5 64.2 47.4" stroke="#231429" strokeWidth="1.25" fill="none" strokeLinecap="round" />
+                </g>
+              )}
+            </g>
 
-            {/* Eyes */}
-            {isSleepy || blinking ? (
-              <g stroke="#2B1B30" strokeWidth="2.2" strokeLinecap="round" fill="none">
-                <path d="M36 49.5 Q40 53 44 49.5" />
-                <path d="M56 49.5 Q60 53 64 49.5" />
-              </g>
-            ) : isArmsUp ? (
-              <g stroke="#2B1B30" strokeWidth="2.4" strokeLinecap="round" fill="none">
-                <path d="M36 51 Q40 45.6 44 51" />
-                <path d="M56 51 Q60 45.6 64 51" />
-              </g>
-            ) : (
-              <g>
-                <ellipse cx="40" cy="49.2" rx="3.5" ry="3.9" fill="#231429" />
-                <ellipse cx="60" cy="49.2" rx="3.5" ry="3.9" fill="#231429" />
-                <circle cx={isThinking ? "41" : "38.8"} cy={isThinking ? "47.6" : "47.7"} r="1.35" fill="#FFFFFF" />
-                <circle cx={isThinking ? "61" : "58.8"} cy={isThinking ? "47.6" : "47.7"} r="1.35" fill="#FFFFFF" />
-                <circle cx="41.2" cy="50.8" r="0.65" fill="#FFFFFF" opacity="0.7" />
-                <circle cx="61.2" cy="50.8" r="0.65" fill="#FFFFFF" opacity="0.7" />
-                <path d="M35.8 47.6 Q40 44.5 44.2 47.6" stroke="#231429" strokeWidth="1.25" fill="none" strokeLinecap="round" />
-                <path d="M55.8 47.6 Q60 44.5 64.2 47.6" stroke="#231429" strokeWidth="1.25" fill="none" strokeLinecap="round" />
-              </g>
-            )}
-
-            {/* Glasses accessory */}
-            {accessory === "glasses" && (
-              <g fill="none" stroke="#312E81" strokeWidth="1.5">
-                <rect x="33.5" y="44.5" width="13" height="9.4" rx="3.6" fill="rgba(224,242,254,0.22)" />
-                <rect x="53.5" y="44.5" width="13" height="9.4" rx="3.6" fill="rgba(224,242,254,0.22)" />
-                <line x1="46.5" y1="49" x2="53.5" y2="49" />
-              </g>
-            )}
+            {renderEyeAccessory(accessory)}
 
             {/* Nose */}
             <path d="M49.4 53.2 Q50 54.6 51.2 54.1" stroke="#CE8E6E" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 
-            {/* Mouth */}
-            {isArmsUp ? (
-              <path d="M43.8 58.5 Q50 66.2 56.2 58.5 Z" fill="#E11D48" stroke="#9F1239" strokeWidth="1" strokeLinejoin="round" />
-            ) : isConcerned ? (
-              <path d="M45 61.3 Q50 58.9 55 61.3" stroke="#9F1239" strokeWidth="1.9" strokeLinecap="round" fill="none" />
-            ) : isThinking ? (
-              <path d="M46.5 60.2 Q50.5 60.8 53.8 59.3" stroke="#9F1239" strokeWidth="1.8" strokeLinecap="round" fill="none" />
-            ) : isSleepy ? (
-              <ellipse cx="50" cy="60.4" rx="2.5" ry="2" fill="#E11D48" opacity="0.7" />
-            ) : isEncouraging ? (
-              <path d="M43.8 58.7 Q50 64.6 56.2 58.5" stroke="#9F1239" strokeWidth="2.1" strokeLinecap="round" fill="none" />
-            ) : (
-              <path d="M44.5 58.8 Q50 63.6 55.5 58.8" stroke="#9F1239" strokeWidth="2" strokeLinecap="round" fill="none" />
-            )}
+            {/* Layer: mouth */}
+            <g data-layer="mouth">{renderMouth(mouthShape)}</g>
 
-            {/* Hand on chin when thinking */}
-            {isThinking && (
-              <ellipse cx="44" cy="65.6" rx="4.5" ry="3.2" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1.1" />
+            {/* Layer: head-adjacent arms */}
+            {activeArms === "hand_on_chin" && (
+              <ellipse data-layer="arm-left" cx="44" cy="65.6" rx="4.5" ry="3.1" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1.1" />
+            )}
+            {activeArms === "yawn_cover" && (
+              <ellipse data-layer="arm-left" cx="50" cy="61.5" rx="5.2" ry="4" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1.1" />
+            )}
+            {activeArms === "hand_behind_neck" && (
+              <ellipse data-layer="arm-right" cx="65" cy="62.5" rx="4" ry="3" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1.1" />
             )}
           </g>
 
-          {/* Warm tea cup accessory */}
-          {accessory === "cup" && (
-            <g transform="translate(56.5 76.5)">
-              <rect x="0" y="3" width="11.5" height="10.5" rx="2.2" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.2" />
-              <path d="M11.5 5.5 C14.5 5.5, 14.5 10.5, 11.5 10.5" fill="none" stroke="#94A3B8" strokeWidth="1.2" />
-              <path d="M3 1 Q4 -1 3 -2.5" fill="none" stroke="#CBD5E1" strokeWidth="1.1" strokeLinecap="round" />
-              <path d="M7.5 1 Q8.5 -1 7.5 -2.5" fill="none" stroke="#CBD5E1" strokeWidth="1.1" strokeLinecap="round" />
+          {/* Layer: chest/front arms */}
+          {activeArms === "hand_on_heart" && (
+            <ellipse data-layer="arm-right" cx="50" cy="79" rx="5.4" ry="3.8" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1.1" />
+          )}
+          {activeArms === "hands_clasped" && (
+            <g data-layer="arms-front">
+              <ellipse cx="47.5" cy="82" rx="4.6" ry="3.2" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1" />
+              <ellipse cx="52.5" cy="82" rx="4.6" ry="3.2" fill="#F8C8A8" stroke="#C98A68" strokeWidth="1" />
             </g>
           )}
+          {activeArms === "palm_down" && (
+            <path
+              data-layer="arm-right"
+              d="M62 79 Q69 75 76 79"
+              stroke="#F8C8A8"
+              strokeWidth="4.4"
+              strokeLinecap="round"
+              fill="none"
+            />
+          )}
+
+          {/* Layer: props */}
+          <g data-layer="props">
+            {activeProp === "tea_cup" && (
+              <g transform="translate(56.5 76.5)">
+                <rect x="0" y="3" width="11.5" height="10.5" rx="2.2" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.2" />
+                <path d="M11.5 5.5 C14.5 5.5, 14.5 10.5, 11.5 10.5" fill="none" stroke="#94A3B8" strokeWidth="1.2" />
+                <path className="sg-steam" d="M3 1 Q4 -1 3 -2.5" fill="none" stroke="#CBD5E1" strokeWidth="1.1" strokeLinecap="round" />
+                <path className="sg-steam" d="M7.5 1 Q8.5 -1 7.5 -2.5" fill="none" stroke="#CBD5E1" strokeWidth="1.1" strokeLinecap="round" />
+              </g>
+            )}
+            {activeProp === "notebook" && (
+              <g transform="translate(36 78)">
+                <rect x="0" y="0" width="20" height="14" rx="2" fill="#E0E7FF" stroke="#4F46E5" strokeWidth="1.2" />
+                <line x1="4" y1="0" x2="4" y2="14" stroke="#4F46E5" strokeWidth="1" />
+                <line x1="7" y1="4.5" x2="16" y2="4.5" stroke="#818CF8" strokeWidth="1" />
+                <line x1="7" y1="8" x2="14" y2="8" stroke="#818CF8" strokeWidth="1" />
+              </g>
+            )}
+            {activeProp === "laptop" && (
+              <g transform="translate(33 77)">
+                <rect x="3" y="0" width="28" height="15" rx="2" fill="#1E293B" stroke="#64748B" strokeWidth="1" />
+                <rect x="0" y="14" width="34" height="3" rx="1.2" fill="#94A3B8" />
+                <line x1="8" y1="5" x2="21" y2="5" stroke="#38BDF8" strokeWidth="1.3" strokeLinecap="round" />
+                <line x1="8" y1="9" x2="17" y2="9" stroke="#34D399" strokeWidth="1.3" strokeLinecap="round" />
+              </g>
+            )}
+            {activeProp === "pencil" && (
+              <g transform="translate(60 76) rotate(-25)">
+                <rect x="0" y="0" width="14" height="2.8" rx="1" fill="#F59E0B" />
+                <polygon points="14,0 17.5,1.4 14,2.8" fill="#FDE68A" />
+              </g>
+            )}
+          </g>
         </g>
 
-        {/* Waving hand */}
-        {waving && (
-          <g className="singaari-wave" style={{ transformOrigin: "82px 76px" }}>
+        {/* Outer hand gestures (wave, thumbs up, pointing, badge slide-in) */}
+        {activeArms === "wave" && (
+          <g data-layer="arm-right" className={!motionOff ? "sg-act-wave" : ""} style={{ transformOrigin: "82px 76px" }}>
             <path
               d="M78 73 C78 65, 81 62, 83 62 C85 62, 85 67, 85 70 L87 63 C88 61, 90.5 62, 90 65 L88 73 C90 71, 92.5 72, 91 75 L85 81 C81 84, 77 80, 78 73 Z"
               fill="#F8C8A8"
               stroke="#C98A68"
               strokeWidth="1.2"
-              strokeLinejoin="round"
             />
           </g>
         )}
-
-        {/* Encouraging badge */}
-        {isEncouraging && !waving && (
-          <g transform="translate(74 68)">
+        {activeArms === "thumbs_up" && (
+          <g data-layer="arm-right" transform="translate(74 68)">
             <circle cx="9" cy="9" r="9" fill="#10B981" stroke="#FFFFFF" strokeWidth="2" />
             <path d="M6.5 9.5 L6.5 13 L12.2 13 C12.8 13 13.2 12.6 13.2 12 L13.6 9 C13.6 8.4 13.2 8 12.6 8 L10.2 8 L10.6 5.6 C10.6 5 10.1 4.6 9.6 4.8 L6.5 9.5 Z" fill="#FFFFFF" />
           </g>
         )}
+        {activeProp === "badge" && (
+          <g data-layer="badge" className="sg-badge-slide" transform="translate(74 66)">
+            <circle cx="9" cy="9" r="9" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="2" />
+            <polygon points="9,4 10.5,7.3 14,7.6 11.4,10 12.2,13.5 9,11.6 5.8,13.5 6.6,10 4,7.6 7.5,7.3" fill="#FFFFFF" />
+          </g>
+        )}
+        {(activeArms === "point_left" || activeArms === "point_right" || activeArms === "point_up" || activeArms === "point_down") && (
+          <g
+            data-layer="pointer"
+            transform={
+              activeArms === "point_left"
+                ? "translate(6 44) rotate(180 6 6)"
+                : activeArms === "point_up"
+                ? "translate(44 2) rotate(-90 6 6)"
+                : activeArms === "point_down"
+                ? "translate(44 84) rotate(90 6 6)"
+                : "translate(82 44)"
+            }
+          >
+            <circle cx="6" cy="6" r="7.5" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="1.6" />
+            <path d="M3 6 H9 M6.5 3.5 L9 6 L6.5 8.5" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </g>
+        )}
       </svg>
-
-      <style>{`
-        @keyframes sgWave {
-          0%, 100% { transform: rotate(0deg); }
-          25% { transform: rotate(15deg); }
-          50% { transform: rotate(-7deg); }
-          75% { transform: rotate(13deg); }
-        }
-        @keyframes sgBreathe {
-          0%, 100% { transform: translateY(0px) scale(1); }
-          50% { transform: translateY(-1.2px) scale(1.012); }
-        }
-        .singaari-wave { animation: sgWave 1.2s ease-in-out infinite; }
-        .singaari-breathe { animation: sgBreathe 4.2s ease-in-out infinite; }
-        @media (prefers-reduced-motion: reduce) {
-          .singaari-wave, .singaari-breathe { animation: none; }
-        }
-      `}</style>
     </div>
   );
 }

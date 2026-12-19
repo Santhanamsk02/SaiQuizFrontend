@@ -58,6 +58,10 @@ export default function SingaariPanel({ open, initialTab = "chat", onClose }) {
   const {
     state,
     editorSnapshot,
+    expressiveness,
+    hapticsEnabled,
+    setExpressiveness,
+    setHapticsEnabled,
     updateSettings,
     recordMood,
     resetGoals,
@@ -525,6 +529,57 @@ export default function SingaariPanel({ open, initialTab = "chat", onClose }) {
                     <span
                       className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
                         settings.sound_enabled ? "left-[22px]" : "left-0.5"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Expressiveness (client storage only) */}
+                <div className="rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs font-bold text-slate-900">Expressiveness</p>
+                  <p className="mb-2 text-[11px] text-slate-500">
+                    Minimal keeps calm face changes with no body gestures or sounds.
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: "full", label: "Full" },
+                      { id: "gentle", label: "Gentle" },
+                      { id: "minimal", label: "Minimal" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setExpressiveness(opt.id)}
+                        className={`min-h-[32px] rounded-lg border text-[11px] font-bold transition-colors ${
+                          expressiveness === opt.id
+                            ? "border-indigo-500 bg-indigo-600 text-white"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Soft mobile celebration haptics (off by default, client storage only) */}
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 p-3">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900">Celebration Vibration</p>
+                    <p className="text-[11px] text-slate-500">Short mobile pulse on big wins only</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(hapticsEnabled)}
+                    onClick={() => setHapticsEnabled(!hapticsEnabled)}
+                    className={`relative h-6 w-11 rounded-full transition-colors ${
+                      hapticsEnabled ? "bg-indigo-600" : "bg-slate-300"
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                        hapticsEnabled ? "left-[22px]" : "left-0.5"
                       }`}
                     />
                   </button>

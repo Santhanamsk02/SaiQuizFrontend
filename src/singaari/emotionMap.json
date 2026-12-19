@@ -1,0 +1,286 @@
+{
+  "app_opened_first_time": {
+    "emotion": "welcoming",
+    "intensity": 3,
+    "duration_ms": 4200,
+    "action": "wave",
+    "proactive": false
+  },
+  "daily_first_visit": {
+    "emotion": "happy",
+    "by_time_of_day": {
+      "morning": { "emotion": "happy", "intensity": 2 },
+      "afternoon": { "emotion": "happy", "intensity": 1 },
+      "evening": { "emotion": "neutral", "intensity": 1 },
+      "late_night": { "emotion": "sleepy", "intensity": 1 },
+      "very_late": { "emotion": "sleepy", "intensity": 2 }
+    },
+    "intensity": 1,
+    "duration_ms": 3600,
+    "proactive": true
+  },
+  "tour_step_changed": {
+    "emotion": "curious",
+    "intensity": 1,
+    "duration_ms": 2600,
+    "action": "peek",
+    "proactive": false
+  },
+  "tour_completed": {
+    "emotion": "celebrating",
+    "intensity": 3,
+    "duration_ms": 5000,
+    "action": "arms_up",
+    "sound": "celebrate",
+    "haptic": true,
+    "proactive": false
+  },
+  "goal_set": {
+    "emotion": "encouraging",
+    "intensity": 1,
+    "duration_ms": 3000,
+    "action": "thumbs_up",
+    "sound": "chime",
+    "proactive": false
+  },
+  "goal_unit_completed": {
+    "emotion": "encouraging",
+    "intensity": 1,
+    "duration_ms": 3600,
+    "action": "fist_pump_small",
+    "sound": "chime",
+    "proactive": false
+  },
+  "goal_halfway": {
+    "emotion": "proud",
+    "intensity": 2,
+    "duration_ms": 4000,
+    "action": "hand_on_heart",
+    "sound": "chime",
+    "proactive": false
+  },
+  "goal_completed": {
+    "emotion": "cheering",
+    "intensity": 3,
+    "duration_ms": 5200,
+    "action": "arms_up",
+    "sound": "celebrate",
+    "haptic": true,
+    "proactive": false
+  },
+  "code_run_success": {
+    "emotion": "happy",
+    "intensity": 1,
+    "duration_ms": 2600,
+    "action": "nod",
+    "proactive": false
+  },
+  "code_compile_error": {
+    "emotion": "reassuring",
+    "intensity": 1,
+    "error_ladder": [
+      { "emotion": "reassuring", "intensity": 1, "action": "palm_down_calm" },
+      { "emotion": "concerned", "intensity": 2, "action": "head_tilt" },
+      { "emotion": "concerned", "intensity": 2, "action": "hand_on_heart", "offer_hint": true }
+    ],
+    "duration_ms": 3800,
+    "proactive": false
+  },
+  "sql_syntax_error": {
+    "emotion": "reassuring",
+    "intensity": 1,
+    "error_ladder": [
+      { "emotion": "reassuring", "intensity": 1, "action": "palm_down_calm" },
+      { "emotion": "concerned", "intensity": 2, "action": "head_tilt" },
+      { "emotion": "concerned", "intensity": 2, "action": "hand_on_heart", "offer_hint": true }
+    ],
+    "duration_ms": 3800,
+    "proactive": false
+  },
+  "tests_failed": {
+    "emotion": "encouraging",
+    "intensity": 1,
+    "error_ladder": [
+      { "emotion": "encouraging", "intensity": 1, "action": "head_tilt" },
+      { "emotion": "reassuring", "intensity": 2, "action": "palm_down_calm" },
+      { "emotion": "concerned", "intensity": 2, "action": "hand_on_heart", "offer_hint": true }
+    ],
+    "duration_ms": 3800,
+    "offer_hint": true,
+    "proactive": false
+  },
+  "solved_first_attempt": {
+    "emotion": "proud",
+    "intensity": 3,
+    "duration_ms": 4800,
+    "action": "clap_soft",
+    "sound": "celebrate",
+    "haptic": true,
+    "proactive": false
+  },
+  "solved_after_many_attempts": {
+    "emotion": "proud",
+    "follow_up": "relieved",
+    "intensity": 2,
+    "duration_ms": 4200,
+    "action": "hand_on_heart",
+    "sound": "chime",
+    "proactive": false
+  },
+  "streak_milestone": {
+    "emotion": "celebrating",
+    "intensity": 3,
+    "duration_ms": 5200,
+    "action": "arms_up",
+    "sound": "celebrate",
+    "haptic": true,
+    "proactive": false
+  },
+  "streak_at_risk": {
+    "emotion": "concerned",
+    "intensity": 1,
+    "duration_ms": 4000,
+    "action": "head_tilt",
+    "proactive": true
+  },
+  "missed_yesterday": {
+    "emotion": "relieved",
+    "intensity": 1,
+    "duration_ms": 3800,
+    "action": "shrug_soft",
+    "proactive": true
+  },
+  "three_plus_missed_days": {
+    "emotion": "concerned",
+    "intensity": 1,
+    "duration_ms": 4200,
+    "action": "hand_on_heart",
+    "offer_gentle_goal": true,
+    "proactive": true
+  },
+  "match_won": {
+    "emotion": "cheering",
+    "intensity": 3,
+    "duration_ms": 5000,
+    "action": "arms_up",
+    "sound": "celebrate",
+    "haptic": true,
+    "proactive": false
+  },
+  "match_lost": {
+    "emotion": "comforting",
+    "intensity": 2,
+    "duration_ms": 4400,
+    "action": "hand_on_heart",
+    "proactive": false
+  },
+  "match_invite_received": {
+    "emotion": "playful",
+    "intensity": 2,
+    "duration_ms": 3800,
+    "action": "spin_pencil",
+    "proactive": true
+  },
+  "mood_tired": {
+    "emotion": "concerned",
+    "intensity": 1,
+    "duration_ms": 4000,
+    "action": "sip_tea",
+    "proactive": false
+  },
+  "mood_good": {
+    "emotion": "happy",
+    "intensity": 2,
+    "duration_ms": 3200,
+    "action": "nod",
+    "proactive": false
+  },
+  "user_typing_in_chat": {
+    "emotion": "listening",
+    "intensity": 1,
+    "duration_ms": 2400,
+    "action": "head_tilt",
+    "proactive": false
+  },
+  "message_sent": {
+    "emotion": "thinking",
+    "pre_action": "nod",
+    "intensity": 1,
+    "duration_ms": 5000,
+    "action": "hand_on_chin",
+    "proactive": false
+  },
+  "reply_streaming": {
+    "emotion": "explaining",
+    "intensity": 1,
+    "duration_ms": 8000,
+    "action": "type_on_laptop",
+    "proactive": false
+  },
+  "reply_done": {
+    "emotion": "happy",
+    "intensity": 1,
+    "duration_ms": 2200,
+    "action": "nod",
+    "proactive": false
+  },
+  "user_thanks_her": {
+    "emotion": "shy",
+    "follow_up": "happy",
+    "intensity": 2,
+    "duration_ms": 3200,
+    "action": "hide_behind_notebook",
+    "proactive": false
+  },
+  "llm_unavailable": {
+    "emotion": "apologetic",
+    "intensity": 1,
+    "duration_ms": 3800,
+    "action": "shake_head_gently",
+    "proactive": false
+  },
+  "focus_mode_start": {
+    "emotion": "focused",
+    "intensity": 1,
+    "duration_ms": 0,
+    "action": "write_in_notebook",
+    "proactive": false
+  },
+  "focus_mode_end": {
+    "emotion": "proud",
+    "intensity": 2,
+    "duration_ms": 4000,
+    "action": "stretch",
+    "sound": "chime",
+    "proactive": false
+  },
+  "late_night_session": {
+    "emotion": "concerned",
+    "intensity": 1,
+    "duration_ms": 4200,
+    "action": "yawn",
+    "proactive": true
+  },
+  "idle_long": {
+    "emotion": "sleepy",
+    "intensity": 1,
+    "duration_ms": 0,
+    "action": "yawn",
+    "proactive": false
+  },
+  "weekend_or_friday": {
+    "emotion": "playful",
+    "intensity": 1,
+    "duration_ms": 3600,
+    "action": "spin_pencil",
+    "proactive": true
+  },
+  "unexpected_win": {
+    "emotion": "surprised",
+    "follow_up": "proud",
+    "intensity": 2,
+    "duration_ms": 950,
+    "action": "lean_back",
+    "proactive": false
+  }
+}

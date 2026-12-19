@@ -11,7 +11,36 @@ import {
   getReactionMessage,
 } from "./MotivationEngine";
 import { sanitizeSingaariText } from "./sanitizer";
-import { playSingaariSound } from "./sound";
+import { playSingaariSound, triggerSingaariHaptic } from "./sound";
+import { singaariBus } from "./eventBus";
+import personality from "./personality.json";
+import {
+  applyEmotionEvent,
+  applyFeel,
+  computeBaseMood,
+  createEmotionEngineState,
+  tickEmotionEngine,
+} from "./emotionEngine";
+
+const EMOTION_PREFS_KEY = "singaari_emotion_prefs_v1";
+
+function loadClientEmotionPrefs() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(EMOTION_PREFS_KEY) || "{}");
+    const expr = ["full", "gentle", "minimal"].includes(raw.expressiveness) ? raw.expressiveness : "full";
+    return { expressiveness: expr, hapticsEnabled: Boolean(raw.hapticsEnabled) };
+  } catch {
+    return { expressiveness: "full", hapticsEnabled: false };
+  }
+}
+
+function saveClientEmotionPrefs(prefs) {
+  try {
+    window.localStorage.setItem(EMOTION_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage issues
+  }
+}
 
 const SingaariContext = createContext(null);
 
@@ -42,6 +71,176 @@ export function SingaariProvider({ children }) {
   const [bubble, setBubble] = useState(null);
   const [hasUnread, setHasUnread] = useState(false);
   const [resumeTourPrompt, setResumeTourPrompt] = useState(false);
+
+  // Client-only EmotionEngine preferences & state (no backend schema needed)
+  const initialPrefs = useMemo(() => loadClientEmotionPrefs(), []);
+  const [expressiveness, setExpressivenessState] = useState(initialPrefs.expressiveness);
+  const [hapticsEnabled, setHapticsEnabledState] = useState(initialPrefs.hapticsEnabled);
+  const [emotionState, setEmotionState] = useState(() => ({
+    ...createEmotionEngineState({ now: Date.now(), hour: new Date().getHours() }),
+    expressiveness: initialPrefs.expressiveness,
+  }));
+  const emotionRef = useRef(emotionState);
+  useEffect(() => {
+    emotionRef.current = emotionState;
+  }, [emotionState]);
+
+  const setExpressiveness = useCallback((nextExpr) => {
+    const clean = ["full", "gentle", "minimal"].includes(nextExpr) ? nextExpr : "full";
+    setExpressivenessState(clean);
+    saveClientEmotionPrefs({ expressiveness: clean, hapticsEnabled });
+    setEmotionState((prev) => ({
+      ...prev,
+      expressiveness: clean,
+      ...(clean === "minimal" ? { activeAction: null, intensity: 1 } : {}),
+    }));
+  }, [hapticsEnabled]);
+
+  const setHapticsEnabled = useCallback((nextVal) => {
+    const clean = Boolean(nextVal);
+    setHapticsEnabledState(clean);
+    saveClientEmotionPrefs({ expressiveness, hapticsEnabled: clean });
+  }, [expressiveness]);
+
+  const feel = useCallback(
+    (emotion, opts = {}) => {
+      const now = Date.now();
+      const hour = new Date().getHours();
+      const cur = emotionRef.current;
+      const result = applyFeel(cur, emotion, { ...opts, now, hour });
+      if (result.accepted) {
+        emotionRef.current = result.state;
+        setEmotionState(result.state);
+        if (result.state.soundHint && stateRef.current?.settings?.sound_enabled) {
+          playSingaariSound(result.state.soundHint, true);
+        }
+        if (result.state.shouldHaptic && hapticsEnabled) {
+          triggerSingaariHaptic(true);
+        }
+      }
+      return result;
+    },
+    [hapticsEnabled]
+  );
+
+  // Sync base mood, snooze, and editor typing with EmotionEngine + subscribe to eventBus
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const unsub = singaariBus.onAny((eventName, payload) => {
+      const now = Date.now();
+      const hour = new Date().getHours();
+      const result = applyEmotionEvent(emotionRef.current, eventName, payload || {}, { now, hour });
+      emotionRef.current = result.state;
+      setEmotionState(result.state);
+      if (result.accepted) {
+        if (result.state.soundHint && stateRef.current?.settings?.sound_enabled) {
+          playSingaariSound(result.state.soundHint, true);
+        }
+        if (result.state.shouldHaptic && hapticsEnabled) {
+          triggerSingaariHaptic(true);
+        }
+      }
+    });
+    return unsub;
+  }, [enabled, hapticsEnabled]);
+
+  // Shared single-interval emotion ticker: neutral bridge, follow-ups, expiry, inactivity ladder
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const id = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      const next = tickEmotionEngine(emotionRef.current, Date.now());
+      if (next !== emotionRef.current) {
+        emotionRef.current = next;
+        setEmotionState(next);
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [enabled]);
+
+  // Track user activity for inactivity ladder (2m relaxed, 10m sleepy, 30m quiet) + wake stretch
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return undefined;
+    const bump = () => {
+      const now = Date.now();
+      const cur = emotionRef.current;
+      const wasSleeping = cur.inactivityStage === "sleepy" || cur.inactivityStage === "quiet";
+      const next = {
+        ...cur,
+        lastActivityAt: now,
+        inactivityStage: "active",
+        ...(wasSleeping ? { currentEmotion: "relieved", activeAction: "stretch", expiresAt: now + 1800 } : {}),
+      };
+      emotionRef.current = next;
+      if (wasSleeping || cur.inactivityStage !== "active") {
+        setEmotionState(next);
+      }
+    };
+    window.addEventListener("pointerdown", bump, { passive: true });
+    window.addEventListener("keydown", bump, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", bump);
+      window.removeEventListener("keydown", bump);
+    };
+  }, [enabled]);
+
+  // Calm idle micro-actions every 20-40s only when no bubble is open and not typing/focused
+  useEffect(() => {
+    if (!enabled || expressiveness === "minimal") return undefined;
+    const pool = personality.idle_micro_actions || ["adjust_hair", "sip_tea", "write_in_notebook", "stretch"];
+    let timer = null;
+    const schedule = () => {
+      const wait = 20000 + Math.random() * 20000;
+      timer = window.setTimeout(() => {
+        const cur = emotionRef.current;
+        if (
+          !document.hidden &&
+          !bubble &&
+          !cur.isTypingInEditor &&
+          !cur.focusMode &&
+          !cur.snoozed &&
+          cur.inactivityStage === "active" &&
+          cur.expiresAt === 0
+        ) {
+          const action = pool[Math.floor(Math.random() * pool.length)];
+          const next = { ...cur, activeAction: action, expiresAt: Date.now() + 2000 };
+          emotionRef.current = next;
+          setEmotionState(next);
+        }
+        schedule();
+      }, wait);
+    };
+    schedule();
+    return () => {
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [enabled, expressiveness, bubble]);
+
+  // Expose dev-only helper for manual testing in console
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    window.singaari = { feel, emit: (ev, payload) => singaariBus.emit(ev, payload) };
+    return () => {
+      delete window.singaari;
+    };
+  }, [feel]);
+
+  // Keep EmotionEngine baseMood and snooze synced with loaded state
+  useEffect(() => {
+    if (!state) return;
+    const baseMood = computeBaseMood({
+      hour: new Date().getHours(),
+      mood: state.goal?.mood || null,
+      completionPct: state.progress?.completion_pct || 0,
+      missedYesterday: Boolean(state.streak?.missed_yesterday),
+    });
+    const snoozed = state.settings?.snoozed_date === getLocalDateKey();
+    setEmotionState((prev) => {
+      const next = { ...prev, baseMood, snoozed };
+      emotionRef.current = next;
+      return next;
+    });
+  }, [state]);
 
   const bubbleTimerRef = useRef(null);
   const popupTimerRef = useRef(null);
@@ -164,11 +363,17 @@ export function SingaariProvider({ children }) {
       }
       if (typing) {
         isTypingRef.current = true;
+        emotionRef.current = { ...emotionRef.current, isTypingInEditor: true };
+        setEmotionState(emotionRef.current);
         typingIdleTimerRef.current = window.setTimeout(() => {
           isTypingRef.current = false;
+          emotionRef.current = { ...emotionRef.current, isTypingInEditor: false };
+          setEmotionState(emotionRef.current);
         }, 12000);
       } else {
         isTypingRef.current = false;
+        emotionRef.current = { ...emotionRef.current, isTypingInEditor: false };
+        setEmotionState(emotionRef.current);
         flushQueue();
       }
     },
@@ -216,9 +421,14 @@ export function SingaariProvider({ children }) {
         const s = loaded.settings || {};
 
         if (!s.welcome_seen) {
+          singaariBus.emit("app_opened_first_time");
           setWelcomeOpen(true);
           return;
         }
+        singaariBus.emit("daily_first_visit", {
+          missedYesterday: Boolean(loaded.streak?.missed_yesterday && !loaded.streak?.active_today),
+          hour: new Date().getHours(),
+        });
         if (s.tour_status === "in_progress") {
           setTourStep(s.tour_step || 0);
           setResumeTourPrompt(true);
@@ -459,6 +669,7 @@ export function SingaariProvider({ children }) {
     if (wasSingle) return;
     setResumeTourPrompt(false);
     setConfettiActive(true);
+    singaariBus.emit("tour_completed");
     const res = await storage.recordEvent("tour_completed");
     if (res?.state) setState(res.state);
     const isTanglish = Boolean(stateRef.current?.settings?.tanglish_enabled);
@@ -480,6 +691,7 @@ export function SingaariProvider({ children }) {
     async (payload) => {
       const next = await storage.saveGoals({ date_key: getLocalDateKey(), ...payload });
       setState(next);
+      singaariBus.emit("goal_set");
       const isTanglish = Boolean(next?.settings?.tanglish_enabled);
       displayBubbleNow(
         {
@@ -508,6 +720,8 @@ export function SingaariProvider({ children }) {
     async (mood, { silent = false } = {}) => {
       const next = await storage.saveMood(mood, getLocalDateKey());
       setState(next);
+      if (mood === "tired") singaariBus.emit("mood_tired");
+      else if (mood === "happy" || mood === "good") singaariBus.emit("mood_good");
       if (!silent) {
         const key = mood === "happy" ? "mood_happy" : mood === "tired" ? "mood_tired" : "mood_neutral";
         displayBubbleNow(getReactionMessage(key, next?.settings?.tanglish_enabled), {
@@ -583,6 +797,7 @@ export function SingaariProvider({ children }) {
       const isTanglish = Boolean(nextState?.settings?.tanglish_enabled);
 
       if (res?.goal_just_completed) {
+        singaariBus.emit("goal_completed");
         const streakVal = nextState?.streak?.current_streak || 1;
         const hook = getHookMessage("after_solve_goal_complete", isTanglish, { streak: streakVal });
         setConfettiActive(true);
@@ -648,10 +863,15 @@ export function SingaariProvider({ children }) {
       }
 
       if (eventType === "java_run_error" || eventType === "sql_run_error") {
+        singaariBus.emit(eventType === "sql_run_error" ? "sql_syntax_error" : "code_compile_error");
         enqueueMessage(getReactionMessage("error", isTanglish), { immediate: true, sound: "pop" });
       } else if (eventType === "tests_failed") {
+        singaariBus.emit("tests_failed");
         enqueueMessage(getReactionMessage("tests_failed", isTanglish), { immediate: true, sound: "pop" });
       } else if (eventType === "java_solved" || eventType === "sql_solved") {
+        singaariBus.emit(attemptsCount <= 1 ? "solved_first_attempt" : "solved_after_many_attempts", {
+          attempts: attemptsCount,
+        });
         const cat = attemptsCount <= 1 ? "solved_first_try" : "solved_persistent";
         const base = getReactionMessage(cat, isTanglish);
         const summary = getGoalRemainingSummary(nextState);
@@ -659,8 +879,10 @@ export function SingaariProvider({ children }) {
         let text = base.text;
         if (summary.hasGoal && summary.doneTotal > 0 && summary.leftTotal > 0) {
           if (Math.abs(summary.doneTotal / summary.targetTotal - 0.5) < 0.08) {
+            singaariBus.emit("goal_halfway");
             text = `${getReactionMessage("progress_halfway", isTanglish).text} (${summary.doneTotal}/${summary.targetTotal})`;
           } else {
+            singaariBus.emit("goal_unit_completed", { remaining: summary.leftTotal });
             text = getReactionMessage("progress_step", isTanglish, {
               done: summary.doneTotal,
               left: summary.leftTotal,
@@ -730,12 +952,14 @@ export function SingaariProvider({ children }) {
           }
         }
       } else if (eventType === "match_win") {
+        singaariBus.emit("match_won");
         setConfettiActive(true);
         displayBubbleNow(getReactionMessage("match_win", isTanglish), {
           force: true,
           sound: "celebrate",
         });
       } else if (eventType === "match_loss") {
+        singaariBus.emit("match_lost");
         displayBubbleNow(getReactionMessage("match_loss", isTanglish), {
           force: true,
           sound: "pop",
@@ -767,6 +991,12 @@ export function SingaariProvider({ children }) {
     loading,
     state,
     editorSnapshot,
+    emotionState,
+    expressiveness,
+    hapticsEnabled,
+    setExpressiveness,
+    setHapticsEnabled,
+    feel,
     bubble,
     hasUnread,
     welcomeOpen,
@@ -824,6 +1054,12 @@ export function useSingaari() {
       setEditorTyping: () => {},
       setEditorSnapshot: () => {},
       emitEvent: () => {},
+      feel: () => ({ accepted: false }),
+      emotionState: null,
+      expressiveness: "full",
+      hapticsEnabled: false,
+      setExpressiveness: () => {},
+      setHapticsEnabled: () => {},
       openPanel: () => {},
       openGoalModal: () => {},
       requestNotificationPermission: async () => "unsupported",

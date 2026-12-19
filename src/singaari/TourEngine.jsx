@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import SingaariAvatar from "./SingaariAvatar";
 import { SINGAARI_TOUR_STEPS } from "./tourSteps";
 import { sanitizeSingaariText } from "./sanitizer";
+import { singaariBus } from "./eventBus";
 
 /**
  * Interactive spotlight tour overlay with graceful missing-element fallback,
@@ -23,6 +24,7 @@ export default function TourEngine({
   const navigate = useNavigate();
   const location = useLocation();
   const [targetRect, setTargetRect] = useState(null);
+  const [pointAction, setPointAction] = useState("peek");
 
   const totalSteps = SINGAARI_TOUR_STEPS.length;
   const safeIdx = Math.max(0, Math.min(totalSteps - 1, stepIndex));
@@ -90,6 +92,26 @@ export default function TourEngine({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, safeIdx, totalSteps, singleStepMode, onStepChange, onSkip, onComplete]);
+
+  useEffect(() => {
+    if (!active || !step) return;
+    let nextPoint = "peek";
+    if (targetRect && typeof window !== "undefined") {
+      const spaceRight = window.innerWidth - (targetRect.left + targetRect.width);
+      const spaceBottom = window.innerHeight - (targetRect.top + targetRect.height);
+      if (window.innerWidth < 768) {
+        nextPoint = "point_up";
+      } else if (spaceRight >= 398) {
+        nextPoint = "point_left";
+      } else if (spaceBottom >= 260) {
+        nextPoint = "point_up";
+      } else {
+        nextPoint = "point_down";
+      }
+    }
+    setPointAction(nextPoint);
+    singaariBus.emit("tour_step_changed", { action: nextPoint, stepId: step.id });
+  }, [active, safeIdx, step, targetRect]);
 
   if (!active || !step) return null;
 
@@ -165,7 +187,11 @@ export default function TourEngine({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <SingaariAvatar expression={step.expression || "happy"} size={48} />
+            <SingaariAvatar
+              expression={step.expression || "curious"}
+              action={pointAction}
+              size={48}
+            />
             <div>
               <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
                 <Sparkles className="h-3 w-3" />
@@ -230,8 +256,12 @@ export default function TourEngine({
             <button
               type="button"
               onClick={() => {
-                if (singleStepMode || safeIdx >= totalSteps - 1) onComplete?.();
-                else onStepChange?.(safeIdx + 1);
+                if (singleStepMode || safeIdx >= totalSteps - 1) {
+                  if (!singleStepMode) singaariBus.emit("tour_completed");
+                  onComplete?.();
+                } else {
+                  onStepChange?.(safeIdx + 1);
+                }
               }}
               className="inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition-transform hover:scale-[1.02] active:scale-[0.98]"
             >

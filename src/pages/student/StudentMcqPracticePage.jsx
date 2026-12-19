@@ -16,14 +16,13 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
-import { studentApi, singaariApi } from "../../services/api";
+import { studentApi } from "../../services/api";
 import PortalLayout from "../../components/layout/PortalLayout";
 import ObjectiveQuestionRenderer, {
   objectiveTypeLabel,
 } from "../../components/student/ObjectiveQuestionRenderer";
 import { Badge, Button, Card, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
-import { getLocalDateKey } from "../../singaari/storage";
 import { useSingaari } from "../../singaari/SingaariContext";
 
 const PAGE_SIZE = 25;
@@ -337,17 +336,6 @@ export default function StudentMcqPracticePage() {
         );
       } else {
         emitEvent("mcq_completed", { isCorrect: false });
-        singaariApi
-          .generateRevisionCards({
-            bank_item_id: question.id,
-            source_type: "mcq",
-            topic: question.topic || question.subject || "MCQ",
-            title: String(question.prompt || "MCQ Question").slice(0, 120),
-            outcome: "wrong_mcq",
-            due_date: getLocalDateKey(),
-            reply_language: singaariState?.settings?.tanglish_enabled ? "ta" : "en",
-          })
-          .catch(() => {});
         addToast("Incorrect answer — review the correct key shown below.", "warning");
       }
     } catch (err) {

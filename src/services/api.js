@@ -655,19 +655,6 @@ export const singaariApi = {
     request(`/api/student/singaari/hints/${bankItemId}/reveal-solution`, {
       method: "POST",
     }),
-  // Revision cards & spaced repetition
-  listRevisionCards: (dateKey) =>
-    request(`/api/student/singaari/revision-cards?date_key=${encodeURIComponent(dateKey)}`),
-  generateRevisionCards: (payload) =>
-    request("/api/student/singaari/revision-cards/generate", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
-  reviewRevisionCard: (queueId, remembered, todayDate) =>
-    request(`/api/student/singaari/revision-cards/${queueId}/review`, {
-      method: "POST",
-      body: JSON.stringify({ remembered, today_date: todayDate }),
-    }),
   // Social: Match recap
   getMatchRecap: (matchId, replyLanguage = "en") =>
     request(`/api/student/singaari/match-recap/${matchId}?reply_language=${encodeURIComponent(replyLanguage)}`),

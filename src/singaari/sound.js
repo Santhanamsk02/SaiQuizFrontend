@@ -12,8 +12,20 @@ function getAudioContext() {
   return audioCtx;
 }
 
+export function triggerSingaariHaptic(enabled = false) {
+  if (!enabled || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") {
+    return;
+  }
+  try {
+    // Single short gentle pulse for celebrations only
+    navigator.vibrate(28);
+  } catch {
+    // Ignore unsupported or blocked vibration
+  }
+}
+
 export function playSingaariSound(kind = "pop", enabled = true) {
-  if (!enabled) return;
+  if (!enabled || kind === "error") return;
   try {
     const ctx = getAudioContext();
     if (!ctx) return;

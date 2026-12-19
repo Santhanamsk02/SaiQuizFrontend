@@ -7,17 +7,11 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  Clock,
-  Code2,
-  Database,
   Flame,
-  Layers,
-  ListChecks,
   Lock,
   MessageSquare,
   Pencil,
   Plus,
-  RotateCcw,
   Send,
   Sparkles,
   Square,
@@ -36,6 +30,8 @@ import { useSingaari } from "../../singaari/SingaariContext";
 import { getLocalDateKey } from "../../singaari/storage";
 import { matchIntent } from "../../singaari/IntentRouter";
 import { sanitizeSingaariText, sanitizeStreamChunk } from "../../singaari/sanitizer";
+import { singaariBus } from "../../singaari/eventBus";
+import { detectUserSentiment } from "../../singaari/sentimentCheck";
 
 function formatDayHeading(dateKey) {
   const today = getLocalDateKey();
@@ -95,13 +91,13 @@ function unlockProgressMeta(item, totalXp, bestStreak) {
 export default function StudentSingaariPage() {
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { state, updateSettings, startSingleTourStep, refreshState } = useSingaari();
+  const { state, emotionState, expressiveness, feel, updateSettings, startSingleTourStep, refreshState } = useSingaari();
   const isTanglish = Boolean(state?.settings?.tanglish_enabled);
   const langKey = isTanglish ? "ta" : "en";
   const outfit = state?.settings?.equipped_outfit || "classic_hoodie";
   const accessory = state?.settings?.equipped_accessory || "pencil_bun";
 
-  const [tab, setTab] = useState("chats"); // "chats" | "revision" | "wardrobe"
+  const [tab, setTab] = useState("chats"); // "chats" | "wardrobe"
 
   // ---- Titled Everyday Chats state ----
   const [sessions, setSessions] = useState([]);
@@ -113,12 +109,9 @@ export default function StudentSingaariPage() {
   const [chatInput, setChatInput] = useState("");
   const [explainLevel, setExplainLevel] = useState("normal");
   const [streaming, setStreaming] = useState(false);
+  const [insideCodeBlock, setInsideCodeBlock] = useState(false);
   const abortRef = useRef(null);
   const msgEndRef = useRef(null);
-
-  // ---- Revision Cards state ----
-  const [revData, setRevData] = useState({ due_count: 0, quick_revisit_count: 0, total_count: 0, cards: [] });
-  const [flippedIds, setFlippedIds] = useState({});
 
   // ---- Wardrobe, Study Plans, Reflections, Milestones, Feedback ----
   const [wardrobe, setWardrobe] = useState(null);
@@ -184,9 +177,7 @@ export default function StudentSingaariPage() {
   }, [messages, streaming]);
 
   useEffect(() => {
-    if (tab === "revision") {
-      singaariApi.listRevisionCards(getLocalDateKey()).then(setRevData).catch(() => {});
-    } else if (tab === "wardrobe") {
+    if (tab === "wardrobe") {
       singaariApi.getWardrobe().then(setWardrobe).catch(() => {});
       singaariApi.listStudyPlans().then((r) => setPlans(r.plans || [])).catch(() => {});
       singaariApi.listReflections().then((r) => setReflections(r.reflections || [])).catch(() => {});
@@ -254,6 +245,18 @@ export default function StudentSingaariPage() {
 
     setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: "user", content: clean }]);
     setChatInput("");
+    setInsideCodeBlock(false);
+
+    const sentiment = detectUserSentiment(clean);
+    if (sentiment?.emotion) {
+      feel(sentiment.emotion, {
+        intensity: sentiment.intensity || 2,
+        reason: "user_sentiment",
+        force: true,
+      });
+    } else {
+      singaariBus.emit("message_sent");
+    }
 
     // Deterministic IntentRouter runs first
     const intent = matchIntent(clean, isTanglish);
@@ -298,6 +301,7 @@ export default function StudentSingaariPage() {
       });
 
       if (!resp.ok || !resp.body) {
+        singaariBus.emit("llm_unavailable");
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -312,6 +316,8 @@ export default function StudentSingaariPage() {
       const decoder = new TextDecoder();
       let buf = "";
       let acc = "";
+      let startedStreamEvent = false;
+      let sawFallback = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -325,8 +331,20 @@ export default function StudentSingaariPage() {
           try {
             const payload = JSON.parse(line.slice(5).trim());
             if (payload.title) setActiveTitle(sanitizeSingaariText(payload.title));
+            if (payload.emotion) {
+              feel(payload.emotion, { reason: "llm_tag", force: true });
+            }
+            if (payload.fallback) {
+              sawFallback = true;
+              singaariBus.emit("llm_unavailable");
+            }
             if (payload.token) {
+              if (!startedStreamEvent && !sawFallback) {
+                startedStreamEvent = true;
+                singaariBus.emit("reply_streaming");
+              }
               acc += sanitizeStreamChunk(payload.token);
+              setInsideCodeBlock(((acc.match(/```/g) || []).length % 2) === 1);
               setMessages((prev) =>
                 prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m))
               );
@@ -343,9 +361,11 @@ export default function StudentSingaariPage() {
           }
         }
       }
+      if (!sawFallback) singaariBus.emit("reply_done");
       loadSessions();
     } catch (err) {
       if (err?.name !== "AbortError") {
+        singaariBus.emit("llm_unavailable");
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -357,6 +377,7 @@ export default function StudentSingaariPage() {
     } finally {
       abortRef.current = null;
       setStreaming(false);
+      setInsideCodeBlock(false);
     }
   };
 
@@ -375,17 +396,10 @@ export default function StudentSingaariPage() {
     addToast("Avatar style updated.", "success");
   };
 
-  const handleReviewCard = async (queueId, remembered) => {
-    await singaariApi.reviewRevisionCard(queueId, remembered, getLocalDateKey());
-    const fresh = await singaariApi.listRevisionCards(getLocalDateKey());
-    setRevData(fresh);
-    setFlippedIds((p) => ({ ...p, [queueId]: false }));
-  };
-
   return (
     <PortalLayout
       title="Singaari Study Studio"
-      subtitle="Your study buddy for daily titled chats, revision flashcards, and style unlocks"
+      subtitle="Your study buddy for daily titled chats, style unlocks, and study growth"
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => { setTab("chats"); handleCreateSession(); }}>
@@ -446,10 +460,9 @@ export default function StudentSingaariPage() {
           </div>
 
           {/* Studio Navigation Tabs */}
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200/80 bg-white/90 p-1.5 shadow-2xs backdrop-blur-sm sm:inline-flex sm:flex-wrap">
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/80 bg-white/90 p-1.5 shadow-2xs backdrop-blur-sm sm:inline-flex sm:flex-wrap">
             {[
               { id: "chats", label: "Daily Chats", icon: MessageSquare },
-              { id: "revision", label: "Revision Deck", icon: Layers },
               { id: "wardrobe", label: "Wardrobe & Growth", icon: Trophy },
             ].map((t) => {
               const Icon = t.icon;
@@ -562,7 +575,19 @@ export default function StudentSingaariPage() {
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="rounded-full bg-white p-0.5 shadow-2xs ring-1 ring-indigo-100">
                   <SingaariAvatar
-                    expression={streaming ? "thinking" : "happy"}
+                    expression={
+                      streaming && insideCodeBlock
+                        ? "explaining"
+                        : streaming
+                        ? emotionState?.currentEmotion && emotionState.currentEmotion !== "neutral"
+                          ? emotionState.currentEmotion
+                          : "thinking"
+                        : emotionState?.currentEmotion || "happy"
+                    }
+                    intensity={emotionState?.intensity || 1}
+                    action={insideCodeBlock ? null : emotionState?.activeAction || null}
+                    speaking={streaming && !insideCodeBlock}
+                    expressiveness={expressiveness}
                     outfit={outfit}
                     accessory={accessory}
                     size={38}
@@ -757,136 +782,7 @@ export default function StudentSingaariPage() {
         </div>
       )}
 
-      {/* TAB 2: Revision Cards & Spaced Repetition (1 / 3 / 7 days) */}
-      {tab === "revision" && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-            <Card className="relative overflow-hidden rounded-2xl border-indigo-200/80 bg-gradient-to-br from-white to-indigo-50/60 p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">Due Today</p>
-                <span className="rounded-xl bg-indigo-100 p-2 text-indigo-600">
-                  <Clock className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-3xl font-black tracking-tight text-slate-900">{revData.due_count}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">Scheduled on 1, 3, and 7 day intervals</p>
-            </Card>
-            <Card className="relative overflow-hidden rounded-2xl border-amber-200/80 bg-gradient-to-br from-white to-amber-50/60 p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Quick Revisit</p>
-                <span className="rounded-xl bg-amber-100 p-2 text-amber-600">
-                  <RotateCcw className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-3xl font-black tracking-tight text-slate-900">{revData.quick_revisit_count}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">Queued from tricky attempts and wrong MCQs</p>
-            </Card>
-            <Card className="relative overflow-hidden rounded-2xl border-emerald-200/80 bg-gradient-to-br from-white to-emerald-50/60 p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">Total Flashcards</p>
-                <span className="rounded-xl bg-emerald-100 p-2 text-emerald-600">
-                  <Layers className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-3xl font-black tracking-tight text-slate-900">{revData.total_count}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-500">Auto-generated as you practice</p>
-            </Card>
-          </div>
-
-          {revData.cards.length === 0 ? (
-            <Card className="rounded-3xl border-dashed border-indigo-200 bg-gradient-to-b from-indigo-50/30 to-white p-10 text-center">
-              <div className="mx-auto mb-3 inline-flex rounded-2xl bg-white p-3 shadow-sm ring-1 ring-indigo-100">
-                <Layers className="h-7 w-7 text-indigo-500" />
-              </div>
-              <p className="text-base font-extrabold text-slate-900">Your Revision Deck is ready</p>
-              <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-600">
-                Solve a Java or SQL problem to generate flashcards automatically, or miss an MCQ to queue a Quick revisit card.
-              </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <Button size="sm" onClick={() => navigate("/student/practice")}>
-                  <Code2 className="h-3.5 w-3.5" />
-                  Java Practice
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => navigate("/student/sql-practice")}>
-                  <Database className="h-3.5 w-3.5" />
-                  SQL Practice
-                </Button>
-                <Button size="sm" variant="secondary" onClick={() => navigate("/student/mcq-practice")}>
-                  <ListChecks className="h-3.5 w-3.5" />
-                  MCQ Practice
-                </Button>
-              </div>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {revData.cards.map((c) => {
-                const flipped = Boolean(flippedIds[c.queue_id]);
-                return (
-                  <Card
-                    key={c.queue_id}
-                    className={`flex flex-col justify-between rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                      flipped
-                        ? "border-emerald-200 bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/40"
-                        : "border-slate-200/90 bg-gradient-to-br from-white via-white to-indigo-50/35"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <Badge variant={c.tag === "Quick revisit" ? "warning" : "info"}>
-                            {c.tag}
-                          </Badge>
-                          <Badge variant="neutral">{c.interval_days}d cycle</Badge>
-                        </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
-                            c.is_mastered
-                              ? "bg-emerald-100 text-emerald-800"
-                              : c.is_due
-                              ? "bg-indigo-100 text-indigo-800"
-                              : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {c.is_mastered ? "Mastered" : c.is_due ? "Due now" : `Due ${c.due_date}`}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
-                        {flipped ? "Key Takeaway" : "Recall Prompt"}
-                      </p>
-                      <p className="mt-1.5 text-sm font-bold leading-relaxed text-slate-900">
-                        {flipped ? c.back : c.front}
-                      </p>
-                    </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setFlippedIds((p) => ({ ...p, [c.queue_id]: !p[c.queue_id] }))}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        {flipped ? "Show Prompt" : "Flip Answer"}
-                      </Button>
-                      {!c.is_mastered && (
-                        <>
-                          <Button size="sm" variant="secondary" onClick={() => handleReviewCard(c.queue_id, false)}>
-                            Still learning
-                          </Button>
-                          <Button size="sm" onClick={() => handleReviewCard(c.queue_id, true)}>
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Got it
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: Wardrobe (Visual Avatar Dressing Room) & Growth Studio */}
+      {/* TAB 2: Wardrobe (Visual Avatar Dressing Room) & Growth Studio */}
       {tab === "wardrobe" && (
         <div className="space-y-6">
           {wardrobe && (() => {

@@ -386,5 +386,217 @@
       "to": "/student",
       "tourStepId": "dashboard"
     }
-  ]
+  ],
+  "emotions": {
+    "neutral": [
+      { "emotion": "neutral", "intensity": 1, "text": "Next one solve panna ready-na naan inga dhaan irukken." },
+      { "emotion": "neutral", "intensity": 1, "text": "Take your time. Calm progress dhaan fast-a add aagum." },
+      { "emotion": "neutral", "intensity": 1, "text": "Neenga ready-na start pannalaam. Oru step at a time." },
+      { "emotion": "neutral", "intensity": 1, "text": "Rush vendam. Ippo munnaadi irukkura problem mattum paarunga." },
+      { "emotion": "neutral", "intensity": 1, "text": "Quiet study sessions-la dhaan concepts nalla click aagum." },
+      { "emotion": "neutral", "intensity": 1, "text": "Notebook kaiyoda quiet-a cheer pannitu irukken." },
+      { "emotion": "neutral", "intensity": 1, "text": "Ellam steady-a irukku. Smooth-a continue pannalaam." },
+      { "emotion": "neutral", "intensity": 1, "text": "Endha problem venumnaalum open pannunga, help panna irukken." }
+    ],
+    "happy": [
+      { "emotion": "happy", "intensity": 1, "text": "Vaanga, ungala paakka santhosham." },
+      { "emotion": "happy", "intensity": 1, "text": "Vandhadhula happy. Inniki calm-a oru win edukkalaam." },
+      { "emotion": "happy", "intensity": 2, "text": "Thirumba paarkuradhula semma happy. Friendly puzzle ready-a?" },
+      { "emotion": "happy", "intensity": 2, "text": "Neenga show up pannale good energy vandhurudhu." },
+      { "emotion": "happy", "intensity": 1, "text": "Smooth-a pochu illa? Nalla feel aagudha?" },
+      { "emotion": "happy", "intensity": 2, "text": "Indha steady progress paarunga. Super-a pogudhu." },
+      { "emotion": "happy", "intensity": 3, "text": "Idhu romba bright moment. Inniki practice panradhu semma decision." },
+      { "emotion": "happy", "intensity": 1, "text": "Alright, clean-a start aayiduchu." }
+    ],
+    "welcoming": [
+      { "emotion": "welcoming", "intensity": 2, "text": "Vaanga, ukkandhu gentle-a start pannalaam." },
+      { "emotion": "welcoming", "intensity": 3, "text": "Vanakkam, naan Singaari, unga study buddy. Java and SQL serndhu kathukkalaama?" },
+      { "emotion": "welcoming", "intensity": 2, "text": "Inniki vandhadhula romba santhosham. Notebook ready-a vechirukken." },
+      { "emotion": "welcoming", "intensity": 1, "text": "Vaanga. Oru easy warm-up edukkalaama?" },
+      { "emotion": "welcoming", "intensity": 3, "text": "Unga study corner-ku welcome back. Ovvoru chinna visit-um count aagum." },
+      { "emotion": "welcoming", "intensity": 2, "text": "Pudhu start innikki. Quick tour paarkalaama?" },
+      { "emotion": "welcoming", "intensity": 1, "text": "Ready-a irukken, neenga start panna solunga." },
+      { "emotion": "welcoming", "intensity": 2, "text": "Inga paathadhula happy. Light and helpful session-a vechukkalaam." }
+    ],
+    "curious": [
+      { "emotion": "curious", "intensity": 1, "text": "Interesting problem. Unga first guess enna?" },
+      { "emotion": "curious", "intensity": 1, "text": "Indha question enna kekkudhu nu close-a paarkalaam." },
+      { "emotion": "curious", "intensity": 2, "text": "Nalla question. Endha part konjam unclear-a irukku?" },
+      { "emotion": "curious", "intensity": 1, "text": "Pudhu topic. Neenga epdi approach panreenga nu paakka eager-a irukken." },
+      { "emotion": "curious", "intensity": 1, "text": "First input and output-ah nalla check pannunga." },
+      { "emotion": "curious", "intensity": 2, "text": "Nice pick. First example serndhu trace pannalaama?" },
+      { "emotion": "curious", "intensity": 1, "text": "Code ezhudha munnaadi edge cases oru vaatti paarkalaam." },
+      { "emotion": "curious", "intensity": 1, "text": "Unga idea sollunga, serndhu test pannalaam." }
+    ],
+    "listening": [
+      { "emotion": "listening", "intensity": 1, "text": "Ketkuren, take your time type pannunga." },
+      { "emotion": "listening", "intensity": 1, "text": "Sollunga, close-a follow panren." },
+      { "emotion": "listening", "intensity": 1, "text": "Idhu varaikum enna try panneenga nu sollunga." },
+      { "emotion": "listening", "intensity": 1, "text": "Rush vendam, unga words-la sollunga." },
+      { "emotion": "listening", "intensity": 1, "text": "Inga dhaan padichittu irukken." },
+      { "emotion": "listening", "intensity": 1, "text": "Interesting, continue pannunga." },
+      { "emotion": "listening", "intensity": 1, "text": "English illa Tanglish, comfortable-a sollunga." },
+      { "emotion": "listening", "intensity": 1, "text": "Sari, gavanichu ketkuren." }
+    ],
+    "thinking": [
+      { "emotion": "thinking", "intensity": 1, "text": "Konjam nalla yosichu solren." },
+      { "emotion": "thinking", "intensity": 1, "text": "Oru nimisham, idha close-a check panren." },
+      { "emotion": "thinking", "intensity": 1, "text": "Simple-a explain panra vazhi paarkuren." },
+      { "emotion": "thinking", "intensity": 1, "text": "Steps-ah quiet-a trace panren." },
+      { "emotion": "thinking", "intensity": 2, "text": "Indha logic-ah manasula run panni paarkalaam." },
+      { "emotion": "thinking", "intensity": 1, "text": "Edge cases-oda test panni paarkuren." },
+      { "emotion": "thinking", "intensity": 1, "text": "Clear hint ready panna oru second." },
+      { "emotion": "thinking", "intensity": 1, "text": "Structure-ah gavanama paarkuren." }
+    ],
+    "explaining": [
+      { "emotion": "explaining", "intensity": 1, "text": "Idha rendu chinna step-a pirichu paarkalaam." },
+      { "emotion": "explaining", "intensity": 1, "text": "Idhoda simple idea idhu dhaan." },
+      { "emotion": "explaining", "intensity": 2, "text": "Ovvoru line-um data-ah epdi maathudhu nu paarunga." },
+      { "emotion": "explaining", "intensity": 1, "text": "Chinna rule first purinjikkonga, aprom full input-la podunga." },
+      { "emotion": "explaining", "intensity": 1, "text": "Desk-la cards sort panra maadhiri nenachukkonga." },
+      { "emotion": "explaining", "intensity": 2, "text": "Neraya per confuse aagura key detail inga dhaan irukku." },
+      { "emotion": "explaining", "intensity": 1, "text": "First filter pannunga, aprom output shape pannunga." },
+      { "emotion": "explaining", "intensity": 1, "text": "Indha snippet-ah slow-a oru vaatti read pannunga." }
+    ],
+    "encouraging": [
+      { "emotion": "encouraging", "intensity": 1, "text": "Onnu mudinjuchu, innum rendu dhaan. Semma, ippadiye po." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Continue pannunga. Ovvoru run-um close-a kondu pogudhu." },
+      { "emotion": "encouraging", "intensity": 2, "text": "Indha retry-la real focus theriyudhu. Innoru small tweak try pannunga." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Steady footsteps eppovum win pannum." },
+      { "emotion": "encouraging", "intensity": 2, "text": "Vidaama try panradhu romba pidichirukku. Finish line pakkam dhaan." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Oru nerathula oru chinna problem podhum." },
+      { "emotion": "encouraging", "intensity": 2, "text": "Nalla rhythm build panreenga. Calm and steady-a pogalaam." },
+      { "emotion": "encouraging", "intensity": 1, "text": "Nalla start. Next step-ku chinna hint venuma?" }
+    ],
+    "proud": [
+      { "emotion": "proud", "intensity": 2, "text": "Clean thinking. Romba proud-a feel pannunga." },
+      { "emotion": "proud", "intensity": 3, "text": "First try solve. Real practice dhaan indha clarity tharum." },
+      { "emotion": "proud", "intensity": 2, "text": "Avsarapadama clean-a pass panniteenga. Well done." },
+      { "emotion": "proud", "intensity": 3, "text": "Pudhu personal best rhythm. Nethu effort-um innikki focus-um pay off aagudhu." },
+      { "emotion": "proud", "intensity": 2, "text": "Evlo smooth-a solve panniteenga paarunga." },
+      { "emotion": "proud", "intensity": 1, "text": "Indha clean step-ku quiet-a proud-a irukken." },
+      { "emotion": "proud", "intensity": 3, "text": "Cool head-oda clean solve. Idhu real growth." },
+      { "emotion": "proud", "intensity": 2, "text": "Paadhi goal mudinjiduchu. Romba steady work." }
+    ],
+    "cheering": [
+      { "emotion": "cheering", "intensity": 2, "text": "Ellam green. Clean pass." },
+      { "emotion": "cheering", "intensity": 3, "text": "Daily goal complete. Ungalukku neenga sonna promise kaapathiteenga." },
+      { "emotion": "cheering", "intensity": 3, "text": "Ippo dhaan gavanichen, ungala cheer panna poi en tea aari pochu." },
+      { "emotion": "cheering", "intensity": 2, "text": "Semma-a click aayiduchu. Super win." },
+      { "emotion": "cheering", "intensity": 3, "text": "Clean sweep innikki. Ella test cases-um pass." },
+      { "emotion": "cheering", "intensity": 2, "text": "Brilliant finish. Indha calm confidence apdiye vechukkonga." },
+      { "emotion": "cheering", "intensity": 3, "text": "Match win ungalukku dhaan. Pressure-la crisp code." },
+      { "emotion": "cheering", "intensity": 2, "text": "Super, idhu dhaan right one. Well earned." }
+    ],
+    "celebrating": [
+      { "emotion": "celebrating", "intensity": 3, "text": "Pudhu milestone reach panniteenga. Consistency pay off aagudhu." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Tour complete. Pudhu badge unlock aayiduchu." },
+      { "emotion": "celebrating", "intensity": 2, "text": "Chinna pause eduthu indha win-ah enjoy pannunga." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Badge unlock. Idha celebrate panna poi en tea aari pochu." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Streak milestone hit. Daily show up panradhu periya strength." },
+      { "emotion": "celebrating", "intensity": 2, "text": "Ovvoru quiet practice-um indha moment-ku kondu vandhirukku." },
+      { "emotion": "celebrating", "intensity": 3, "text": "Indha celebration ungalukku well deserved." },
+      { "emotion": "celebrating", "intensity": 2, "text": "Pudhu badge add aayiduchu. Journey enjoy pannunga." }
+    ],
+    "concerned": [
+      { "emotion": "concerned", "intensity": 1, "text": "Idhu konjam kashtama irukku la. Vaanga, saerndhu paakalaam." },
+      { "emotion": "concerned", "intensity": 2, "text": "Moonu try thodarchiya heavy-a irukkalaam. Hint ladder paarkalaama?" },
+      { "emotion": "concerned", "intensity": 1, "text": "Tired-a irundhaa light goal set panradhu romba okay." },
+      { "emotion": "concerned", "intensity": 1, "text": "Guilt vendam. Oru gentle step eduthu thirumba start pannalaam." },
+      { "emotion": "concerned", "intensity": 2, "text": "Thanni kudichittu fresh mind-oda vandhu paarkalaam." },
+      { "emotion": "concerned", "intensity": 1, "text": "Neram aagudhu. Practice maadhiriye rest-um mukkiyam." },
+      { "emotion": "concerned", "intensity": 1, "text": "Gentle reminder: oru chinna win unga streak-ah safe-a vechikkum." },
+      { "emotion": "concerned", "intensity": 2, "text": "Heavy day-a? Target konjam korachu kind-a pogalaam." }
+    ],
+    "comforting": [
+      { "emotion": "comforting", "intensity": 1, "text": "Win oo loss oo, show up panni learn pannadhu mukkiyam." },
+      { "emotion": "comforting", "intensity": 2, "text": "Oru cup virtual tea eduthu vandhen. First slow breath edunga." },
+      { "emotion": "comforting", "intensity": 1, "text": "Ellarkum tough round varum. Neenga nenaikuradha vida nalla panreenga." },
+      { "emotion": "comforting", "intensity": 2, "text": "Oru nimisham vent pannalaam. Coding konjam hard-a dhaan irukkum." },
+      { "emotion": "comforting", "intensity": 1, "text": "Pressure vendam ippo. Effort aprom rest edutha dhaan sink aagum." },
+      { "emotion": "comforting", "intensity": 2, "text": "Tough match, solid effort. Next round innum sharp-a varuveenga." },
+      { "emotion": "comforting", "intensity": 1, "text": "Ellam ore sitting-la puriyanum nu avasiyam illa." },
+      { "emotion": "comforting", "intensity": 1, "text": "Ungalukku kind-a irunga. Naalaikku innum clear-a theriyum." }
+    ],
+    "reassuring": [
+      { "emotion": "reassuring", "intensity": 1, "text": "Error vandhuchu na bayapadadheenga, athu oru hint dhaan." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Good news, line number exact spot-ah kaattudhu." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Ella developers-kum daily syntax error varum. Oru chinna fix dhaan." },
+      { "emotion": "reassuring", "intensity": 2, "text": "Calm check: spelling, brackets, column names first check pannunga." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Edhuvum break aagala. Andha message next tweak-ah guide pannudhu." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Breath eduthu mela highlight aana line-ah paarunga." },
+      { "emotion": "reassuring", "intensity": 2, "text": "Romba close-a irukkeenga. Error enna solludhu nu trace pannalaam." },
+      { "emotion": "reassuring", "intensity": 1, "text": "Error vandhaa neenga try panreenga nu artham. Clean-a fix pannalaam." }
+    ],
+    "surprised": [
+      { "emotion": "surprised", "intensity": 2, "text": "Oh, adhu romba fast-a mudinjiduchu." },
+      { "emotion": "surprised", "intensity": 2, "text": "Whoa, indha hard one-ah clean-a solve panniteenga." },
+      { "emotion": "surprised", "intensity": 3, "text": "Wait, indha score-ah udaney clear panniteengala?" },
+      { "emotion": "surprised", "intensity": 2, "text": "Tea kotta pochu, semma surprise." },
+      { "emotion": "surprised", "intensity": 2, "text": "Streak number climb aaguradha paathu romba happy." },
+      { "emotion": "surprised", "intensity": 2, "text": "Unexpectedly smooth finish idhu." },
+      { "emotion": "surprised", "intensity": 3, "text": "Wait a second, first try-laye ace panniteengala?" },
+      { "emotion": "surprised", "intensity": 2, "text": "Semma surprise idhu." }
+    ],
+    "sleepy": [
+      { "emotion": "sleepy", "intensity": 1, "text": "Neram aagiduchu. Oru small problem mudichittu rest edunga." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Gentle-a wind down pannunga. Sleep dhaan learn pannadha lock pannum." },
+      { "emotion": "sleepy", "intensity": 2, "text": "Midnight thaandiyachu. Naalaikku fresh-a continue pannalaam." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Konjam thanni kudichu stretch pannittu seekiram thoongunga." },
+      { "emotion": "sleepy", "intensity": 1, "text": "All-nighter vendam. Rest eduthaa nalla energy kidaikkum." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Quiet-a irukken, eyes rest edunga." },
+      { "emotion": "sleepy", "intensity": 2, "text": "Best coders ellarum laptop time-ku close pannuvaanga." },
+      { "emotion": "sleepy", "intensity": 1, "text": "Bedtime munnaadi oru soft check-in. Take care." }
+    ],
+    "focused": [
+      { "emotion": "focused", "intensity": 1, "text": "Focus mode on. Desk pakkathula quiet-a iruppen." },
+      { "emotion": "focused", "intensity": 1, "text": "Headphones on. Calm-a unga pace-la pogunga." },
+      { "emotion": "focused", "intensity": 1, "text": "Quiet study window active. Nalla panreenga." },
+      { "emotion": "focused", "intensity": 1, "text": "Break bell varaikkum no interruptions." },
+      { "emotion": "focused", "intensity": 1, "text": "Notebook-la quiet-a write pannittu irukken." },
+      { "emotion": "focused", "intensity": 1, "text": "Calm breathing, clear editor, deep focus." },
+      { "emotion": "focused", "intensity": 1, "text": "Timer mudinjathum gentle-a check panren." },
+      { "emotion": "focused", "intensity": 1, "text": "Oru problem, clear mind." }
+    ],
+    "relieved": [
+      { "emotion": "relieved", "intensity": 1, "text": "Thirumba vandhadhula happy. Calm-a start pannalaam." },
+      { "emotion": "relieved", "intensity": 1, "text": "Appada, adhu oru vazhiya mudinjiduchu." },
+      { "emotion": "relieved", "intensity": 2, "text": "Patient-a try panneenga, ippo click aayiduchu. Super relief." },
+      { "emotion": "relieved", "intensity": 1, "text": "Inniki fresh start. Vandhadhu romba nalladhu." },
+      { "emotion": "relieved", "intensity": 1, "text": "Clean-a sort aayiduchu. Relaxed breath edunga." },
+      { "emotion": "relieved", "intensity": 1, "text": "Calm return. Light-a irukkura question choose pannunga." },
+      { "emotion": "relieved", "intensity": 2, "text": "Andha tricky bug pinnadi poyiduchu." },
+      { "emotion": "relieved", "intensity": 1, "text": "Nalla session soft-a mudinjiduchu." }
+    ],
+    "playful": [
+      { "emotion": "playful", "intensity": 1, "text": "Weekend vibe. Oru quick puzzle ready-a?" },
+      { "emotion": "playful", "intensity": 2, "text": "Friendly Match invite vandhirukku. Try pannalaama?" },
+      { "emotion": "playful", "intensity": 1, "text": "Friday energy. Relax panra munnaadi oru clean win?" },
+      { "emotion": "playful", "intensity": 1, "text": "Nethu pace-ah calm-a beat panna paarkalaama?" },
+      { "emotion": "playful", "intensity": 2, "text": "Neenga think pannumbodhu pencil spin panren. No rush." },
+      { "emotion": "playful", "intensity": 1, "text": "Fun-a irukkura oru question pick pannunga." },
+      { "emotion": "playful", "intensity": 1, "text": "Bonus round? Enjoy panna mattum podhum." },
+      { "emotion": "playful", "intensity": 2, "text": "Chinna puzzle brain-ah cold tea vida nalla wake up pannum." }
+    ],
+    "apologetic": [
+      { "emotion": "apologetic", "intensity": 1, "text": "Ippo konjam yosikka kashtama irukku, aana vazhi kaatta mudiyum." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Slow response-ku sorry. Konjam neram kazhichu try pannunga." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Study notes load aaga delay aagudhu, offline navigation work aagum." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Chinna hiccup, sorry. Endha page venum nu sollunga." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Connection oru second blink aachu. Naan inga dhaan irukken." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Hint helper reach panna mudiyala. Konjam kazhichu try pannunga." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Chinna delay-ku sorry. Calm-a continue pannalaam." },
+      { "emotion": "apologetic", "intensity": 1, "text": "Indha feature konjam rest edukudhu, sorry. Vera page open panna help panren." }
+    ],
+    "shy": [
+      { "emotion": "shy", "intensity": 1, "text": "Thank you. Romba kind-a sonnadhu ketka happy." },
+      { "emotion": "shy", "intensity": 2, "text": "Hard work ellam neenga dhaan panreenga, naan corner-la cheer mattum panren." },
+      { "emotion": "shy", "intensity": 1, "text": "Thanks vendam, study buddy dhaan adhellam pannuvanga." },
+      { "emotion": "shy", "intensity": 2, "text": "Notebook doodle kooda romba happy aayiduchu." },
+      { "emotion": "shy", "intensity": 1, "text": "Anytime. Help aachu nu ketka santhosham." },
+      { "emotion": "shy", "intensity": 2, "text": "Konjam shy aagudhu. Full credit unga effort-ku dhaan." },
+      { "emotion": "shy", "intensity": 1, "text": "Help panna mudinjadhu happy. Next enna paarkalaam?" },
+      { "emotion": "shy", "intensity": 1, "text": "Eppovum help panna santhosham dhaan." }
+    ]
+  }
 }

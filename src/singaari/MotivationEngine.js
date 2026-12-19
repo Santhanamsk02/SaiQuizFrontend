@@ -226,6 +226,26 @@ export function getHookMessage(category, tanglishEnabled, vars = {}) {
   };
 }
 
+/**
+ * Pick an emotion-synced line matching intensity (1, 2, or 3) from editable message files.
+ * Never mixes a cheerful line with a concerned face.
+ */
+export function getEmotionLine(emotion, intensity = 1, tanglishEnabled = false, vars = {}) {
+  const lang = getLanguageKey(tanglishEnabled);
+  const pack = getPack(tanglishEnabled);
+  const entries = pack.emotions?.[emotion] || messagesEn.emotions?.[emotion] || [];
+  if (entries.length === 0) {
+    return { text: "", emotion, intensity };
+  }
+  const exact = entries.filter((item) => item.intensity === intensity);
+  const pool = (exact.length >= 2 ? exact : entries).map((item) => item.text);
+  return {
+    text: pickNonRepeating(`emo_${emotion}_${intensity}_${lang}`, pool, vars),
+    emotion,
+    intensity,
+  };
+}
+
 export function getDailyTip(dateKey, tanglishEnabled = false) {
   const tips = getPack(tanglishEnabled).tips || [];
   if (tips.length === 0) return "";

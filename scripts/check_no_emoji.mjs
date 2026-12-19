@@ -7,8 +7,10 @@ const EMOJI_RE =
 const TARGETS = [
   "c:/Users/santh/Music/QuizPortal/frontend/src/singaari",
   "c:/Users/santh/Music/QuizPortal/frontend/src/pages/student/StudentSingaariPage.jsx",
+  "c:/Users/santh/Music/QuizPortal/frontend/src/pages/student/SingaariEmotionsPage.jsx",
   "c:/Users/santh/Music/QuizPortal/backend/app/services/singaari_system_prompt.txt",
   "c:/Users/santh/Music/QuizPortal/backend/app/services/singaari_prompt.py",
+  "c:/Users/santh/Music/QuizPortal/backend/app/services/singaari_sanitizer.py",
   "c:/Users/santh/Music/QuizPortal/backend/app/api/routes/singaari.py",
   "c:/Users/santh/Music/QuizPortal/backend/app/api/routes/singaari_extras.py",
 ];
@@ -36,10 +38,20 @@ for (const target of TARGETS) {
 }
 
 // Verify >= 8 variations per category in both messages.en.json & messages.tanglish.json
+const EXPECTED_EMOTIONS = [
+  "neutral", "happy", "welcoming", "curious", "listening", "thinking", "explaining",
+  "encouraging", "proud", "cheering", "celebrating", "concerned", "comforting",
+  "reassuring", "surprised", "sleepy", "focused", "relieved", "playful", "apologetic", "shy",
+];
+const TAMIL_SCRIPT_RE = /[\u0B80-\u0BFF]/;
 const countErrors = [];
 for (const langFile of ["messages.en.json", "messages.tanglish.json"]) {
   const p = path.join("c:/Users/santh/Music/QuizPortal/frontend/src/singaari", langFile);
-  const data = JSON.parse(fs.readFileSync(p, "utf8"));
+  const raw = fs.readFileSync(p, "utf8");
+  if (langFile === "messages.tanglish.json" && TAMIL_SCRIPT_RE.test(raw)) {
+    violations.push(`${p}: contains Tamil Unicode script (Tanglish must be Latin letters only)`);
+  }
+  const data = JSON.parse(raw);
   for (const grp of ["greetings", "goal_nudges", "reactions", "hooks"]) {
     for (const [k, arr] of Object.entries(data[grp] || {})) {
       if (!Array.isArray(arr) || arr.length < 8) {
@@ -47,6 +59,20 @@ for (const langFile of ["messages.en.json", "messages.tanglish.json"]) {
       }
     }
   }
+  const emotions = data.emotions || {};
+  for (const em of EXPECTED_EMOTIONS) {
+    const arr = emotions[em];
+    if (!Array.isArray(arr) || arr.length < 8) {
+      countErrors.push(`${langFile}:emotions.${em}=${arr?.length ?? 0}`);
+    }
+  }
+}
+
+// Verify avatar SVG source stays comfortably under 30 KB
+const avatarPath = "c:/Users/santh/Music/QuizPortal/frontend/src/singaari/SingaariAvatar.jsx";
+const avatarBytes = fs.statSync(avatarPath).size;
+if (avatarBytes >= 30 * 1024) {
+  violations.push(`${avatarPath}: size ${avatarBytes} bytes exceeds 30 KB budget`);
 }
 
 if (violations.length > 0 || countErrors.length > 0) {
@@ -55,4 +81,4 @@ if (violations.length > 0 || countErrors.length > 0) {
   process.exit(1);
 }
 
-console.log("NO_EMOJI_CHECK_PASSED: 0 emoji/pictograph violations; all EN/Tanglish categories >= 8.");
+console.log(`NO_EMOJI_CHECK_PASSED: 0 emoji/pictograph violations; all EN/Tanglish categories + 21 emotions >= 8; avatar=${(avatarBytes / 1024).toFixed(2)} KB.`);

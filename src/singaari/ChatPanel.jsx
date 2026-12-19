@@ -19,6 +19,9 @@ import { matchIntent } from "./IntentRouter";
 import { getFallbackText, getTimePeriod } from "./MotivationEngine";
 import { sanitizeSingaariText, sanitizeStreamChunk } from "./sanitizer";
 import { getStoredToken } from "../services/api";
+import { singaariBus } from "./eventBus";
+import { detectUserSentiment } from "./sentimentCheck";
+import { useSingaari } from "./SingaariContext";
 
 function renderFormattedMessage(text) {
   const safe = sanitizeSingaariText(text);
@@ -72,9 +75,11 @@ export default function ChatPanel({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { feel, emotionState, expressiveness } = useSingaari();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const [insideCodeBlock, setInsideCodeBlock] = useState(false);
   const [userTyping, setUserTyping] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showTimer, setShowTimer] = useState(false);
@@ -83,6 +88,7 @@ export default function ChatPanel({
 
   const abortRef = useRef(null);
   const endRef = useRef(null);
+  const lastTypingEmitRef = useRef(0);
   const isTanglish = Boolean(state?.settings?.tanglish_enabled);
   const langKey = isTanglish ? "ta" : "en";
   const hasCodeSnapshot = Boolean(editorSnapshot?.code && String(editorSnapshot.code).trim());
@@ -134,6 +140,19 @@ export default function ChatPanel({
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setUserTyping(false);
+    setInsideCodeBlock(false);
+
+    // Pre-check user message sentiment (English + Tanglish) so face reacts immediately
+    const sentiment = detectUserSentiment(clean);
+    if (sentiment?.emotion) {
+      feel(sentiment.emotion, {
+        intensity: sentiment.intensity || 2,
+        reason: "user_sentiment",
+        force: true,
+      });
+    } else {
+      singaariBus.emit("message_sent");
+    }
 
     // 1. Deterministic IntentRouter runs BEFORE the LLM (works offline too)
     // Skip IntentRouter when the student is asking for a hint/help on an active problem or sharing code.
@@ -218,6 +237,7 @@ export default function ChatPanel({
       });
 
       if (!resp.ok) {
+        singaariBus.emit("llm_unavailable");
         const errBody = await resp.json().catch(() => ({}));
         const fallbackMsg =
           resp.status === 429
@@ -232,17 +252,23 @@ export default function ChatPanel({
       const reader = resp.body?.getReader();
       if (!reader) {
         const data = await resp.json();
+        if (data?.emotion) {
+          feel(data.emotion, { reason: "llm_tag", force: true });
+        }
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId ? { ...m, content: sanitizeSingaariText(data?.text || getFallbackText(isTanglish)) } : m
           )
         );
+        singaariBus.emit("reply_done");
         return;
       }
 
       const decoder = new TextDecoder();
       let buffer = "";
       let accumulated = "";
+      let startedStreamEvent = false;
+      let sawFallback = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -256,8 +282,21 @@ export default function ChatPanel({
           if (!line.startsWith("data:")) continue;
           try {
             const payload = JSON.parse(line.slice(5).trim());
+            if (payload.emotion) {
+              feel(payload.emotion, { reason: "llm_tag", force: true });
+            }
+            if (payload.fallback) {
+              sawFallback = true;
+              singaariBus.emit("llm_unavailable");
+            }
             if (payload.token) {
+              if (!startedStreamEvent && !sawFallback) {
+                startedStreamEvent = true;
+                singaariBus.emit("reply_streaming");
+              }
               accumulated += sanitizeStreamChunk(payload.token);
+              const fenceCount = (accumulated.match(/```/g) || []).length;
+              setInsideCodeBlock(fenceCount % 2 === 1);
               setMessages((prev) =>
                 prev.map((m) => (m.id === assistantId ? { ...m, content: accumulated } : m))
               );
@@ -274,8 +313,12 @@ export default function ChatPanel({
           }
         }
       }
+      if (!sawFallback) {
+        singaariBus.emit("reply_done");
+      }
     } catch (err) {
       if (err?.name !== "AbortError") {
+        singaariBus.emit("llm_unavailable");
         setMessages((prev) =>
           prev.map((m) => (m.id === assistantId ? { ...m, content: getFallbackText(isTanglish) } : m))
         );
@@ -283,6 +326,7 @@ export default function ChatPanel({
     } finally {
       abortRef.current = null;
       setStreaming(false);
+      setInsideCodeBlock(false);
     }
   };
 
@@ -292,7 +336,14 @@ export default function ChatPanel({
     await onClearHistory?.();
   };
 
-  const pose = streaming ? "thinking" : userTyping ? "listening" : "happy";
+  const activeEmotion = emotionState?.currentEmotion || "happy";
+  const pose = streaming && insideCodeBlock
+    ? "explaining"
+    : streaming
+    ? (activeEmotion === "neutral" || activeEmotion === "happy" ? "thinking" : activeEmotion)
+    : userTyping
+    ? "listening"
+    : activeEmotion;
 
   return (
     <div className="flex h-full min-h-[360px] flex-col">
@@ -301,8 +352,13 @@ export default function ChatPanel({
         <div className="flex items-center gap-2">
           <SingaariAvatar
             expression={pose}
+            intensity={emotionState?.intensity || 1}
+            action={insideCodeBlock ? null : emotionState?.activeAction || null}
             outfit={state?.settings?.equipped_outfit || "classic_hoodie"}
             accessory={state?.settings?.equipped_accessory || "pencil_bun"}
+            speaking={streaming && !insideCodeBlock}
+            gazeTarget={userTyping ? { x: 0, y: 1.8 } : null}
+            expressiveness={expressiveness}
             size={32}
           />
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
@@ -543,8 +599,17 @@ export default function ChatPanel({
             maxLength={1400}
             value={input}
             onChange={(e) => {
-              setInput(e.target.value);
-              setUserTyping(Boolean(e.target.value.trim()));
+              const val = e.target.value;
+              setInput(val);
+              const typing = Boolean(val.trim());
+              setUserTyping(typing);
+              if (typing) {
+                const now = Date.now();
+                if (now - lastTypingEmitRef.current > 1500) {
+                  lastTypingEmitRef.current = now;
+                  singaariBus.emit("user_typing_in_chat");
+                }
+              }
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {

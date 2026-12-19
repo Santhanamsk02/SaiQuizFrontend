@@ -125,6 +125,8 @@ export default function SingaariWidget() {
     enabled,
     isProctoredExam,
     state,
+    emotionState,
+    expressiveness,
     bubble,
     hasUnread,
     welcomeOpen,
@@ -287,10 +289,14 @@ export default function SingaariWidget() {
             className="pointer-events-auto group relative flex h-[62px] w-[62px] items-center justify-center rounded-full bg-white shadow-xl shadow-indigo-500/20 ring-2 ring-indigo-100 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:ring-indigo-300 focus-visible:outline-indigo-600 active:scale-95 sm:h-[66px] sm:w-[66px]"
           >
             <SingaariAvatar
-              expression={bubble?.expression || defaultExpression}
+              expression={emotionState?.currentEmotion || bubble?.expression || defaultExpression}
+              intensity={emotionState?.intensity || 1}
+              action={emotionState?.activeAction || null}
+              expressiveness={expressiveness}
+              announce={emotionState?.announceText || ""}
               outfit={outfit}
               accessory={accessory}
-              size={58}
+              size={emotionState?.focusMode ? 48 : 58}
               showRing={true}
               progressPct={pct}
             />

@@ -41,7 +41,6 @@ import ConfettiBurst from "../ui/ConfettiBurst";
 import { singaariApi } from "../../services/api";
 import HintLadderPanel from "../../singaari/HintLadderPanel";
 import { sanitizeSingaariText } from "../../singaari/sanitizer";
-import { getLocalDateKey } from "../../singaari/storage";
 import { useSingaari } from "../../singaari/SingaariContext";
 
 function defineLightMonacoTheme(monaco) {
@@ -242,8 +241,17 @@ export default function CodingExamWorkspace({
     () => (Array.isArray(methodDef.params) ? methodDef.params : []),
     [methodDef.params]
   );
+  const methodParamsRef = useRef(methodParams);
+  const sampleTestCasesRef = useRef(sampleTestCases);
+  useEffect(() => {
+    methodParamsRef.current = methodParams;
+  }, [methodParams]);
+  useEffect(() => {
+    sampleTestCasesRef.current = sampleTestCases;
+  }, [sampleTestCases]);
 
-  // Reset UI tabs cleanly when switching between coding questions
+  // Reset UI state cleanly ONLY when switching to a different coding question
+  // (never on parent re-renders/polling or while typing code).
   useEffect(() => {
     setHintOpen(false);
     setSelectedCaseIdx(0);
@@ -252,16 +260,16 @@ export default function CodingExamWorkspace({
     setExecProgress(null);
     setVerdictModal(null);
     setConfettiActive(false);
-    const seedInput = sampleTestCases[0]?.input || {};
+    const seedInput = sampleTestCasesRef.current[0]?.input || {};
     const initialDraft = {};
-    methodParams.forEach((p) => {
+    methodParamsRef.current.forEach((p) => {
       initialDraft[p.name] = formatTypedValueForInput(seedInput[p.name], p.type);
     });
     setCustomDraft(initialDraft);
     if (monacoRef.current && editorRef.current?.getModel()) {
       monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), "javac", []);
     }
-  }, [question.id, methodParams, sampleTestCases]);
+  }, [question.id]);
 
   // Apply javac diagnostics markers inside Monaco editor
   const applyDiagnosticsMarkers = (compileResult) => {
@@ -395,6 +403,7 @@ export default function CodingExamWorkspace({
         mode,
         ...result,
         overallStatus: displayStatus,
+        evaluatedCode: code,
       });
       setSelectedCaseIdx(0);
 
@@ -470,36 +479,10 @@ export default function CodingExamWorkspace({
               setCodeReviewTip({ loading: false, text: sanitizeSingaariText(res?.tip || "") })
             )
             .catch(() => setCodeReviewTip({ loading: false, text: "" }));
-          if (practiceMode) {
-            singaariApi
-              .generateRevisionCards({
-                bank_item_id: question.id,
-                source_type: "java",
-                topic: question.topic || payload.topic || "Java",
-                title: payload.title || question.prompt?.slice(0, 120) || "Java problem",
-                outcome: "solved",
-                due_date: getLocalDateKey(),
-                reply_language: singaariReplyLang,
-              })
-              .catch(() => {});
-          }
         } else {
           if (result.compileResult?.success !== false) {
             singaariAttemptsRef.current += 1;
             emitEvent("tests_failed", { attemptsCount: singaariAttemptsRef.current });
-          }
-          if (practiceMode) {
-            singaariApi
-              .generateRevisionCards({
-                bank_item_id: question.id,
-                source_type: "java",
-                topic: question.topic || payload.topic || "Java",
-                title: payload.title || question.prompt?.slice(0, 120) || "Java problem",
-                outcome: "failed",
-                due_date: getLocalDateKey(),
-                reply_language: singaariReplyLang,
-              })
-              .catch(() => {});
           }
         }
       }
@@ -511,6 +494,7 @@ export default function CodingExamWorkspace({
         testResults: [],
         passedCount: 0,
         totalCount: targetCases.length,
+        evaluatedCode: code,
       });
       setConsoleTab("output");
       if (mode === "all") {
@@ -675,6 +659,10 @@ export default function CodingExamWorkspace({
         : [];
     return rawList.filter((tc) => tc.passed === false);
   }, [showAnswerEnabled, localRunState, evaluatedMatchesCode, answer]);
+
+  const resultsAreFromPreviousEdit = Boolean(
+    localRunState?.evaluatedCode && localRunState.evaluatedCode !== code
+  );
 
   const firstFailingCase = useMemo(
     () => showAnswerFailingCases[0] || null,
@@ -1413,9 +1401,14 @@ export default function CodingExamWorkspace({
                   {showAnswerEnabled && firstFailingCase && (
                     <div style={codeTextStyle} className="space-y-1.5 rounded-lg border border-rose-200 bg-white/95 p-3 text-rose-900">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-bold">
+                        <span className="inline-flex flex-wrap items-center gap-1.5 font-bold">
                           <XCircle className="h-3.5 w-3.5 text-rose-600" />
                           First Failed Testcase: {firstFailingCase.label || `Test Case #${firstFailingCase.index}`}
+                          {resultsAreFromPreviousEdit && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-amber-800">
+                              Last run (code edited)
+                            </span>
+                          )}
                         </span>
                         <Badge variant="danger">{firstFailingCase.status || "Failed"}</Badge>
                       </div>
