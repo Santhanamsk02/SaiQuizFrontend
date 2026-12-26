@@ -150,6 +150,7 @@ export default function CodingExamWorkspace({
   const [consoleTab, setConsoleTab] = useState("cases"); // "cases" | "custom" | "output"
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
   const [localRunState, setLocalRunState] = useState(null);
+  const [lastFailedState, setLastFailedState] = useState(null);
   const [customDraft, setCustomDraft] = useState({});
   const [customResult, setCustomResult] = useState(null);
   const [runningMode, setRunningMode] = useState(null); // "sample" | "all" | "custom" | null
@@ -260,6 +261,7 @@ export default function CodingExamWorkspace({
     setHintOpen(false);
     setSelectedCaseIdx(0);
     setLocalRunState(null);
+    setLastFailedState(null);
     setCustomResult(null);
     setExecProgress(null);
     setVerdictModal(null);
@@ -355,8 +357,41 @@ export default function CodingExamWorkspace({
     setEditorSnapshot,
   ]);
 
+  // Seed lastFailedState from a previously saved failed submission on mount/load
+  // so typing after returning to a failed problem never hides the wrong testcase
+  // (while handleCodeEdit still clears answer.test_results for grading integrity).
+  useEffect(() => {
+    if (localRunState || lastFailedState) return;
+    if (!Array.isArray(answer?.test_results) || answer.test_results.length === 0) return;
+    const savedFail = answer.test_results.find(
+      (tc) => tc.passed === false && (Boolean(showAnswerEnabled) || tc.is_sample !== false)
+    );
+    if (!savedFail) return;
+    setLastFailedState({
+      mode: "all",
+      evaluatedCode: answer.evaluated_code || code,
+      status: answer.overall_status || "Wrong Answer",
+      passedCount: answer.passed_count || 0,
+      totalCount: allTestCases.length || answer.test_results.length,
+      failingCase: savedFail,
+      testResults: answer.test_results,
+    });
+  }, [
+    question.id,
+    localRunState,
+    lastFailedState,
+    answer?.test_results,
+    answer?.evaluated_code,
+    answer?.overall_status,
+    answer?.passed_count,
+    showAnswerEnabled,
+    code,
+    allTestCases.length,
+  ]);
+
   const handleReset = () => {
     setLocalRunState(null);
+    setLastFailedState(null);
     applyDiagnosticsMarkers({ diagnostics: [] });
     onAnswerChange({
       code: starterCode,
@@ -410,6 +445,47 @@ export default function CodingExamWorkspace({
         evaluatedCode: code,
       });
       setSelectedCaseIdx(0);
+
+      const isCompileFailure = result.compileResult && !result.compileResult.success;
+      const runResults = result.testResults || [];
+      if (mode === "all") {
+        const nextFail = isCompileFailure
+          ? null
+          : runResults.find(
+              (tc) => tc.passed === false && (Boolean(showAnswerEnabled) || tc.is_sample !== false)
+            ) || null;
+        setLastFailedState(
+          nextFail
+            ? {
+                mode: "all",
+                evaluatedCode: code,
+                status: displayStatus,
+                passedCount: result.passedCount,
+                totalCount: result.totalCount,
+                failingCase: nextFail,
+                testResults: runResults,
+              }
+            : null
+        );
+      } else {
+        const nextSampleFail = isCompileFailure
+          ? null
+          : runResults.find((tc) => tc.passed === false && tc.is_sample !== false) || null;
+        if (nextSampleFail) {
+          setLastFailedState({
+            mode: "sample",
+            evaluatedCode: code,
+            status: displayStatus,
+            passedCount: result.passedCount,
+            totalCount: result.totalCount,
+            failingCase: nextSampleFail,
+            testResults: runResults,
+          });
+        } else {
+          // Only clear a previous sample failure; keep a hidden Submit failure until re-submitted
+          setLastFailedState((prev) => (prev?.mode === "sample" ? null : prev));
+        }
+      }
 
       if (result.compileResult && !result.compileResult.success) {
         setConsoleTab("output");
@@ -500,6 +576,9 @@ export default function CodingExamWorkspace({
         totalCount: targetCases.length,
         evaluatedCode: code,
       });
+      setLastFailedState((prev) =>
+        mode === "all" ? null : prev?.mode === "sample" ? null : prev
+      );
       setConsoleTab("output");
       if (mode === "all") {
         setVerdictModal({
@@ -611,9 +690,9 @@ export default function CodingExamWorkspace({
       localRunState?.testResults ||
       (Array.isArray(answer?.test_results) && answer.test_results.length > 0
         ? answer.test_results
-        : []);
+        : lastFailedState?.testResults || []);
     return raw.filter((r) => r.is_sample !== false);
-  }, [localRunState, answer]);
+  }, [localRunState, answer, lastFailedState]);
 
   const evaluatedMatchesCode =
     Boolean(answer?.evaluated_code) && answer.evaluated_code === code && allTestCases.length > 0;
@@ -664,13 +743,42 @@ export default function CodingExamWorkspace({
     return rawList.filter((tc) => tc.passed === false);
   }, [showAnswerEnabled, localRunState, evaluatedMatchesCode, answer]);
 
-  const resultsAreFromPreviousEdit = Boolean(
-    localRunState?.evaluatedCode && localRunState.evaluatedCode !== code
-  );
+  const firstFailingCase = useMemo(() => {
+    if (showAnswerFailingCases.length > 0) return showAnswerFailingCases[0];
+    if (localRunState) {
+      if (localRunState.mode === "all") {
+        return (
+          (localRunState.testResults || []).find(
+            (tc) => tc.passed === false && (Boolean(showAnswerEnabled) || tc.is_sample !== false)
+          ) || null
+        );
+      }
+      const sampleFail = (localRunState.testResults || []).find(
+        (tc) => tc.passed === false && tc.is_sample !== false
+      );
+      if (sampleFail) return sampleFail;
+      return lastFailedState?.mode === "all" ? lastFailedState.failingCase : null;
+    }
+    return lastFailedState?.failingCase || null;
+  }, [showAnswerFailingCases, localRunState, showAnswerEnabled, lastFailedState]);
 
-  const firstFailingCase = useMemo(
-    () => showAnswerFailingCases[0] || null,
-    [showAnswerFailingCases]
+  const failedRunMeta = useMemo(() => {
+    if (!firstFailingCase) return null;
+    if (lastFailedState?.failingCase === firstFailingCase) return lastFailedState;
+    if (localRunState) {
+      return {
+        mode: localRunState.mode,
+        evaluatedCode: localRunState.evaluatedCode,
+        status: localRunState.overallStatus,
+        passedCount: localRunState.passedCount,
+        totalCount: localRunState.totalCount,
+      };
+    }
+    return lastFailedState;
+  }, [firstFailingCase, lastFailedState, localRunState]);
+
+  const failedRunIsEdited = Boolean(
+    failedRunMeta?.evaluatedCode && failedRunMeta.evaluatedCode !== code
   );
 
   const changeFontSize = useCallback((nextVal) => {
@@ -777,6 +885,11 @@ export default function CodingExamWorkspace({
             <Badge variant={answer.passed_count === allTestCases.length ? "success" : "warning"}>
               {answer.passed_count}/{allTestCases.length} Passed
             </Badge>
+          ) : firstFailingCase && failedRunMeta ? (
+            <Badge variant="warning">
+              {failedRunMeta.passedCount ?? 0}/{failedRunMeta.totalCount ?? allTestCases.length} Passed
+              {failedRunIsEdited ? " (Edited)" : ""}
+            </Badge>
           ) : (
             <Badge variant="neutral">
               <span className="sm:hidden">{sampleTestCases.length} Sample • {allTestCases.length} Cases</span>
@@ -789,6 +902,63 @@ export default function CodingExamWorkspace({
           )}
         </div>
       </div>
+
+      {/* Persistent Last Failed Testcase Banner (stays visible while typing until user runs again) */}
+      {firstFailingCase && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="space-y-1.5 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs text-rose-950 shadow-2xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <XCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span className="font-bold text-rose-900">
+                Last Failed Testcase: {firstFailingCase.label || `Test Case #${firstFailingCase.index}`}
+              </span>
+              <Badge variant="danger">{firstFailingCase.status || "Wrong Answer"}</Badge>
+              {failedRunIsEdited && (
+                <Badge variant="warning">Last run (code edited)</Badge>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="hidden text-[11px] font-medium text-rose-800 sm:inline">
+                Fix your code &amp; run again to verify
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setConsoleTab("cases");
+                  if (!isDesktop) setMobilePane("results");
+                }}
+                className="rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-800 transition-colors hover:bg-rose-100"
+              >
+                Inspect
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1 rounded-lg border border-rose-200/80 bg-white/90 px-2.5 py-2 font-mono text-[11px] sm:flex-row sm:flex-wrap sm:gap-x-4 sm:gap-y-1">
+            {firstFailingCase.inputDisplay && (
+              <div className="min-w-0 break-words">
+                <span className="font-sans font-semibold text-slate-500">Input: </span>
+                <span className="text-slate-800">{firstFailingCase.inputDisplay}</span>
+              </div>
+            )}
+            {firstFailingCase.expectedDisplay !== undefined && methodDef.returnType !== "void" && (
+              <div className="min-w-0 break-words">
+                <span className="font-sans font-semibold text-slate-500">Expected: </span>
+                <span className="font-semibold text-emerald-700">{firstFailingCase.expectedDisplay}</span>
+              </div>
+            )}
+            {firstFailingCase.actualDisplay !== undefined && (
+              <div className="min-w-0 break-words">
+                <span className="font-sans font-semibold text-slate-500">Your Output: </span>
+                <span className="font-semibold text-rose-700">{firstFailingCase.actualDisplay}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Mobile / Tablet Segmented View Switcher */}
       <div className="sticky top-0 z-20 grid grid-cols-3 gap-1 rounded-2xl border border-sky-200/80 bg-gradient-to-r from-sky-50/95 via-blue-50/90 to-sky-50/95 p-1 shadow-xs backdrop-blur-md lg:hidden">
@@ -1404,14 +1574,14 @@ export default function CodingExamWorkspace({
                     </div>
                   )}
 
-                  {/* When Show Answer is enabled, reveal the FIRST failed testcase (unlocked so student can fix & re-run) */}
-                  {showAnswerEnabled && firstFailingCase && (
+                  {/* Reveal the FIRST failed testcase (sample always, hidden when Show Answer is enabled) */}
+                  {(showAnswerEnabled || firstFailingCase?.is_sample !== false) && firstFailingCase && (
                     <div style={codeTextStyle} className="space-y-1.5 rounded-lg border border-rose-200 bg-white/95 p-3 text-rose-900">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex flex-wrap items-center gap-1.5 font-bold">
                           <XCircle className="h-3.5 w-3.5 text-rose-600" />
                           First Failed Testcase: {firstFailingCase.label || `Test Case #${firstFailingCase.index}`}
-                          {resultsAreFromPreviousEdit && (
+                          {failedRunIsEdited && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-amber-800">
                               Last run (code edited)
                             </span>
