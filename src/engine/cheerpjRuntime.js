@@ -35,6 +35,49 @@ class CheerpJRuntimeManager {
     this._warmingSpares = false;
     this._waitQueue = [];
     this._acquireLock = Promise.resolve();
+    this._attachVisibilityRecovery();
+  }
+
+  _attachVisibilityRecovery() {
+    if (typeof document === "undefined" || this._visListenerAttached) return;
+    this._visListenerAttached = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      // When the student returns to the tab, gently finish any deferred compiler warmup
+      // or spare worker boot without ever restarting an already-healthy JVM.
+      const slot0 = this.slots[0];
+      if (slot0 && slot0.status === "ready" && slot0.worker && !slot0.activeJob && !slot0._compilerWarmed) {
+        slot0._compilerWarmed = true;
+        this._dispatchOnSlot(
+          slot0,
+          { type: "warm-compiler" },
+          { timeoutMs: 90000, background: true }
+        ).catch(() => {});
+      }
+      if (this.isReady()) {
+        this._warmSpareWorkersSequentially();
+      }
+    });
+  }
+
+  /**
+   * Low-priority idle prewarm used on student portal landing pages so Java 17
+   * is already loaded by the time a student opens a coding challenge.
+   */
+  prewarmWhenIdle(delayMs = 1200) {
+    if (this.isReady() || this.initPromise || this._prewarmScheduled) return;
+    this._prewarmScheduled = true;
+    const kick = () => {
+      this._prewarmScheduled = false;
+      if (!this.isReady() && !this.initPromise) {
+        this.initRuntime().catch(() => {});
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(kick, { timeout: delayMs });
+    } else if (typeof window !== "undefined") {
+      window.setTimeout(kick, delayMs);
+    }
   }
 
   _ensureSlot(index) {

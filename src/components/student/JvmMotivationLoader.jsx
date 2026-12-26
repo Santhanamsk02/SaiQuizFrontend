@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -6,16 +6,12 @@ import {
   Minimize2,
   RefreshCw,
   Shuffle,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
 } from "lucide-react";
-import {
-  JVM_MOTIVATION_QUOTES,
-  MOTIVATION_CATEGORIES,
-} from "../../data/jvmMotivationQuotes";
+import { JVM_MOTIVATION_QUOTES } from "../../data/jvmMotivationQuotes";
 
-const ROTATE_INTERVAL_MS = 4500;
+const ROTATE_INTERVAL_MS = 20000;
 
 function pickRandomIndex(length, exclude = -1) {
   if (length <= 1) return 0;
@@ -39,22 +35,16 @@ export default function JvmMotivationLoader({ runtime, onRetry }) {
 
   const [visible, setVisible] = useState(() => !isReady);
   const [minimized, setMinimized] = useState(false);
-  const [category, setCategory] = useState("all");
-  const [quoteIdx, setQuoteIdx] = useState(() =>
-    pickRandomIndex(JVM_MOTIVATION_QUOTES.length)
-  );
+  const [quoteState, setQuoteState] = useState(() => ({
+    history: [pickRandomIndex(JVM_MOTIVATION_QUOTES.length)],
+    pos: 0,
+  }));
   const [quoteTick, setQuoteTick] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [justReady, setJustReady] = useState(false);
 
-  const pool = useMemo(() => {
-    if (category === "all") return JVM_MOTIVATION_QUOTES;
-    const filtered = JVM_MOTIVATION_QUOTES.filter((q) => q.category === category);
-    return filtered.length > 0 ? filtered : JVM_MOTIVATION_QUOTES;
-  }, [category]);
-
-  const safeIdx = quoteIdx % pool.length;
-  const activeQuote = pool[safeIdx] || JVM_MOTIVATION_QUOTES[0];
+  const activeIdx = quoteState.history[quoteState.pos] ?? 0;
+  const activeQuote = JVM_MOTIVATION_QUOTES[activeIdx] || JVM_MOTIVATION_QUOTES[0];
 
   // Show smoothly when JVM restarts/reloads; auto-dismiss briefly after Ready.
   useEffect(() => {
@@ -84,39 +74,56 @@ export default function JvmMotivationLoader({ runtime, onRetry }) {
     return () => window.clearInterval(id);
   }, [isLoading]);
 
-  // Auto-rotate motivational speeches every 4.5s while visible & not in error
+  const showNextRandom = () => {
+    setQuoteState((prev) => {
+      const current = prev.history[prev.pos] ?? 0;
+      const next = pickRandomIndex(JVM_MOTIVATION_QUOTES.length, current);
+      const sliced = prev.history.slice(0, prev.pos + 1).slice(-19);
+      const updated = [...sliced, next];
+      return { history: updated, pos: updated.length - 1 };
+    });
+    setQuoteTick((t) => t + 1);
+  };
+
+  // Auto-rotate to a random motivational quote every 20 seconds while visible & not in error
   useEffect(() => {
     if (!visible || isError || justReady) return undefined;
     const id = window.setInterval(() => {
-      setQuoteIdx((prev) => (prev + 1) % pool.length);
+      setQuoteState((prev) => {
+        const current = prev.history[prev.pos] ?? 0;
+        const next = pickRandomIndex(JVM_MOTIVATION_QUOTES.length, current);
+        const sliced = prev.history.slice(0, prev.pos + 1).slice(-19);
+        const updated = [...sliced, next];
+        return { history: updated, pos: updated.length - 1 };
+      });
       setQuoteTick((t) => t + 1);
     }, ROTATE_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [visible, isError, justReady, pool.length]);
-
-  const handleSelectCategory = (nextCat) => {
-    setCategory(nextCat);
-    const nextPool =
-      nextCat === "all"
-        ? JVM_MOTIVATION_QUOTES
-        : JVM_MOTIVATION_QUOTES.filter((q) => q.category === nextCat);
-    setQuoteIdx(pickRandomIndex(nextPool.length));
-    setQuoteTick((t) => t + 1);
-  };
+  }, [visible, isError, justReady]);
 
   const handlePrev = () => {
-    setQuoteIdx((prev) => (prev - 1 + pool.length) % pool.length);
-    setQuoteTick((t) => t + 1);
+    if (quoteState.pos > 0) {
+      setQuoteState((prev) => ({ ...prev, pos: Math.max(0, prev.pos - 1) }));
+      setQuoteTick((t) => t + 1);
+    } else {
+      showNextRandom();
+    }
   };
 
   const handleNext = () => {
-    setQuoteIdx((prev) => (prev + 1) % pool.length);
-    setQuoteTick((t) => t + 1);
+    if (quoteState.pos < quoteState.history.length - 1) {
+      setQuoteState((prev) => ({
+        ...prev,
+        pos: Math.min(prev.history.length - 1, prev.pos + 1),
+      }));
+      setQuoteTick((t) => t + 1);
+    } else {
+      showNextRandom();
+    }
   };
 
   const handleShuffle = () => {
-    setQuoteIdx((prev) => pickRandomIndex(pool.length, prev));
-    setQuoteTick((t) => t + 1);
+    showNextRandom();
   };
 
   if (!visible) return null;
@@ -153,9 +160,6 @@ export default function JvmMotivationLoader({ runtime, onRetry }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-800">
                   {justReady ? "Java 17 Ready" : `Loading JVM ${pct}%`}
-                </span>
-                <span className="hidden text-[11px] font-semibold text-indigo-700 sm:inline">
-                  {activeQuote.title}
                 </span>
               </div>
               <p className="truncate text-xs text-slate-600">{activeQuote.speech}</p>
@@ -343,46 +347,12 @@ export default function JvmMotivationLoader({ runtime, onRetry }) {
             </div>
           )}
 
-          {/* Category Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {MOTIVATION_CATEGORIES.map((cat) => {
-              const active = category === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleSelectCategory(cat.id)}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-bold transition-all ${
-                    active
-                      ? "border-indigo-500 bg-indigo-600 text-white shadow-2xs"
-                      : "border-slate-200 bg-white/90 text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Rotating Motivational Speech Card */}
+          {/* Rotating Random Motivational Quote Card (no topic/title) */}
           <div
             key={`${activeQuote.id}_${quoteTick}`}
-            className="animate-fade-in-up rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/75 via-white to-sky-50/85 p-5 shadow-2xs sm:p-6"
+            className="animate-fade-in-up rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/75 via-white to-sky-50/85 px-5 py-6 shadow-2xs sm:px-7 sm:py-7"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-white px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-700">
-                <Sparkles className="h-3 w-3 text-indigo-500" />
-                {activeQuote.tag}
-              </span>
-              <span className="font-mono text-[11px] font-bold text-slate-400">
-                {safeIdx + 1} / {pool.length}
-              </span>
-            </div>
-
-            <h3 className="mt-3 text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
-              {activeQuote.title}
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-700 sm:text-[15px]">
+            <p className="text-center text-sm font-medium leading-relaxed text-slate-800 sm:text-base">
               {activeQuote.speech}
             </p>
           </div>
@@ -390,7 +360,7 @@ export default function JvmMotivationLoader({ runtime, onRetry }) {
           {/* Speech Navigation Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <span className="text-[11px] font-medium text-slate-400">
-              Auto-rotates every few seconds while the JVM loads
+              Changes every 20 seconds while the JVM loads
             </span>
             <div className="flex items-center gap-1.5">
               <button

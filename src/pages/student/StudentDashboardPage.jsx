@@ -23,6 +23,7 @@ import PortalLayout from "../../components/layout/PortalLayout";
 import { Badge, Button, Card, EmptyState, Spinner } from "../../components/ui/Common";
 import { useToast } from "../../components/ui/ToastContext";
 import { studentApi } from "../../services/api";
+import { cheerpjRuntime } from "../../engine/cheerpjRuntime";
 import { formatDateTime, statusMeta } from "../../utils/formatters";
 import { SingaariGoalCard } from "../../singaari/GoalTracker";
 
@@ -52,6 +53,8 @@ export default function StudentDashboardPage() {
 
   useEffect(() => {
     loadAssignments();
+    // Pre-warm Java 17 CheerpJ runtime quietly in the background while student browses dashboard
+    cheerpjRuntime.prewarmWhenIdle(1200);
   }, [loadAssignments]);
 
   const activeAvailable = assignments.filter((a) => a.can_start_new_attempt).length;
