@@ -117,7 +117,7 @@ class CheerpJRuntimeManager {
       if (slot.activeJob) {
         const job = slot.activeJob;
         slot.activeJob = null;
-        clearTimeout(job.timer);
+        job.cancelTimer?.();
         job.reject(new Error(message));
       }
       slot.status = "error";
@@ -166,13 +166,14 @@ class CheerpJRuntimeManager {
         slot._resolveInit = null;
         slot._rejectInit = null;
       }
-      // Silently warm javac + StandardJavaFileManager in the background right after this worker is ready
-      if (!slot.activeJob && !slot._compilerWarmed) {
+      // Silently warm javac + StandardJavaFileManager in the background right after this worker is ready.
+      // Uses a generous visibility-aware timeout that never recycles a healthy worker.
+      if (!slot.activeJob && !slot._compilerWarmed && (typeof document === "undefined" || !document.hidden)) {
         slot._compilerWarmed = true;
         this._dispatchOnSlot(
           slot,
           { type: "warm-compiler" },
-          { timeoutMs: 25000, background: true }
+          { timeoutMs: 90000, background: true }
         ).catch(() => {});
       }
       return;
@@ -217,7 +218,7 @@ class CheerpJRuntimeManager {
       msg.jobId === active.jobId
     ) {
       slot.activeJob = null;
-      clearTimeout(active.timer);
+      active.cancelTimer?.();
 
       if (active.buildHash && (msg.success || msg.compileSuccess)) {
         slot.knownHashes.add(active.buildHash);
@@ -239,7 +240,7 @@ class CheerpJRuntimeManager {
 
     if (msg.type === "worker-error" && active && msg.jobId === active.jobId) {
       slot.activeJob = null;
-      clearTimeout(active.timer);
+      active.cancelTimer?.();
       const errText = String(msg.error || "").toLowerCase();
       if (errText.includes("memory") || errText.includes("webassembly")) {
         this._recycleSlot(slot, "Recycled Java worker after WebAssembly memory error.");
@@ -274,8 +275,8 @@ class CheerpJRuntimeManager {
   }
 
   async _waitUntilForegroundIdle() {
-    while (this.isBusy()) {
-      await new Promise((res) => setTimeout(res, 600));
+    while (this.isBusy() || (typeof document !== "undefined" && document.hidden)) {
+      await new Promise((res) => setTimeout(res, 700));
     }
   }
 
@@ -357,10 +358,47 @@ class CheerpJRuntimeManager {
     slot._reserved = false;
     const jobId = `job-s${slot.index}-${++this.jobCounter}`;
     const startedAt = performance.now();
+    const isWarmup = payload?.type === "warm-compiler";
 
     const donePromise = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      // Visibility-aware timeout: pause the countdown whenever the browser tab is hidden
+      // so Chrome background tab throttling never falsely kills or reloads a healthy JVM.
+      let activeElapsedMs = 0;
+      let lastTickAt = performance.now();
+      let cancelled = false;
+
+      const tickTimer = setInterval(() => {
+        if (cancelled) return;
+        const now = performance.now();
+        const delta = Math.max(0, Math.min(2000, now - lastTickAt));
+        lastTickAt = now;
+
+        const tabHidden = typeof document !== "undefined" && document.hidden;
+        if (tabHidden) {
+          return;
+        }
+        activeElapsedMs += delta;
+        if (activeElapsedMs < timeoutMs) {
+          return;
+        }
+
+        cancelled = true;
+        clearInterval(tickTimer);
         if (!slot.activeJob || slot.activeJob.jobId !== jobId) return;
+
+        // Background compiler warmup should never terminate/reload a healthy JVM.
+        if (isWarmup) {
+          slot.activeJob = null;
+          this._emit();
+          resolve({
+            type: "warm-result",
+            jobId,
+            status: "DEFERRED",
+            durationMs: Math.round(performance.now() - startedAt),
+          });
+          return;
+        }
+
         const partialStdout = slot.activeJob.streamedStdout;
         const partialStderr = slot.activeJob.streamedStderr;
         slot.activeJob = null;
@@ -389,13 +427,18 @@ class CheerpJRuntimeManager {
           rawOutput: `Compilation/execution timed out after ${timeoutMs}ms.`,
           durationMs: Math.round(performance.now() - startedAt),
         });
-      }, timeoutMs);
+      }, 500);
+
+      const cancelTimer = () => {
+        cancelled = true;
+        clearInterval(tickTimer);
+      };
 
       slot.activeJob = {
         jobId,
         resolve,
         reject,
-        timer,
+        cancelTimer,
         onStream,
         background,
         buildHash: payload.buildHash || "",
@@ -591,7 +634,7 @@ class CheerpJRuntimeManager {
       if (!slot?.activeJob || slot.activeJob.background) continue;
       terminatedAny = true;
       const job = slot.activeJob;
-      clearTimeout(job.timer);
+      job.cancelTimer?.();
       const partialStdout = job.streamedStdout;
       const partialStderr = job.streamedStderr;
       const durationMs = Math.round(performance.now() - job.startedAt);
@@ -621,6 +664,7 @@ class CheerpJRuntimeManager {
 
   _recycleSlot(slot, reason) {
     slot._reserved = false;
+    slot.activeJob?.cancelTimer?.();
     slot.activeJob = null;
     if (slot.worker) {
       slot.worker.terminate();

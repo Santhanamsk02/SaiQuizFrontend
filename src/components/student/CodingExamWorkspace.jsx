@@ -38,6 +38,7 @@ import {
 } from "../admin/CodingQuestionEditor";
 import { Badge, Button, Modal } from "../ui/Common";
 import ConfettiBurst from "../ui/ConfettiBurst";
+import JvmMotivationLoader from "./JvmMotivationLoader";
 import { singaariApi } from "../../services/api";
 import HintLadderPanel from "../../singaari/HintLadderPanel";
 import { sanitizeSingaariText } from "../../singaari/sanitizer";
@@ -701,6 +702,9 @@ export default function CodingExamWorkspace({
 
   return (
     <div className="space-y-2.5 sm:space-y-3">
+      {/* Motivational JVM Loading Screen (auto-dismisses when ready; minimizable anytime) */}
+      <JvmMotivationLoader runtime={runtime} onRetry={retryInit} />
+
       {/* Sleek Glassmorphic Workspace Bar + Universal Font Control */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-white/95 px-2.5 py-1.5 shadow-2xs backdrop-blur-sm sm:gap-3 sm:rounded-2xl sm:px-4 sm:py-2.5">
         <div
