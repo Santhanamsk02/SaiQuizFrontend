@@ -176,16 +176,19 @@ export default function CodingExamWorkspace({
     singaariAttemptsRef.current = 0;
   }, [question.id]);
 
-  // Pre-compute missing hidden testcase expected outputs IMMEDIATELY when JVM is ready
-  // so Submit only compiles & runs student code (custom inputs still compute live against reference).
+  // Pre-compute missing hidden testcase expected outputs shortly after JVM is ready
+  // (debounced slightly so it never contends with an immediate student Run Sample click).
   useEffect(() => {
-    if (!isReady || !payload.reference_solution?.trim()) return;
-    precomputeReferenceOutputs({
-      referenceSolution: payload.reference_solution,
-      methodSignature: methodDef,
-      testCases: allTestCases,
-      timeoutMs: 45000,
-    }).catch(() => {});
+    if (!isReady || !payload.reference_solution?.trim()) return undefined;
+    const timer = window.setTimeout(() => {
+      precomputeReferenceOutputs({
+        referenceSolution: payload.reference_solution,
+        methodSignature: methodDef,
+        testCases: allTestCases,
+        timeoutMs: 45000,
+      }).catch(() => {});
+    }, 650);
+    return () => window.clearTimeout(timer);
   }, [question.id, isReady, payload.reference_solution, methodDef, allTestCases]);
 
   const handleConfettiDone = useCallback(() => setConfettiActive(false), []);

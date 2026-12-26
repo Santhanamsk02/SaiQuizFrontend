@@ -1389,6 +1389,7 @@ export async function runLeetCodeSolution({
 
       const shardExecs = await executeParallelBundleShards({
         bundle: compileResult.bundle,
+        buildHash,
         useDsaHelpers,
         mainClass: "Main",
         stdinList,

@@ -12,8 +12,12 @@
 const WORKER_URL = "/workers/cheerpjWorker.js";
 
 function computeDesiredPoolSize() {
-  // Single dedicated CheerpJ 5.0 WASM worker eliminates multi-JVM CPU & memory thrashing
-  // during startup and compilation while retaining in-memory compilation & bytecode caching.
+  if (typeof navigator === "undefined") return 1;
+  const cores = navigator.hardwareConcurrency || 2;
+  const memGb = navigator.deviceMemory || 4;
+  // Boot Worker 0 alone first, then lazily warm 1 spare worker only on capable machines
+  // so large test suites shard across real CPU cores without startup thrashing.
+  if (cores >= 4 && memGb >= 4) return 2;
   return 1;
 }
 
@@ -162,6 +166,15 @@ class CheerpJRuntimeManager {
         slot._resolveInit = null;
         slot._rejectInit = null;
       }
+      // Silently warm javac + StandardJavaFileManager in the background right after this worker is ready
+      if (!slot.activeJob && !slot._compilerWarmed) {
+        slot._compilerWarmed = true;
+        this._dispatchOnSlot(
+          slot,
+          { type: "warm-compiler" },
+          { timeoutMs: 25000, background: true }
+        ).catch(() => {});
+      }
       return;
     }
 
@@ -198,7 +211,8 @@ class CheerpJRuntimeManager {
     if (
       (msg.type === "compile-result" ||
         msg.type === "execute-result" ||
-        msg.type === "compile-execute-result") &&
+        msg.type === "compile-execute-result" ||
+        msg.type === "warm-result") &&
       active &&
       msg.jobId === active.jobId
     ) {
@@ -259,12 +273,20 @@ class CheerpJRuntimeManager {
     return slot.initPromise;
   }
 
+  async _waitUntilForegroundIdle() {
+    while (this.isBusy()) {
+      await new Promise((res) => setTimeout(res, 600));
+    }
+  }
+
   async _warmSpareWorkersSequentially() {
     if (this._warmingSpares || this.poolSize <= 1) return;
     this._warmingSpares = true;
     try {
+      // Wait briefly so Worker 0's compiler warmup and any immediate student Run finish uncontended.
+      await new Promise((res) => setTimeout(res, 2500));
       for (let idx = 1; idx < this.poolSize; idx++) {
-        // Warm spare workers sequentially so they hit browser HTTP cache without network contention
+        await this._waitUntilForegroundIdle();
         await this._initSlot(idx).catch(() => {});
       }
     } finally {
@@ -606,6 +628,7 @@ class CheerpJRuntimeManager {
     }
     slot.status = "idle";
     slot.knownHashes.clear();
+    slot._compilerWarmed = false;
 
     if (this.getReadyWorkerCount() === 0) {
       this.status = "terminated";

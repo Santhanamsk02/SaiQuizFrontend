@@ -10,6 +10,7 @@
  */
 
 const CHEERPJ_LOADER_URL = "https://cjrtnc.leaningtech.com/5.0/loader.js";
+const RUNNER_JAR_APP_PATH = "/app/workers/summa_runner.jar";
 const STDIN_PATH = "/str/__summa_stdin.txt";
 const BUNDLE_PATH = "/str/__summa_bundle.txt";
 
@@ -875,6 +876,7 @@ public class __SummaRunner {
 
 let initialized = false;
 let initPromise = null;
+let runnerLib = null;
 let activeJob = null;
 let writtenStrFiles = [];
 let runnerDir = `/files/r_${Date.now()}`;
@@ -884,8 +886,10 @@ let currentUseDsaHelpers = true;
 let buildSeq = 0;
 
 // In-worker bundle cache: buildHash -> { bundle, useDsaHelpers }
+// Plus knownHashes for zero-copy builds living directly inside Java heap BUNDLE_CACHE.
 const workerBundleCache = new Map();
-const MAX_WORKER_CACHE = 12;
+const workerKnownHashes = new Set();
+const MAX_WORKER_CACHE = 16;
 
 function rememberWorkerBuild(hash, entry) {
   if (!hash) return;
@@ -1009,7 +1013,9 @@ console.log = function (...args) {
   if (activeJob) {
     appendConsoleChunk(text, false);
   }
-  nativeConsoleLog(...args);
+  if (!text.includes("__SUMMA_EVT__:")) {
+    nativeConsoleLog(...args);
+  }
 };
 
 console.error = function (...args) {
@@ -1128,43 +1134,69 @@ async function ensureInitialized() {
       },
     });
 
-    const nonce = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
-    runnerDir = `/files/r_${nonce}`;
-    await createDirAsync(runnerDir);
-
+    // Fast boot path: load precompiled Java 17 summa_runner.jar via Library Mode
+    // (skips cold runtime javac on boot and keeps JavaCompiler + file manager warm in RAM).
     self.postMessage({
       type: "init-progress",
-      stage: "warming-javac",
-      progress: 82,
-      message: "Warming Java 17 codec & in-memory compiler...",
+      stage: "loading-runner",
+      progress: 84,
+      message: "Loading precompiled Java 17 compiler engine...",
     });
 
-    self.cheerpOSAddStringFile("/str/__SummaRunner.java", SUMMA_RUNNER_JAVA);
-    self.cheerpOSAddStringFile("/str/__SummaCodec.java", SUMMA_CODEC_JAVA);
-
-    // Compile __SummaCodec + __SummaRunner once into runnerDir (warms javac JIT cleanly)
-    beginJob("__init_runner__");
-    let compileExit = 1;
+    let loadedViaJar = false;
     try {
-      compileExit = await self.cheerpjRunMain(
-        "com.sun.tools.javac.Main",
-        "",
-        "-proc:none",
-        "-implicit:none",
-        "-nowarn",
-        "-g:none",
-        "-encoding",
-        "UTF-8",
-        "-d",
-        runnerDir,
-        "/str/__SummaCodec.java",
-        "/str/__SummaRunner.java"
-      );
-    } finally {
-      const job = finishJob();
-      if (compileExit !== 0) {
-        const diag = [...job.rawLogs, ...job.rawErrors].join("\n");
-        throw new Error(`Failed to initialize Java 17 runner (${compileExit}): ${diag}`);
+      if (typeof self.cheerpjRunLibrary === "function") {
+        const lib = await self.cheerpjRunLibrary(RUNNER_JAR_APP_PATH);
+        const RunnerCls = lib ? await lib.__SummaRunner : null;
+        if (RunnerCls && typeof RunnerCls.runPacked === "function") {
+          runnerLib = RunnerCls;
+          runnerDir = RUNNER_JAR_APP_PATH;
+          loadedViaJar = true;
+        }
+      }
+    } catch (jarErr) {
+      nativeConsoleError("Precompiled summa_runner.jar load failed, falling back to javac:", jarErr);
+      runnerLib = null;
+    }
+
+    if (!loadedViaJar) {
+      const nonce = `${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+      runnerDir = `/files/r_${nonce}`;
+      await createDirAsync(runnerDir);
+
+      self.postMessage({
+        type: "init-progress",
+        stage: "warming-javac",
+        progress: 88,
+        message: "Preparing Java 17 codec & in-memory compiler...",
+      });
+
+      self.cheerpOSAddStringFile("/str/__SummaRunner.java", SUMMA_RUNNER_JAVA);
+      self.cheerpOSAddStringFile("/str/__SummaCodec.java", SUMMA_CODEC_JAVA);
+
+      beginJob("__init_runner__");
+      let compileExit = 1;
+      try {
+        compileExit = await self.cheerpjRunMain(
+          "com.sun.tools.javac.Main",
+          "",
+          "-proc:none",
+          "-implicit:none",
+          "-nowarn",
+          "-g:none",
+          "-encoding",
+          "UTF-8",
+          "-d",
+          runnerDir,
+          "/str/__SummaCodec.java",
+          "/str/__SummaRunner.java"
+        );
+      } finally {
+        const job = finishJob();
+        if (compileExit !== 0) {
+          const diag = [...job.rawLogs, ...job.rawErrors].join("\n");
+          throw new Error(`Failed to initialize Java 17 runner (${compileExit}): ${diag}`);
+        }
       }
     }
 
@@ -1229,6 +1261,68 @@ async function runDiskFallbackCompile(jobId, sourcePaths, useDsaHelpers) {
   };
 }
 
+async function invokeRunnerPacked(action, mode, buildHash, cp, mainClass, stdinFile, bundleFile, sourcePaths, emitBundleFlag) {
+  if (runnerLib && typeof runnerLib.runPacked === "function") {
+    const res = await runnerLib.runPacked(
+      action,
+      mode || "run",
+      buildHash || "",
+      cp || runnerDir,
+      mainClass || "Main",
+      stdinFile || STDIN_PATH,
+      bundleFile || BUNDLE_PATH,
+      Array.isArray(sourcePaths) ? sourcePaths.join("\n") : "",
+      emitBundleFlag ? "1" : "0"
+    );
+    return res === "COMPILE_ERROR" || res === "ERROR" ? 1 : 0;
+  }
+
+  if (action === "exec_bundle") {
+    return self.cheerpjRunMain(
+      "__SummaRunner",
+      runnerDir,
+      "exec_bundle",
+      cp,
+      bundleFile,
+      mainClass,
+      stdinFile
+    );
+  }
+  return self.cheerpjRunMain(
+    "__SummaRunner",
+    runnerDir,
+    "compile_exec",
+    mode || "run",
+    cp,
+    mainClass,
+    stdinFile,
+    ...(Array.isArray(sourcePaths) ? sourcePaths : [])
+  );
+}
+
+async function handleWarmCompiler(msg) {
+  const { jobId } = msg;
+  await ensureInitialized();
+  const startedAt = performance.now();
+  let status = "SKIP";
+  if (runnerLib && typeof runnerLib.warmCompiler === "function") {
+    beginJob(jobId);
+    try {
+      status = await runnerLib.warmCompiler(runnerDir);
+    } catch (err) {
+      status = `ERR:${err?.message || err}`;
+    } finally {
+      finishJob();
+    }
+  }
+  self.postMessage({
+    type: "warm-result",
+    jobId,
+    status,
+    durationMs: Math.round(performance.now() - startedAt),
+  });
+}
+
 async function handleCompile(msg) {
   const { jobId, files, buildHash = "", useDsaHelpers = true } = msg;
   await ensureInitialized();
@@ -1259,15 +1353,16 @@ async function handleCompile(msg) {
   beginJob(jobId);
   let jvmExit = 0;
   try {
-    jvmExit = await self.cheerpjRunMain(
-      "__SummaRunner",
-      runnerDir,
+    jvmExit = await invokeRunnerPacked(
       "compile_exec",
       "compile_only",
+      buildHash,
       cp,
       "Main",
       STDIN_PATH,
-      ...sourcePaths
+      BUNDLE_PATH,
+      sourcePaths,
+      true
     );
   } catch (err) {
     const job = finishJob();
@@ -1299,8 +1394,11 @@ async function handleCompile(msg) {
   }
 
   const success = job.runnerStatus === "OK" && jvmExit === 0;
-  if (success && job.bundle && buildHash) {
-    rememberWorkerBuild(buildHash, { bundle: job.bundle, useDsaHelpers: Boolean(useDsaHelpers) });
+  if (success && buildHash) {
+    workerKnownHashes.add(buildHash);
+    if (job.bundle) {
+      rememberWorkerBuild(buildHash, { bundle: job.bundle, useDsaHelpers: Boolean(useDsaHelpers) });
+    }
   }
   const rawOutput =
     job.compileErrors || [...job.rawLogs, ...job.rawErrors].filter(Boolean).join("\n");
@@ -1320,25 +1418,30 @@ async function handleCompile(msg) {
 }
 
 async function handleExecuteBundle(msg) {
-  const { jobId, bundle, useDsaHelpers = true, mainClass = "Main", stdin = "" } = msg;
+  const { jobId, bundle, buildHash = "", useDsaHelpers = true, mainClass = "Main", stdin = "" } = msg;
   await ensureInitialized();
 
   const startedAt = performance.now();
   self.cheerpOSAddStringFile(STDIN_PATH, stdin ?? "");
-  self.cheerpOSAddStringFile(BUNDLE_PATH, bundle ?? "");
+  // Only write the bundle file if not already known in this JVM's heap cache.
+  if (!buildHash || !workerKnownHashes.has(buildHash) || !runnerLib) {
+    self.cheerpOSAddStringFile(BUNDLE_PATH, bundle ?? "");
+  }
   const cp = getEffectiveClasspath(Boolean(useDsaHelpers));
 
   beginJob(jobId);
   let jvmExitCode = 0;
   try {
-    jvmExitCode = await self.cheerpjRunMain(
-      "__SummaRunner",
-      runnerDir,
+    jvmExitCode = await invokeRunnerPacked(
       "exec_bundle",
+      "run",
+      buildHash,
       cp,
-      BUNDLE_PATH,
       mainClass,
-      STDIN_PATH
+      STDIN_PATH,
+      BUNDLE_PATH,
+      [],
+      false
     );
   } catch (err) {
     const job = finishJob();
@@ -1361,6 +1464,9 @@ async function handleExecuteBundle(msg) {
   const job = finishJob();
   const runnerStatus = job.runnerStatus || (jvmExitCode === 0 ? "OK" : "RUNTIME_ERROR");
   const success = runnerStatus === "OK" && jvmExitCode === 0;
+  if (success && buildHash && runnerLib) {
+    workerKnownHashes.add(buildHash);
+  }
 
   self.postMessage({
     type: "execute-result",
@@ -1390,23 +1496,29 @@ async function handleCompileAndExecute(msg) {
 
   const startedAt = performance.now();
   const cached = buildHash ? workerBundleCache.get(buildHash) : null;
-  if (cached && cached.useDsaHelpers === Boolean(useDsaHelpers) && cached.bundle) {
-    // 0ms compile path -> execute directly from cached in-memory bundle
+  const knownInJavaHeap = Boolean(buildHash && runnerLib && workerKnownHashes.has(buildHash));
+
+  if (knownInJavaHeap || (cached && cached.useDsaHelpers === Boolean(useDsaHelpers) && cached.bundle)) {
+    // 0ms compile path -> execute directly from warm Java heap or cached bundle
     self.cheerpOSAddStringFile(STDIN_PATH, stdin ?? "");
-    self.cheerpOSAddStringFile(BUNDLE_PATH, cached.bundle);
+    if (!knownInJavaHeap && cached?.bundle) {
+      self.cheerpOSAddStringFile(BUNDLE_PATH, cached.bundle);
+    }
     const cp = getEffectiveClasspath(Boolean(useDsaHelpers));
 
     beginJob(jobId);
     let jvmExitCode = 0;
     try {
-      jvmExitCode = await self.cheerpjRunMain(
-        "__SummaRunner",
-        runnerDir,
+      jvmExitCode = await invokeRunnerPacked(
         "exec_bundle",
+        "run",
+        buildHash,
         cp,
-        BUNDLE_PATH,
         mainClass,
-        STDIN_PATH
+        STDIN_PATH,
+        BUNDLE_PATH,
+        [],
+        false
       );
     } catch (err) {
       const job = finishJob();
@@ -1415,7 +1527,7 @@ async function handleCompileAndExecute(msg) {
         jobId,
         compileSuccess: true,
         cachedCompile: true,
-        bundle: cached.bundle,
+        bundle: cached?.bundle || "",
         useDsaHelpers: Boolean(useDsaHelpers),
         compileTimeMs: 0,
         rawOutput: "",
@@ -1439,7 +1551,7 @@ async function handleCompileAndExecute(msg) {
       jobId,
       compileSuccess: true,
       cachedCompile: true,
-      bundle: cached.bundle,
+      bundle: cached?.bundle || "",
       useDsaHelpers: Boolean(useDsaHelpers),
       compileTimeMs: 0,
       rawOutput: "",
@@ -1462,15 +1574,17 @@ async function handleCompileAndExecute(msg) {
   beginJob(jobId);
   let jvmExitCode = 0;
   try {
-    jvmExitCode = await self.cheerpjRunMain(
-      "__SummaRunner",
-      runnerDir,
+    // In Library Mode, keep compiled bytecode inside Java heap (no giant Base64 bundle over stdout).
+    jvmExitCode = await invokeRunnerPacked(
       "compile_exec",
       "run",
+      buildHash,
       cp,
       mainClass,
       STDIN_PATH,
-      ...sourcePaths
+      BUNDLE_PATH,
+      sourcePaths,
+      !runnerLib
     );
   } catch (err) {
     const job = finishJob();
@@ -1561,8 +1675,11 @@ async function handleCompileAndExecute(msg) {
     return;
   }
 
-  if (job.bundle && buildHash) {
-    rememberWorkerBuild(buildHash, { bundle: job.bundle, useDsaHelpers: Boolean(useDsaHelpers) });
+  if (buildHash) {
+    workerKnownHashes.add(buildHash);
+    if (job.bundle) {
+      rememberWorkerBuild(buildHash, { bundle: job.bundle, useDsaHelpers: Boolean(useDsaHelpers) });
+    }
   }
   const runnerStatus = job.runnerStatus || (jvmExitCode === 0 ? "OK" : "RUNTIME_ERROR");
   const execSuccess = runnerStatus === "OK" && jvmExitCode === 0;
@@ -1652,6 +1769,8 @@ self.onmessage = async (event) => {
     if (msg.type === "init") {
       await ensureInitialized();
       self.postMessage({ type: "init-success", jobId: msg.jobId });
+    } else if (msg.type === "warm-compiler") {
+      await handleWarmCompiler(msg);
     } else if (msg.type === "compile") {
       await handleCompile(msg);
     } else if (msg.type === "execute") {

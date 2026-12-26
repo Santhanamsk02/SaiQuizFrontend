@@ -20,6 +20,7 @@ import {
   Timer,
 } from "lucide-react";
 import { studentApi } from "../../services/api";
+import { cheerpjRuntime } from "../../engine/cheerpjRuntime";
 import PortalLayout from "../../components/layout/PortalLayout";
 import TopicProgressSidebar from "../../components/student/TopicProgressSidebar";
 import { Badge, Button, Card, Spinner } from "../../components/ui/Common";
@@ -179,6 +180,30 @@ export default function StudentCodingPracticePage({ mode = "coding" }) {
   const isSqlMode = mode === "sql";
   const navigate = useNavigate();
   const { addToast } = useToast();
+
+  // Gently pre-warm the Java 17 CheerpJ runtime while the student browses problems
+  // so the editor feels ready immediately upon opening a coding challenge.
+  useEffect(() => {
+    if (isSqlMode || cheerpjRuntime.isReady()) return undefined;
+    let cancelled = false;
+    const startWarm = () => {
+      if (!cancelled) {
+        cheerpjRuntime.initRuntime().catch(() => {});
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(startWarm, { timeout: 1200 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(id);
+      };
+    }
+    const timer = window.setTimeout(startWarm, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isSqlMode]);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({

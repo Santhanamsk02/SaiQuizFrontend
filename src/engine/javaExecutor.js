@@ -215,6 +215,7 @@ export async function compileAndExecuteJava({
  */
 export async function executeParallelBundleShards({
   bundle,
+  buildHash = "",
   useDsaHelpers = true,
   mainClass = "Main",
   stdinList = [],
@@ -225,6 +226,7 @@ export async function executeParallelBundleShards({
     payload: {
       type: "execute-bundle",
       bundle,
+      buildHash,
       useDsaHelpers,
       mainClass,
       stdin,
