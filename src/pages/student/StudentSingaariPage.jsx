@@ -81,7 +81,7 @@ function unlockProgressMeta(item, totalXp, bestStreak) {
   if (item.unlock_type === "xp") {
     const req = Math.max(1, Number(item.requirement || 1));
     const cur = Math.min(req, Number(totalXp || 0));
-    return { current: cur, target: req, pct: Math.round((cur / req) * 100), label: `${cur}/${req} XP` };
+    return { current: cur, target: req, pct: Math.round((cur / req) * 100), label: `${cur.toLocaleString()}/${req.toLocaleString()} XP` };
   }
   const req = Math.max(1, Number(item.requirement || 1));
   const cur = Math.min(req, Number(bestStreak || 0));
@@ -852,7 +852,7 @@ export default function StudentSingaariPage() {
                             <Zap className="h-3.5 w-3.5" />
                             Total XP
                           </div>
-                          <p className="mt-1 font-mono text-2xl font-black text-slate-900">{wardrobe.total_xp}</p>
+                          <p className="mt-1 font-mono text-2xl font-black text-slate-900">{Number(wardrobe.total_xp || 0).toLocaleString()}</p>
                         </div>
                         <div className="rounded-2xl border border-amber-100 bg-white/90 p-3.5 shadow-2xs">
                           <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-amber-600">
